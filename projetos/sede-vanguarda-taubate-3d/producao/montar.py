@@ -60,13 +60,9 @@ class Leitor:
             raise SystemExit(f"sem quadros em {pasta}")
         self.nums = [int(os.path.basename(a)[:4]) for a in self.arqs]
         self.w, self.h = largura, altura
-        lista = os.path.join(pasta, ".lista_montagem.txt")
-        with open(lista, "w") as f:
-            for a in self.arqs:
-                f.write(f"file '{os.path.abspath(a)}'\n")
         self.proc = subprocess.Popen(
-            ["ffmpeg", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lista,
-             "-vf", f"scale={largura}:{altura}:flags=lanczos", "-fps_mode", "passthrough",
+            ["ffmpeg", "-loglevel", "error", "-framerate", str(FPS), "-pattern_type", "glob",
+             "-i", os.path.join(pasta, "*.png"), "-vf", f"scale={largura}:{altura}:flags=lanczos",
              "-f", "rawvideo", "-pix_fmt", "rgb48le", "-"],
             stdout=subprocess.PIPE)
         self.idx, self.atual = -1, None
