@@ -36,6 +36,10 @@ ap.add_argument("--quadros", type=int, default=1)
 ap.add_argument("--vistas", default="", help="cx,cy,cz|ax,ay,az|lente;...")
 ap.add_argument("--fastgi", action="store_true")
 ap.add_argument("--bounces", type=int, default=6)
+ap.add_argument("--detalhe-max", type=float, default=0.0)
+ap.add_argument("--limiar", type=float, default=0.02)
+ap.add_argument("--interior", action="store_true")
+ap.add_argument("--ao", type=int, default=1)
 args = ap.parse_args()
 
 t0 = time.time()
@@ -48,6 +52,11 @@ import vegetacao  # noqa: E402
 if args.sem_vizinhanca:
     exterior.vizinhanca = lambda M, col: None
 M, portoes = exterior.construir(sc)
+if args.interior:
+    import interior  # noqa: E402
+    INT = interior.construir(sc, M)
+    INT["porta"].rotation_euler = (0, 0, math.radians(80))
+    INT["porta_rd"].rotation_euler = (0, 0, math.radians(-75))
 if not args.sem_vegetacao:
     VEG = vegetacao.construir(bpy.data.collections["EXTERIOR"])
     if not args.sem_vizinhanca:
@@ -55,6 +64,12 @@ if not args.sem_vegetacao:
         cidade.mat_chao_urbano(M)
         cidade.construir(M, VEG, bpy.data.collections["EXTERIOR"])
 exterior.ceu(sc, elevacao=args.elev, azimute=args.az, forca_ceu=args.ceu, forca_sol=args.sol)
+if args.detalhe_max > 0:
+    for mt in list(bpy.data.materials) + list(bpy.data.worlds):
+        if mt.node_tree:
+            for nd in mt.node_tree.nodes:
+                if nd.bl_idname == "ShaderNodeTexNoise" and nd.inputs["Detail"].default_value > args.detalhe_max:
+                    nd.inputs["Detail"].default_value = args.detalhe_max
 t1 = time.time()
 print(f"[teste] cena montada em {t1 - t0:.1f} s; objetos: {len(bpy.data.objects)}")
 
@@ -80,17 +95,18 @@ cy = sc.cycles
 cy.device = "CPU"
 cy.samples = args.spp
 cy.use_adaptive_sampling = True
-cy.adaptive_threshold = 0.02
+cy.adaptive_threshold = args.limiar
 cy.use_denoising = True
 cy.denoiser = "OPENIMAGEDENOISE"
 cy.denoising_prefilter = "ACCURATE"
 cy.max_bounces = args.bounces
 cy.diffuse_bounces = min(3, args.bounces)
 cy.glossy_bounces = min(3, args.bounces)
+cy.use_fast_gi = False
 if args.fastgi:
     cy.use_fast_gi = True
     cy.fast_gi_method = "REPLACE"
-    cy.ao_bounces_render = 1
+    cy.ao_bounces_render = args.ao
 r.use_persistent_data = True
 cy.transmission_bounces = 6
 cy.transparent_max_bounces = 8

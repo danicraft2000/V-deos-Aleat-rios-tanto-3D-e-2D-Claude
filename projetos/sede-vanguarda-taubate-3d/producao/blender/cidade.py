@@ -145,7 +145,7 @@ def _livre(x0, x1, y0, y1):
     return True
 
 
-def construir(M, V, col, raio=620.0, seed=17):
+def construir(M, V, col, raio=950.0, seed=17):
     """M: materiais do exterior; V: materiais da vegetação; col: coleção de destino."""
     rng = np.random.default_rng(seed)
     protos_col = bpy.data.collections.new("Protótipos cidade")
@@ -168,8 +168,8 @@ def construir(M, V, col, raio=620.0, seed=17):
         arvores.append(ob)
 
     # grade de ruas (alinhada com a rua da sede em y=-12,25 e a rua lateral em x=28,6)
-    ys = sorted(set([-12.25 - 56.0 * k for k in range(1, 13)] + [100.0 + 56.0 * k for k in range(0, 10)] + [-12.25]))
-    xs = sorted(set([28.6 + 112.0 * k for k in range(-7, 7)]))
+    ys = sorted(set([-12.25 - 56.0 * k for k in range(1, 19)] + [100.0 + 56.0 * k for k in range(0, 17)] + [-12.25]))
+    xs = sorted(set([28.6 + 112.0 * k for k in range(-10, 10)]))
     bm_rua, bm_calc = bmesh.new(), bmesh.new()
     L = 2 * raio + 200
     for y in ys:

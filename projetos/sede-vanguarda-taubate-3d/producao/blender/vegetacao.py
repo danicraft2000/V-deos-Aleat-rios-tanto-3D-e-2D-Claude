@@ -126,9 +126,10 @@ def materiais():
     V["tronco_palmeira"] = mat_casca("Tronco palmeira-real", (0.45, 0.44, 0.40), aneis=0.6, escala_aneis=6.0)
     V["tronco_phoenix"] = mat_casca("Tronco palmeira jardim", (0.30, 0.24, 0.16), aneis=1.2, escala_aneis=9.0)
     m, out = novo_material("Palmito verde")
-    n = Nos(m.node_tree)
-    p = _principled(n, Base__Color=(0.12, 0.22, 0.06, 1), Roughness=0.35)
-    n.ligar(p.outputs[0], out.inputs[0])
+    if out is not None:
+        n = Nos(m.node_tree)
+        p = _principled(n, Base__Color=(0.12, 0.22, 0.06, 1), Roughness=0.35)
+        n.ligar(p.outputs[0], out.inputs[0])
     V["palmito"] = m
     return V
 

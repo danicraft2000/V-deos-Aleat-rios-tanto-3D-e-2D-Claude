@@ -300,7 +300,7 @@ def _mat_morro():
     r = ruido(n, 0.004, 6.0, 0.6, pos)
     cor = n.mix(n.o(r, "Fac"), (0.05, 0.09, 0.04), (0.14, 0.16, 0.08))
     p = _principled(n, Base__Color=cor, Roughness=0.95)
-    _neblina(n, p.outputs[0], out, d0=600.0, d1=9000.0, maximo=0.9)
+    _neblina(n, p.outputs[0], out, d0=2000.0, d1=45000.0, maximo=0.82)
     return m
 
 
@@ -353,7 +353,13 @@ def chao_e_rua(M, col):
     objeto_malha("Piso interno", bm, [M["laje"]], col)
     # chão distante
     bm = bmesh.new()
-    bm_caixa(bm, (0, 0, -0.32), (9000.0, 9000.0, 0.2))
+    # com um furo sobre a escada e o pátio rebaixado
+    L = 90000.0
+    hx0, hx1, hy0, hy1 = -16.3, -7.9, 0.25, 9.05
+    bm_caixa(bm, ((-L / 2 + hx0) / 2, 0, -0.32), (hx0 + L / 2, L, 0.2))
+    bm_caixa(bm, ((hx1 + L / 2) / 2, 0, -0.32), (L / 2 - hx1, L, 0.2))
+    bm_caixa(bm, ((hx0 + hx1) / 2, (-L / 2 + hy0) / 2, -0.32), (hx1 - hx0, hy0 + L / 2, 0.2))
+    bm_caixa(bm, ((hx0 + hx1) / 2, (hy1 + L / 2) / 2, -0.32), (hx1 - hx0, L / 2 - hy1, 0.2))
     objeto_malha("Chão distante", bm, [M["chao_longe"]], col)
     # faixas amarelas de vaga no pátio
     bm = bmesh.new()
@@ -429,14 +435,14 @@ def muro(M, col):
     portoes = {}
     for p in PORTOES:
         bm = bmesh.new()
-        y0, y1 = 0.20, 0.25
+        y0, y1 = 0.33, 0.38
         poly = [(p["x0"] + 0.01, 0.02), (p["x1b"] - 0.01, 0.02), (p["x1t"] - 0.01, H_MURO - 0.02), (p["x0"] + 0.01, H_MURO - 0.02)]
         bm_prisma(bm, poly, y0, y1, plano="XZ")
         ob = objeto_malha(f"Portão {p['nome']}", bm, [M["portao"]], col)
         chanfro(ob, 0.004, 1)
         portoes[p["nome"]] = ob
         # trilho no chão
-        caixa(f"Trilho {p['nome']}", (p["x1t"] - p["x0"] + 2.5, 0.08, 0.03), ((p["x0"] + p["x1t"]) / 2 - 1.0, 0.24, 0.015),
+        caixa(f"Trilho {p['nome']}", (p["x1t"] - p["x0"] + 2.5, 0.08, 0.03), ((p["x0"] + p["x1t"]) / 2 - 1.0, 0.355, 0.015),
               M["metal_escuro"], col)
 
     # interfone ao lado do portão B (como no Street View)
@@ -772,10 +778,18 @@ def torre(M, col):
         bm_caixa(bm, (cx, cy, zp), (2 * e, 2 * e, 0.06))
         objeto_malha(f"Piso plataforma {zp:.0f}", bm, [M["grelha"]], col)
         bm = bmesh.new()
-        for (sx, sy, lx, ly) in [(0, -1, 2 * e, 0.04), (0, 1, 2 * e, 0.04), (-1, 0, 0.04, 2 * e), (1, 0, 0.04, 2 * e)]:
-            bm_caixa(bm, (cx + sx * e, cy + sy * e, zp + 0.55), (lx, ly, 1.0))
-        for (sx, sy) in cantos:
-            bm_tubo(bm, (cx + sx * e, cy + sy * e, zp), (cx + sx * e, cy + sy * e, zp + 1.15), 0.03)
+        quina = [Vector((cx + sx * e, cy + sy * e, zp)) for (sx, sy) in cantos]
+        for i in range(4):
+            a, b = quina[i], quina[(i + 1) % 4]
+            for hz in (0.12, 0.6, 1.1):
+                bm_tubo(bm, a + Vector((0, 0, hz)), b + Vector((0, 0, hz)), 0.022 if hz > 0.2 else 0.035, lados=6,
+                        tampa=False)
+            n_m = 5
+            for k in range(1, n_m):
+                pm = a.lerp(b, k / n_m)
+                bm_tubo(bm, pm, pm + Vector((0, 0, 1.1)), 0.018, lados=6, tampa=False)
+        for p_ in quina:
+            bm_tubo(bm, p_, p_ + Vector((0, 0, 1.15)), 0.03, lados=8)
         objeto_malha(f"Plataforma {zp:.0f}", bm, [M["laranja"]], col)
 
     # antenas de micro-ondas (tambores) e parábolas grandes
@@ -849,7 +863,8 @@ def predio_e_escada(M, col):
     bm_caixa(bm, ((pt["x0"] - 0.24 + e["x0"] - 0.24) / 2, pt["y0"] - 0.12, zc), (e["x0"] - 0.24 - pt["x0"] + 0.24, 0.24, hz))
     bm_caixa(bm, ((e["x1"] + 0.24 + pt["x1"] + 0.24) / 2, pt["y0"] - 0.12, zc), (pt["x1"] + 0.24 - e["x1"] - 0.24, 0.24, hz))
     for xw in (e["x0"] - 0.12, e["x1"] + 0.12):
-        bm_caixa(bm, (xw, (T_MURO + pt["y0"]) / 2, zc), (0.24, pt["y0"] - T_MURO, hz))
+        # começam em y=0,5 para deixar a folga por onde o portão desliza
+        bm_caixa(bm, (xw, (0.5 + pt["y0"]) / 2, zc), (0.24, pt["y0"] - 0.5, hz))
     objeto_malha("Paredes escada e pátio", bm, [M["grafiato"]], col)
 
     # escada: 20 espelhos de 18 cm descendo em +y, alinhada com a porta
@@ -1073,22 +1088,25 @@ def vizinhanca(M, col):
 
 
 def morros(M, col):
-    n_a, n_r = 180, 10
+    """Serras no horizonte do Vale do Paraíba: a Mantiqueira (atrás da sede, +y) mais alta e recortada,
+    a serra do Mar (do outro lado) mais baixa. Ficam a 14-40 km e somem na névoa."""
+    n_a, n_r = 720, 14
     verts, faces = [], []
     rng = np.random.default_rng(3)
-    fases = rng.uniform(0, 2 * np.pi, 8)
+    fases = rng.uniform(0, 2 * np.pi, 24)
     for i in range(n_r + 1):
-        rr = 2500.0 + 7000.0 * i / n_r
+        fr = i / n_r
+        rr = 14000.0 + 26000.0 * fr
         for k in range(n_a):
             a = 2 * math.pi * k / n_a
             h = 0.0
-            for j, f in enumerate(fases):
-                h += math.sin(a * (j + 2) + f) * (1.0 / (j + 1))
-            alto = 260.0 + 220.0 * h
-            if math.sin(a) > 0.3:      # serra ao norte mais alta (Mantiqueira)
-                alto *= 2.2
-            alt = max(0.0, alto * math.sin(math.pi * i / n_r) ** 0.7 + (i / n_r) * 300.0)
-            verts.append((rr * math.cos(a), rr * math.sin(a), alt - 20.0))
+            for j in range(24):
+                h += math.sin(a * (j * 1.7 + 3) + fases[j] + fr * (j % 5)) / (j + 1) ** 0.9
+            norte = max(0.0, math.sin(a))
+            alto = (380.0 + 300.0 * h) * (0.55 + 1.35 * norte ** 1.5)
+            perfil = math.sin(math.pi * min(1.0, fr * 1.25)) ** 0.6
+            alt = max(0.0, alto * perfil)
+            verts.append((rr * math.cos(a), rr * math.sin(a), alt - 40.0))
     for i in range(n_r):
         for k in range(n_a):
             a, b = i * n_a + k, i * n_a + (k + 1) % n_a
