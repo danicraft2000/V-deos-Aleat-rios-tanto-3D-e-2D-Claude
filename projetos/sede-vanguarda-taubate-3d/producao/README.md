@@ -7,7 +7,7 @@ Tudo é gerado por código, sem Adobe: **Blender 5.3** como módulo Python (`bpy
 ```bash
 # 0) a fonte ITC Avant Garde Gothic Std Bold fica em ../material/fontes/ITCAvantGardeStd-Bold.ttf
 #    (arquivo comercial, fora do Git). V = U+E04F e A = U+E000 são os caracteres especiais da placa.
-# 1) texturas 2D: logo do Link Vanguarda, placa de inauguração, telas, letreiro de LED, V arco-íris
+# 1) texturas 2D: logo do Link Vanguarda, placa de inauguração, telas, letreiro de LED, V arco-íris, mural da redação
 python3 texturas.py
 # 2) conferir quadros soltos de um plano (sem tocar nos quadros finais)
 cd blender
@@ -40,7 +40,7 @@ Os planos 5 e 6 seguem a mesma linha do tempo (câmera, portas e exposição), e
 | Muro, portões, aletas arco-íris, placa VANGUARDA, torre, escada, pátio, prédio, postes, céu e sol | `blender/exterior.py` |
 | Árvores, palmeiras e arbustos | `blender/vegetacao.py` |
 | Bairro ao redor (casas, árvores e chão urbano) | `blender/cidade.py` |
-| Recepção (balcão, letras, placa de inauguração, porta "NO AR") e redação (divisória com faixa vermelha, REDAÇÃO, PUXE, mesas, TVs) | `blender/interior.py` |
+| Recepção (balcão, letras, placa de inauguração, porta "NO AR") e redação (divisória com faixa vermelha, REDAÇÃO, PUXE, mesas, TVs, mural de cortiça, armário com pastas, arquivo de aço, bebedouro) | `blender/interior.py` |
 | Estúdio do Link Vanguarda 2012 (cenário, telas, letreiro de LED, bancada com o V, câmeras, luzes) | `blender/estudio.py` |
 | Câmeras dos planos externos | `blender/planos.py` |
 | Câmeras dos planos internos, portas que abrem e exposição | `blender/planos_int.py` |
