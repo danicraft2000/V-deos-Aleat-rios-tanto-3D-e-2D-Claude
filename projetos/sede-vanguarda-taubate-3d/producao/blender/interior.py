@@ -127,6 +127,13 @@ def materiais(M):
     I["vaso"] = mat_simples("Vaso cerâmica", (0.12, 0.12, 0.13), rough=0.3)
     I["porta_estudio"] = mat_simples("Porta acústica", (0.16, 0.17, 0.19), rough=0.45)
     I["no_ar"] = mat_emissao("Luminoso NO AR", (1.0, 0.07, 0.04), 9.0)
+    I["mural"] = mat_imagem("Mural de cortiça", "mural_cortica.png", rough=0.8)
+    I["plastico_cinza"] = mat_simples("Plástico cinza claro", (0.60, 0.61, 0.62), rough=0.38)
+    I["arquivo"] = mat_simples("Arquivo de aço", (0.56, 0.57, 0.56), rough=0.32, coat=0.25)
+    I["papelao"] = mat_simples("Papelão", (0.50, 0.37, 0.23), rough=0.8)
+    I["galao"] = mat_vidro("Galão de água", tinta=(0.62, 0.80, 0.97), reflexo=1.2)
+    I["pastas"] = [mat_simples(f"Pasta AZ {k}", c, rough=0.45, coat=0.3) for k, c in enumerate(
+        ((0.025, 0.06, 0.22), (0.018, 0.018, 0.02), (0.32, 0.02, 0.03), (0.22, 0.23, 0.24), (0.02, 0.15, 0.08)))]
     return I
 
 
@@ -535,6 +542,114 @@ def redacao(I, col):
     objeto_malha("Molduras luzes redação", bm_m, [I["moldura_led"]], col)
 
 
+def parede_frente_redacao(I, col):
+    """Parede y0 da redação (à direita de quem entra pela porta): armário baixo com pastas AZ, impressora e resmas,
+    mural de cortiça, arquivo de aço de 4 gavetas, bebedouro de galão e ar-condicionado split."""
+    yp = RD["y0"]
+    # armário baixo (4 m) com portas, puxadores e rodapé recuado
+    xa0, xa1, prof, alt = -7.70, -3.70, 0.45, 0.74
+    cxa = (xa0 + xa1) / 2
+    caixa("Armário redação corpo", (xa1 - xa0 - 0.02, prof - 0.03, alt - 0.09), (cxa, yp + (prof - 0.03) / 2,
+          Z0 + 0.06 + (alt - 0.09) / 2), I["mesa"], col)
+    caixa("Armário redação rodapé", (xa1 - xa0 - 0.06, prof - 0.08, 0.06), (cxa, yp + (prof - 0.08) / 2, Z0 + 0.03),
+          I["plastico"], col)
+    caixa("Armário redação tampo", (xa1 - xa0, prof, 0.03), (cxa, yp + prof / 2, Z0 + alt - 0.015), I["mesa"], col,
+          bevel=0.004)
+    bm, bmp = bmesh.new(), bmesh.new()
+    n_portas = 10
+    lp = (xa1 - xa0 - 0.02) / n_portas
+    for i in range(n_portas):
+        cx = xa0 + 0.01 + lp * (i + 0.5)
+        bm_caixa(bm, (cx, yp + prof - 0.03 + 0.009, Z0 + 0.06 + (alt - 0.09) / 2), (lp - 0.006, 0.018, alt - 0.10))
+        lado = 1 if i % 2 == 0 else -1
+        bm_caixa(bmp, (cx + lado * (lp / 2 - 0.05), yp + prof - 0.03 + 0.03, Z0 + alt - 0.16), (0.012, 0.02, 0.12))
+    ob = objeto_malha("Armário redação portas", bm, [I["mesa"]], col)
+    chanfro(ob, 0.003, 1)
+    objeto_malha("Armário redação puxadores", bmp, [I["metal"]], col)
+    zt = Z0 + alt
+    # pastas AZ em pé, lombada para a sala; a da ponta de cada grupo tomba e se apoia na vizinha
+    bm, bme = bmesh.new(), bmesh.new()
+    rng = np.random.default_rng(12)
+    wp, passo, yc = 0.072, 0.078, yp + 0.03 + 0.14
+    for (x_ini, n, lado) in ((-7.58, 11, 1), (-5.02, 7, -1)):
+        for i in range(n - 1):
+            mat = int(rng.integers(0, len(I["pastas"])))
+            h = 0.32 if rng.random() > 0.25 else 0.285
+            cx = x_ini + i * passo
+            bm_caixa(bm, (cx, yc, zt + h / 2), (wp, 0.28, h), mat=mat)
+            bm_caixa(bme, (cx, yp + 0.03 + 0.281, zt + h - 0.10), (0.05, 0.003, 0.085))
+            bm_tubo(bme, (cx, yp + 0.03 + 0.279, zt + h * 0.42), (cx, yp + 0.03 + 0.283, zt + h * 0.42), 0.014,
+                    lados=12)
+        # pasta tombada: canto de baixo afastado h*sen(t) da face da vizinha, topo encostado nela
+        h, t = 0.32, math.radians(16)
+        face = x_ini + (n - 2) * passo + wp / 2 if lado > 0 else x_ini - wp / 2
+        canto = face + lado * h * math.sin(t)
+        cx = canto + lado * (wp / 2) * math.cos(t) - lado * (h / 2) * math.sin(t)
+        cz = zt + (wp / 2) * math.sin(t) + (h / 2) * math.cos(t)
+        bm_caixa(bm, (cx, yc, cz), (wp, 0.28, h), rot=Euler((0, -lado * t, 0)),
+                 mat=int(rng.integers(0, len(I["pastas"]))))
+    ob = objeto_malha("Pastas AZ", bm, I["pastas"], col)
+    chanfro(ob, 0.004, 1)
+    objeto_malha("Etiquetas pastas", bme, [I["papel"]], col)
+    # impressora a laser com papel na bandeja de saída
+    xi = -6.35
+    caixa("Impressora corpo", (0.40, 0.36, 0.22), (xi, yp + 0.05 + 0.18, zt + 0.11), I["plastico_cinza"], col,
+          bevel=0.012)
+    caixa("Impressora tampa", (0.30, 0.20, 0.02), (xi - 0.02, yp + 0.05 + 0.15, zt + 0.225), I["plastico"], col,
+          bevel=0.006)
+    caixa("Impressora painel", (0.08, 0.06, 0.012), (xi + 0.14, yp + 0.05 + 0.30, zt + 0.222), I["plastico"], col)
+    caixa("Impressora bandeja", (0.32, 0.06, 0.05), (xi, yp + 0.05 + 0.375, zt + 0.04), I["plastico_cinza"], col,
+          bevel=0.006)
+    caixa("Impressora papel", (0.21, 0.24, 0.012), (xi - 0.02, yp + 0.05 + 0.16, zt + 0.242), I["papel"], col)
+    # resmas e jornais
+    caixa("Caixa de papel", (0.30, 0.22, 0.25), (-4.10, yp + 0.14, zt + 0.125), I["papelao"], col, bevel=0.006)
+    for k in range(5):
+        caixa(f"Jornais {k}", (0.30, 0.38, 0.012), (-4.50 + 0.006 * (k % 2), yp + 0.22 + 0.004 * k, zt + 0.006 + 0.012 * k),
+              I["papel"], col)
+    # mural de cortiça com moldura de alumínio
+    cxm, czm, wm, hm = -5.70, Z0 + 1.72, 1.8, 1.0
+    plano_uv("Mural cortiça", wm, hm, (cxm, yp + 0.021, czm), (0, 0, math.pi), [I["mural"]], col)
+    caixa("Mural fundo", (wm, 0.018, hm), (cxm, yp + 0.009, czm), I["papelao"], col)
+    bm = bmesh.new()
+    mf = 0.03
+    for (cx_, cz_, lx, lz) in ((cxm, czm + hm / 2 + mf / 2, wm + 2 * mf, mf), (cxm, czm - hm / 2 - mf / 2, wm + 2 * mf, mf),
+                               (cxm - wm / 2 - mf / 2, czm, mf, hm), (cxm + wm / 2 + mf / 2, czm, mf, hm)):
+        bm_caixa(bm, (cx_, yp + 0.016, cz_), (lx, 0.032, lz))
+    ob = objeto_malha("Mural moldura", bm, [I["metal"]], col)
+    chanfro(ob, 0.004, 1)
+    # arquivo de aço de 4 gavetas
+    xq, lq, pq, hq = -3.20, 0.47, 0.62, 1.33
+    caixa("Arquivo corpo", (lq, pq - 0.02, hq), (xq, yp + (pq - 0.02) / 2, Z0 + hq / 2), I["arquivo"], col, bevel=0.006)
+    bm, bmd = bmesh.new(), bmesh.new()
+    for g in range(4):
+        zg = Z0 + 0.05 + (hq - 0.08) / 4 * (g + 0.5)
+        bm_caixa(bm, (xq, yp + pq - 0.02 + 0.008, zg), (lq - 0.03, 0.016, (hq - 0.08) / 4 - 0.012))
+        bm_caixa(bmd, (xq, yp + pq + 0.004, zg + 0.04), (0.17, 0.03, 0.025))
+        bm_caixa(bmd, (xq, yp + pq - 0.002, zg + 0.10), (0.08, 0.004, 0.045))
+    ob = objeto_malha("Arquivo gavetas", bm, [I["arquivo"]], col)
+    chanfro(ob, 0.004, 1)
+    objeto_malha("Arquivo puxadores", bmd, [I["metal"]], col)
+    # bebedouro com galão de 20 L
+    xb, yb = -2.45, yp + 0.22
+    caixa("Bebedouro corpo", (0.31, 0.31, 0.95), (xb, yb, Z0 + 0.475), I["balcao"], col, bevel=0.02)
+    caixa("Bebedouro nicho", (0.24, 0.02, 0.22), (xb, yb + 0.15, Z0 + 0.72), I["plastico_cinza"], col)
+    caixa("Bebedouro bandeja", (0.22, 0.06, 0.02), (xb, yb + 0.18, Z0 + 0.62), I["plastico"], col)
+    for k, (dx, mt) in enumerate(((-0.05, I["pastas"][0]), (0.05, I["vermelho"]))):
+        caixa(f"Bebedouro torneira {k}", (0.035, 0.05, 0.035), (xb + dx, yb + 0.175, Z0 + 0.80), mt, col, bevel=0.008)
+    bm = bmesh.new()
+    zb = Z0 + 0.95
+    perfil = ((0.045, 0.0), (0.045, 0.06), (0.13, 0.13), (0.135, 0.16), (0.135, 0.44), (0.125, 0.47), (0.06, 0.49))
+    for (r0, z0_), (r1, z1_) in zip(perfil[:-1], perfil[1:]):
+        bm_tubo(bm, (xb, yb, zb + z0_), (xb, yb, zb + z1_ + 1e-4), r0, r1, lados=32, tampa=False)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4)
+    ob = objeto_malha("Galão", bm, [I["galao"]], col)
+    for f in ob.data.polygons:
+        f.use_smooth = True
+    # ar-condicionado split no alto da parede
+    caixa("Split redação", (1.0, 0.22, 0.3), (-0.9, yp + 0.11, Z1 - 0.45), I["balcao"], col, bevel=0.04)
+    caixa("Split redação grade", (0.9, 0.01, 0.06), (-0.9, yp + 0.225, Z1 - 0.56), I["plastico"], col)
+
+
 def construir(sc, M):
     col = colecao("INTERIOR")
     I = materiais(M)
@@ -542,4 +657,5 @@ def construir(sc, M):
     recepcao(I, col)
     porta_rd = divisoria_redacao(I, col)
     redacao(I, col)
+    parede_frente_redacao(I, col)
     return dict(I=I, porta=porta, porta_rd=porta_rd)

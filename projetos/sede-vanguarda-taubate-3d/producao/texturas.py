@@ -10,6 +10,7 @@ Saída em build/texturas/:
   tv_*.png                TVs da redação e da recepção
   quadro_pauta.png        quadro branco da redação
   puxe.png                adesivo "PUXE" da porta de vidro
+  mural_cortica.png       mural de cortiça da redação
   bancada_v.png           frente da bancada do estúdio (V arco-íris)
 
 Uso: python3 texturas.py [pasta_saida]
@@ -463,6 +464,175 @@ def quadro_pauta(W=1600, H=1000):
     return im
 
 
+def mural_cortica(W=2400, H=1333, seed=7):
+    """Mural de cortiça da redação: escala de plantão, calendário de dezembro de 2012, ramais, recortes de jornal,
+    foto e post-its presos com percevejos (1,8 x 1,0 m)."""
+    rng = np.random.default_rng(seed)
+    # cortiça: grãos claros e escuros em várias escalas
+    base = np.ones((H, W, 3), np.float32) * np.array([168, 120, 76], np.float32)
+    for esc, amp in ((1, 26), (2, 18), (5, 10), (18, 6)):
+        h_, w_ = H // esc + 1, W // esc + 1
+        rnd = rng.normal(0, 1, (h_, w_)).astype(np.float32)
+        rnd = np.kron(rnd, np.ones((esc, esc), np.float32))[:H, :W]
+        base += rnd[..., None] * amp * np.array([1.0, 0.85, 0.7], np.float32)
+    grao = rng.random((H, W)) < 0.012
+    base[grao] *= 0.55
+    im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+    sombra = Image.new("L", (W, H), 0)
+    camada = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    k = W / 1800.0   # px por mm
+
+    def folha(cx, cy, larg, alt, ang, desenhar, cor=(246, 246, 242)):
+        wpx, hpx = int(larg * k), int(alt * k)
+        f = Image.new("RGBA", (wpx, hpx), cor + (255,))
+        desenhar(ImageDraw.Draw(f), wpx, hpx)
+        f = f.rotate(ang, resample=Image.BICUBIC, expand=True)
+        x, y = int(cx * k - f.width / 2), int(cy * k - f.height / 2)
+        m = f.split()[3]
+        sombra.paste(m, (x + int(5 * k), y + int(7 * k)), m)
+        camada.alpha_composite(f, (max(x, 0), max(y, 0)) if x >= 0 and y >= 0 else (0, 0)) if x >= 0 and y >= 0 \
+            else camada.paste(f, (x, y), f)
+        return (cx, cy - alt / 2 + 8)
+
+    def linhas_texto(d, x0, y0, x1, n, passo, alt, cor=(120, 120, 120), seed2=0):
+        r2 = np.random.default_rng(seed2)
+        for i in range(n):
+            fim = x1 if i % 5 != 4 else x0 + (x1 - x0) * r2.uniform(0.3, 0.7)
+            d.rectangle([x0, y0 + i * passo, fim, y0 + i * passo + alt], fill=cor)
+
+    fb, fr = fonte(LIB_B, int(15 * k)), fonte(LIB, int(11 * k))
+    fb2 = fonte(LIB_B, int(22 * k))
+    pinos = []
+
+    def escala(d, w, h):
+        d.text((int(14 * k), int(22 * k)), "ESCALA DE PLANTÃO", font=fb, fill=(20, 20, 20))
+        d.text((int(14 * k), int(42 * k)), "DEZEMBRO / 2012", font=fr, fill=(60, 60, 60))
+        y0, lh = int(62 * k), int(15 * k)
+        for i in range(14):
+            yy = y0 + i * lh
+            d.line([(int(10 * k), yy), (w - int(10 * k), yy)], fill=(150, 150, 150), width=max(1, int(k)))
+            for j, xx in enumerate((10, 45, 120, 165)):
+                if i:
+                    d.rectangle([int((xx + 3) * k), yy + int(4 * k), int((xx + 3 + (25 if j == 0 else 30)) * k),
+                                 yy + int(9 * k)], fill=(95, 95, 95))
+        for xx in (40, 115, 160):
+            d.line([(int(xx * k), y0), (int(xx * k), y0 + 13 * lh)], fill=(150, 150, 150), width=max(1, int(k)))
+    pinos.append(folha(330, 300, 210, 297, 1.2, escala))
+
+    def calendario(d, w, h):
+        d.rectangle([0, int(16 * k), w, int(60 * k)], fill=(180, 25, 35))
+        d.text((int(14 * k), int(24 * k)), "DEZEMBRO 2012", font=fb2, fill=(255, 255, 255))
+        cw, ch = (w - int(20 * k)) / 7, int(30 * k)
+        for i, dd in enumerate("DSTQQSS"):
+            d.text((int(10 * k + i * cw + 8 * k), int(68 * k)), dd, font=fr, fill=(180, 25, 35) if i == 0 else (40, 40, 40))
+        dia = 1
+        for sem in range(6):
+            for i in range(7):
+                if sem == 0 and i < 6:
+                    continue
+                if dia > 31:
+                    break
+                d.text((int(10 * k + i * cw + 6 * k), int(90 * k + sem * ch)), str(dia), font=fr,
+                       fill=(180, 25, 35) if i == 0 or dia == 25 else (40, 40, 40))
+                dia += 1
+    pinos.append(folha(620, 265, 230, 255, -2.0, calendario))
+
+    def ramais(d, w, h):
+        d.text((int(14 * k), int(20 * k)), "RAMAIS", font=fb2, fill=(20, 20, 20))
+        itens = ["Recepção 2200", "Redação 2201", "Chefia 2205", "Produção 2210", "Técnica 2230",
+                 "Estúdio 2240", "Exibição 2245", "Comercial 2250", "Portaria 2290"]
+        for i, t in enumerate(itens):
+            nome, num = t.rsplit(" ", 1)
+            y = int((58 + i * 20) * k)
+            d.text((int(16 * k), y), nome, font=fr, fill=(40, 40, 40))
+            d.text((w - int(55 * k), y), num, font=fr, fill=(40, 40, 40))
+            d.line([(int(16 * k), y + int(17 * k)), (w - int(16 * k), y + int(17 * k))], fill=(200, 200, 200), width=1)
+    pinos.append(folha(880, 330, 180, 250, 2.5, ramais))
+
+    def jornal(d, w, h):
+        d.rectangle([int(10 * k), int(18 * k), w - int(10 * k), int(36 * k)], fill=(50, 50, 50))
+        d.rectangle([int(10 * k), int(40 * k), int(w * 0.62), int(150 * k)], fill=(140, 140, 135))
+        linhas_texto(d, int(w * 0.66), int(40 * k), w - int(10 * k), 16, int(7 * k), int(3 * k), (110, 110, 105), 3)
+        for c in range(3):
+            xa = int(10 * k + c * (w - 20 * k) / 3)
+            linhas_texto(d, xa, int(160 * k), xa + int((w - 30 * k) / 3), 22, int(7 * k), int(3 * k),
+                         (110, 110, 105), 10 + c)
+    pinos.append(folha(1180, 290, 240, 330, -1.5, jornal, cor=(232, 229, 216)))
+
+    def foto(d, w, h):
+        for yy in range(h):
+            t = yy / h
+            cor = (int(110 + 90 * t), int(160 + 50 * t), int(215 - 40 * t)) if t < 0.55 else \
+                  (int(70 + 40 * (t - 0.55)), int(115 - 20 * (t - 0.55)), int(60 - 20 * (t - 0.55)))
+            d.line([(0, yy), (w, yy)], fill=cor)
+        d.rectangle([int(w * 0.62), int(h * 0.22), int(w * 0.66), int(h * 0.58)], fill=(200, 90, 40))
+        d.rectangle([int(w * 0.2), int(h * 0.46), int(w * 0.5), int(h * 0.6)], fill=(235, 235, 230))
+        d._image.paste(d._image.filter(ImageFilter.GaussianBlur(3 * k)))
+    pinos.append(folha(1480, 250, 150, 100, 3.0, foto))
+
+    def pauta(d, w, h):
+        d.text((int(12 * k), int(24 * k)), "REUNIÃO DE PAUTA", font=fb, fill=(20, 20, 20))
+        d.text((int(12 * k), int(46 * k)), "Segunda a sexta, 9h e 15h", font=fr, fill=(60, 60, 60))
+        linhas_texto(d, int(12 * k), int(68 * k), w - int(12 * k), 4, int(11 * k), int(4 * k), (110, 110, 110), 41)
+    pinos.append(folha(260, 760, 190, 120, -3.0, pauta))
+
+    def telefones(d, w, h):
+        d.text((int(12 * k), int(20 * k)), "TELEFONES ÚTEIS", font=fb, fill=(20, 20, 20))
+        for i, (n, t) in enumerate((("Polícia Militar", "190"), ("SAMU", "192"), ("Bombeiros", "193"),
+                                    ("Defesa Civil", "199"), ("Polícia Rodoviária", "191"))):
+            y = int((52 + i * 22) * k)
+            d.text((int(14 * k), y), n, font=fr, fill=(40, 40, 40))
+            d.text((w - int(40 * k), y), t, font=fb, fill=(180, 25, 35))
+    pinos.append(folha(600, 865, 190, 170, 1.5, telefones))
+
+    def cartao(d, w, h):
+        d.rectangle([0, 0, int(14 * k), h], fill=(30, 80, 160))
+        linhas_texto(d, int(22 * k), int(14 * k), w - int(10 * k), 4, int(10 * k), int(4 * k), (90, 90, 90), 51)
+    pinos.append(folha(1680, 420, 90, 50, -4.0, cartao))
+    pinos.append(folha(1660, 900, 90, 50, 5.0, cartao, cor=(250, 250, 246)))
+
+    def lista(d, w, h):
+        d.text((int(10 * k), int(22 * k)), "LINK 12h", font=fb, fill=(180, 25, 35))
+        linhas_texto(d, int(10 * k), int(46 * k), w - int(10 * k), 9, int(12 * k), int(4 * k), (100, 100, 100), 61)
+    pinos.append(folha(880, 860, 120, 160, -2.5, lista))
+
+    def avisos(d, w, h):
+        d.text((int(14 * k), int(20 * k)), "AVISO", font=fb2, fill=(180, 25, 35))
+        linhas_texto(d, int(14 * k), int(56 * k), w - int(14 * k), 18, int(13 * k), int(5 * k), (90, 90, 90), 21)
+    pinos.append(folha(1500, 600, 210, 297, -1.0, avisos))
+
+    def recorte(d, w, h):
+        d.rectangle([int(8 * k), int(16 * k), w - int(8 * k), int(32 * k)], fill=(60, 60, 60))
+        linhas_texto(d, int(8 * k), int(42 * k), w - int(8 * k), 19, int(7 * k), int(3 * k), (110, 110, 105), 31)
+    pinos.append(folha(1180, 700, 200, 190, 2.0, recorte, cor=(232, 229, 216)))
+
+    for i, (cx, cy, cor, ang) in enumerate(((630, 560, (250, 232, 90), -4), (740, 610, (250, 160, 190), 3),
+                                            (470, 560, (170, 230, 140), 6), (1000, 560, (250, 232, 90), -2),
+                                            (1700, 160, (250, 232, 90), 5), (1330, 520, (250, 160, 190), -6),
+                                            (1050, 110, (170, 230, 140), 2), (130, 470, (250, 232, 90), -3))):
+        def postit(d, w, h, s=i):
+            r3 = np.random.default_rng(50 + s)
+            for ln in range(3):
+                y = int((18 + ln * 18) * k)
+                xs = np.linspace(8 * k, w - 10 * k - r3.uniform(0, 25) * k, 14)
+                ys = y + r3.normal(0, 1.6 * k, xs.size)
+                d.line(list(zip(xs.tolist(), ys.tolist())), fill=(30, 40, 120), width=max(2, int(1.5 * k)))
+        folha(cx, cy, 76, 76, ang, postit, cor=cor)
+
+    sombra = sombra.filter(ImageFilter.GaussianBlur(6 * k))
+    im = Image.composite(Image.new("RGB", (W, H), (70, 45, 25)), im, sombra.point(lambda v: int(v * 0.55)))
+    im.paste(camada, (0, 0), camada)
+    d = ImageDraw.Draw(im)
+    cores_pino = [(200, 30, 35), (30, 80, 190), (230, 190, 30), (40, 150, 70), (220, 220, 220)]
+    for i, (cx, cy) in enumerate(pinos):
+        x, y, r = cx * k, cy * k, 9 * k
+        d.ellipse([x - r + 4 * k, y - r + 6 * k, x + r + 4 * k, y + r + 6 * k], fill=(60, 40, 25))
+        cor = cores_pino[i % len(cores_pino)]
+        d.ellipse([x - r, y - r, x + r, y + r], fill=cor)
+        d.ellipse([x - r * 0.45, y - r * 0.6, x - r * 0.05, y - r * 0.2], fill=tuple(min(255, c + 90) for c in cor))
+    return im
+
+
 def puxe(W=360, H=150):
     im = Image.new("RGB", (W, H), (250, 250, 250))
     d = ImageDraw.Draw(im)
@@ -533,6 +703,7 @@ def main():
     tv_v_vanguarda().save(os.path.join(OUT, "tv_v_vanguarda.png"))
     quadro_pauta().save(os.path.join(OUT, "quadro_pauta.png"))
     puxe().save(os.path.join(OUT, "puxe.png"))
+    mural_cortica().save(os.path.join(OUT, "mural_cortica.png"))
     bancada_v().save(os.path.join(OUT, "bancada_v.png"))
     placa_proibido().save(os.path.join(OUT, "placa_proibido.png"))
     aviso_cerca().save(os.path.join(OUT, "aviso_cerca.png"))
