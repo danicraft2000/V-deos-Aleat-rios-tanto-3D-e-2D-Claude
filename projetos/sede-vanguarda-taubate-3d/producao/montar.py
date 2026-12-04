@@ -260,7 +260,7 @@ def montar(pasta_quadros, saida, largura, crf):
         img = img * vin * max(0.0, k)
         # granulação fina só de luminância, mais visível nos meios-tons. Também serve de dither: sem ela o
         # degradê do céu vira faixas no H.264 de 8 bits. Mais forte que isso (ou com grão de cor) o ruído
-        # novo a cada quadro domina o bitrate: 0,011 + cor dava ~42 Mbps; 0,005 dá ~11,5 Mbps no CRF 18.
+        # novo a cada quadro domina o bitrate: 0,011 + cor dava ~42 Mbps; 0,005 dá ~11 Mbps no CRF 18.
         lum = img.mean(2, keepdims=True)
         gr = rng.standard_normal((altura, largura, 1), np.float32) * GRAO
         img = img + gr * (0.35 + 2.6 * lum * (1 - lum))
