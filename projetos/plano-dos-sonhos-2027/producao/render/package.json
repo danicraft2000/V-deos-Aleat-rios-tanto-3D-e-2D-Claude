@@ -1,0 +1,13 @@
+{
+  "name": "plano-dos-sonhos-2027-render",
+  "private": true,
+  "type": "module",
+  "description": "Motor de render do vídeo Plano dos Sonhos 2027 (Three.js + Canvas, renderizado no Chromium e montado no FFmpeg)",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "5.1.0",
+    "three": "0.170.0"
+  }
+}

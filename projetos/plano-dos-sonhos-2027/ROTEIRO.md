@@ -1,20 +1,20 @@
 # Plano dos Sonhos 2027: roteiro do vídeo
 
-**Status:** v1, **aguardando sua aprovação** (nada foi renderizado ainda).
-**Formato (proposta):** vertical 9:16, 1080×1920, **~2 min** (cabe como Shorts, que aceita até 3 min)
+**Status:** v2 com as decisões fechadas. Vídeo v1 pronto: 2 min 9 s (como gerar: [`producao/`](producao/README.md)).
+**Formato:** vertical 9:16, 1080×1920, **~2 min** (cabe como Shorts, que aceita até 3 min)
 **Estilo:** motion realista com peças em 3D de verdade (Three.js) + 2D, sem Adobe, com o mesmo motor do [RVA 4 Anos](../rva-4-anos/ROTEIRO.md)
 **Ideia central:** *"Em 2019 era um sonho. Em 2027, é um plano."* Um vídeo para assistir **antes de cada compra**.
 
-## Decisões para aprovar
+## Decisões fechadas
 
-| Item | Proposta | Status |
-|------|----------|--------|
-| Divisão do prêmio | Reserva **R$ 1.000** · Coleção **R$ 5.400** · Reparos **R$ 450** · Projetos **R$ 1.900** | ⏳ |
-| "Todos os Fats" | **PS1, PS2, PS3, PS4 e PS5** (os modelos de lançamento). PSP 1000 e PS Vita 1000 ficariam para uma Fase 2 (2028) | ⏳ |
-| Vinhetas de 2004 | R$ 1.400 pagam **1 ou 2 vinhetas** bem-feitas. Quantas você quer? | ⏳ |
-| Prêmio | Considerei que cai **de uma vez, em janeiro de 2027** | ⏳ |
-| Narração | Voz sintética, a mesma do RVA 4 Anos (`pm_alex`), com música original | ⏳ |
-| Marcas | **Sem logotipos**: consoles em 3D só com o formato, e as marcas aparecem só escritas (evita strike) | ⏳ |
+| Item | Decisão |
+|------|---------|
+| Divisão do prêmio | **Aprovada:** Reserva **R$ 1.000** · Coleção **R$ 5.400** · Reparos **R$ 450** · Projetos **R$ 1.900** |
+| "Todos os Fats" | **Só PS1, PS2, PS3, PS4 e PS5** (os modelos de lançamento), **sem portáteis** |
+| Vinhetas de 2004 | São **as 20 do DVD do Monteiro Lobato**. Não cabem todas nos R$ 1.400, então vão **em fases** (item 1.3) |
+| Prêmio | Cai **de uma vez, em janeiro de 2027** |
+| Narração | Voz sintética, a mesma do RVA 4 Anos (`pm_alex`), com música original |
+| Marcas | **Sem logotipos**: consoles em 3D só com o formato, e as marcas aparecem só escritas (evita strike) |
 
 ---
 
@@ -56,7 +56,10 @@ No dia em que o prêmio cair, ele é dividido **antes de qualquer compra**. Crie
 | Projeto | O que pedir | Teto (com taxa) | Quando |
 |---------|-------------|----------------:|--------|
 | Trilhas da **Previsão Vanguarda** (2004 e 2013) | Restauração: tirar chiado e estalos, equalizar, entregar em WAV 48 kHz | **R$ 500** | Abril (o projeto menor vem primeiro, para testar) |
-| Vinhetas da **Rede Vanguarda 2004** | Animação 3D renderizada + trilha recriada, em 1080p ou 4K | **R$ 1.400** | Junho e julho, **uma vinheta de cada vez** |
+| Vinhetas da **Rede Vanguarda 2004**: a **base 3D + as 2 primeiras** | Base 3D (logo, cenário, luz e câmera) + 2 vinhetas renderizadas com a trilha recriada, em 1080p ou 4K, e **o arquivo aberto da base** (.blend) | **R$ 1.400** | Junho e julho, **uma vinheta de cada vez** |
+| As **outras 18 vinhetas** | Com a base pronta, cada uma sai mais barata | Fora do prêmio | 2028 em diante, uma por vez, com dinheiro novo e **sem mexer nas caixinhas** |
+
+**Por que em fases:** são **20 vinhetas** no DVD do Monteiro Lobato, e 20 animações 3D com trilha recriada custam bem mais que R$ 1.400 (provavelmente alguns milhares de reais). Com a base 3D e o arquivo aberto em mãos, as próximas ficam mais baratas, e você ainda pode fazer parte delas no Blender. Contrate **o mesmo freelancer** para a série toda, para manter o padrão.
 
 A plataforma cobra uma taxa de quem contrata (as fontes falam em 5% a 20%, mais a taxa do Pix): **confira na tela** antes de fechar. Como é projeto de fã, deixe claro no briefing que é uma recriação **sem fins comerciais**: as vinhetas e trilhas originais são da emissora.
 
@@ -69,13 +72,13 @@ A plataforma cobra uma taxa de quem contrata (as fontes falam em 5% a 20%, mais 
 | Mar | PS2 Fat (Feira do Rolo) | Coleção |
 | Abr | Restauração das trilhas da Previsão Vanguarda | Projetos |
 | Mai | PS3 Fat | Coleção |
-| Jun | Vinheta 2004 nº 1 | Projetos |
+| Jun | Base 3D + vinheta 2004 nº 1 | Projetos |
 | Jul | Vinheta 2004 nº 2 (se a nº 1 ficou boa) | Projetos |
 | Ago | Mês sem compras: limpeza e manutenção | Reparos |
 | Set | PS4 Fat | Coleção |
 | Out | Mês sem compras: o dinheiro rende | — |
 | Nov | PS5 Fat (Black Friday, dentro do teto) | Coleção + rendimento |
-| Dez | Coleção completa, projetos entregues e **reserva intacta** | — |
+| Dez | Coleção completa, trilhas restauradas, 2 vinhetas prontas e **reserva intacta** | — |
 
 ### 1.5 Regras de ouro (contra a compra por impulso)
 
@@ -123,8 +126,8 @@ A plataforma cobra uma taxa de quem contrata (as fontes falam em 5% a 20%, mais 
 | 0:41 | **6. Sonho nº 1** ⭐ | Sala de exposição escura com 5 pedestais e luz de spot. Os consoles 3D (sem logos) descem um a um, do PS1 ao PS5, e a etiqueta de preço-teto acende embaixo de cada um. A câmera passeia pela fileira | "SONHO Nº 1 · A COLEÇÃO FAT · DESDE 2019" · "PS1 · ATÉ R$ 350" … "PS5 FAT · ATÉ R$ 2.800" · "PASSOU DO TETO? NÃO COMPRA" · "RETRÔ PRIMEIRO · PS5 POR ÚLTIMO" | "Sonho número um, desde 2019: a coleção de PlayStation Fat. Cada console tem um preço-teto: passou do teto, eu não compro. Os retrô vêm primeiro, porque só ficam mais caros. O PS5 fica por último, porque o preço dele tende a cair." |
 | 1:03 | **7. Feira do Rolo** | Bancada com uma TV de tubo 3D chiando "SEM SINAL" e um PS2 Fat aberto. Pincel, álcool isopropílico, um brilho de limpeza… e a TV mostra "SINAL OK" | "FEIRA DO ROLO: TESTE NA HORA" · "IMAGEM · SOM · DISCO · CONTROLE" · "SEM SINAL = PREÇO DE DEFEITO" · "PS5: METAL LÍQUIDO → SÓ TÉCNICO" | "Na Feira do Rolo, eu testo na hora. Sem sinal? Só levo com preço de defeito, e o conserto sai da caixinha de reparos." |
 | 1:13 | **8. Mercado Livre e Shopee** | Celular 3D com uma lista de checagem (tela genérica, sem logos), e cada item ganha um ✔ | "✔ VENDEDOR BEM AVALIADO" · "✔ MODELO NA ETIQUETA" · "✔ PAGAMENTO SÓ PELA PLATAFORMA" · "✔ GRAVE O UNBOXING" · "✔ FRETE NO PREÇO FINAL" | "No Mercado Livre e na Shopee: vendedor bem avaliado, pagamento só pela plataforma, e vídeo abrindo a caixa." |
-| 1:21 | **9. Sonho nº 2** ⭐ | **A:** uma onda sonora 3D de barras de luz, cheia de chiado e estalos, é "varrida" por um feixe e fica limpa. **B:** uma forma 3D abstrata em wireframe vira um render brilhante (sem o logo da emissora), e uma claquete bate | "SONHO Nº 2 · PROJETOS NO 99FREELAS" · "TRILHAS DA PREVISÃO VANGUARDA · 2004 E 2013 · ATÉ R$ 500" · "VINHETAS DE 2004 EM 3D + TRILHA RECRIADA · ATÉ R$ 1.400" · "PRIMEIRO O PROJETO MENOR · DEPOIS, UMA VINHETA POR VEZ" | "Sonho número dois: contratar no 99Freelas a restauração das trilhas da Previsão Vanguarda, de 2004 e de 2013, e a recriação das vinhetas de 2004 em 3D, com a trilha recriada. Primeiro o projeto menor; depois, uma vinheta de cada vez." |
-| 1:38 | **10. Linha do tempo 2027** | Linha do tempo vertical: cada mês acende com um ícone, as caixinhas esvaziam aos poucos e o rendimento sobe | "JAN DIVIDE" · "FEV PS1" · "MAR PS2 FAT" · "ABR TRILHAS" · "MAI PS3 FAT" · "JUN–JUL VINHETAS" · "SET PS4 FAT" · "NOV PS5 FAT" · "DEZ ✔" | "Uma compra por mês. Em dezembro de 2027: coleção completa, projetos entregues… e a reserva intacta." |
+| 1:21 | **9. Sonho nº 2** ⭐ | **A:** uma onda sonora 3D de barras de luz, cheia de chiado e estalos, é "varrida" por um feixe e fica limpa. **B:** uma forma 3D abstrata em wireframe vira um render brilhante (sem o logo da emissora), e uma claquete bate. Depois, uma grade com as **20 vinhetas**: as 2 primeiras acendem e as outras 18 ficam marcadas "DEPOIS" | "SONHO Nº 2 · PROJETOS NO 99FREELAS" · "TRILHAS DA PREVISÃO VANGUARDA · 2004 E 2013 · ATÉ R$ 500" · "AS 20 VINHETAS DE 2004 · DVD DO MONTEIRO LOBATO" · "2027: A BASE 3D + AS 2 PRIMEIRAS · ATÉ R$ 1.400" · "AS OUTRAS 18: UMA DE CADA VEZ" | "Sonho número dois, no 99Freelas: restaurar as trilhas da Previsão Vanguarda, de 2004 e de 2013, e recriar em 3D as vinte vinhetas de 2004, do DVD do Monteiro Lobato. Em 2027, a base em 3D e as duas primeiras. As outras, uma de cada vez." |
+| 1:38 | **10. Linha do tempo 2027** | Linha do tempo vertical: cada mês acende com um ícone, as caixinhas esvaziam aos poucos e o rendimento sobe | "JAN DIVIDE" · "FEV PS1" · "MAR PS2 FAT" · "ABR TRILHAS" · "MAI PS3 FAT" · "JUN–JUL VINHETAS" · "SET PS4 FAT" · "NOV PS5 FAT" · "DEZ ✔" | "Uma compra por mês. Em dezembro de 2027: coleção completa, trilhas restauradas, as primeiras vinhetas prontas… e a reserva intacta." |
 | 1:50 | **11. Regras de ouro** | Cinco cartões 3D caem como cartas na mesa | "1. PREÇO-TETO" · "2. ESPERE 72 HORAS" · "3. 1 COMPRA POR MÊS" · "4. RESERVA NÃO SE TOCA" · "5. ANOTE TUDO" | "As regras: preço-teto, esperar setenta e duas horas, uma compra por mês, reserva não se toca… e anotar tudo." |
 | 2:00 | **12. Final** | Volta a sala de exposição, agora com os 5 consoles acesos, um fone de estúdio e a claquete. A câmera se afasta | "2019: UM SONHO" · "2027: UM PLANO" · "ASSISTA ANTES DE CADA COMPRA" | "Em 2019, era um sonho. Em 2027, é um plano." |
 

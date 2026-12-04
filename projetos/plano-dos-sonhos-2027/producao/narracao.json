@@ -1,0 +1,79 @@
+{
+  "voz": "pm_alex",
+  "velocidade": 1.1,
+  "_obs": "Algumas palavras estão escritas do jeito que se falam para a voz sintética pronunciar certo (Senáqui, Plêi Stêichon, Fét, Xópi, Frílas).",
+  "falas": [
+    {
+      "id": "n01_gancho",
+      "texto": "Fiquei em primeiro lugar no Empreenda Senáqui, e ganhei oito mil, setecentos e cinquenta reais. Meu medo? Gastar tudo por impulso."
+    },
+    {
+      "id": "n02_impulso",
+      "texto": "Por isso, antes de gastar um real... eu fiz um plano."
+    },
+    {
+      "id": "n03_janeiro",
+      "texto": "O prêmio só cai em janeiro de dois mil e vinte e sete. Até lá, nada de parcelar compra contando com esse dinheiro."
+    },
+    {
+      "id": "n04_caixinhas",
+      "texto": "No dia em que cair, eu divido tudo em quatro caixinhas: mil de reserva, que não se toca; cinco mil e quatrocentos pra coleção; quatrocentos e cinquenta pra reparos; e mil e novecentos pros projetos. Cada caixinha só paga o seu sonho."
+    },
+    {
+      "id": "n05_rendendo",
+      "texto": "E, enquanto espera a hora certa, o dinheiro fica rendendo: uns quinhentos reais a mais no ano."
+    },
+    {
+      "id": "n06_colecao",
+      "texto": "Sonho número um, desde dois mil e dezenove: a coleção de Plêi Stêichon Fét. Cada console tem um preço-teto: passou do teto, eu não compro. Os retrô vêm primeiro, porque só ficam mais caros. O PS5 fica por último, porque o preço dele tende a cair."
+    },
+    {
+      "id": "n07_feira",
+      "texto": "Na Feira do Rolo, eu testo na hora. Sem sinal? Só levo com preço de defeito, e o conserto sai da caixinha de reparos."
+    },
+    {
+      "id": "n08_online",
+      "texto": "No Mercado Livre e na Xópi: vendedor bem avaliado, pagamento só pela plataforma, e vídeo abrindo a caixa."
+    },
+    {
+      "id": "n09_projetos",
+      "texto": "Sonho número dois, no noventa e nove Frílas: restaurar as trilhas da Previsão Vanguarda, de dois mil e quatro e de dois mil e treze, e recriar em 3D as vinte vinhetas de dois mil e quatro, do DVD do Monteiro Lobato. Em dois mil e vinte e sete, a base em 3D e as duas primeiras. As outras, uma de cada vez."
+    },
+    {
+      "id": "n10a_linha",
+      "texto": "Uma compra por mês."
+    },
+    {
+      "id": "n10b_dezembro",
+      "texto": "Em dezembro de dois mil e vinte e sete: coleção completa, trilhas restauradas, as primeiras vinhetas prontas... e a reserva intacta."
+    },
+    {
+      "id": "n11a_regra",
+      "texto": "As regras:"
+    },
+    {
+      "id": "n11b_regra",
+      "texto": "Preço-teto."
+    },
+    {
+      "id": "n11c_regra",
+      "texto": "Esperar setenta e duas horas."
+    },
+    {
+      "id": "n11d_regra",
+      "texto": "Uma compra por mês."
+    },
+    {
+      "id": "n11e_regra",
+      "texto": "Reserva não se toca."
+    },
+    {
+      "id": "n11f_regra",
+      "texto": "E anotar tudo."
+    },
+    {
+      "id": "n12_final",
+      "texto": "Em dois mil e dezenove, era um sonho. Em dois mil e vinte e sete, é um plano."
+    }
+  ]
+}

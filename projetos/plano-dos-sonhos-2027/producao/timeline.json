@@ -1,0 +1,93 @@
+{
+  "_obs": "Linha do tempo única do vídeo (segundos). Usada pelo render (vídeo) e pelo audio_mix.py (som).",
+  "fps": 30,
+  "largura": 1080,
+  "altura": 1920,
+  "duracao": 129.4,
+  "bpm": 96,
+  "grid": {"_obs": "compasso 0 em 14,6 s (entra a batida) e compasso 44 em 124,1 s (\"UM PLANO.\")", "inicio": 14.6, "final": 124.1, "compassos": 44},
+  "musica": [
+    {"tipo": "intro",   "ini": 0.0,   "fim": 5.0},
+    {"tipo": "medo",    "ini": 5.0,   "fim": 8.4},
+    {"tipo": "caos",    "ini": 8.4,   "fim": 10.8},
+    {"tipo": "respiro", "ini": 11.75, "fim": 14.6},
+    {"tipo": "groove",  "ini": 14.6,  "fim": 21.8,  "intensidade": 0.6},
+    {"tipo": "groove",  "ini": 21.8,  "fim": 42.2,  "intensidade": 0.8},
+    {"tipo": "groove",  "ini": 42.2,  "fim": 63.0,  "intensidade": 0.9, "lead": true},
+    {"tipo": "groove",  "ini": 63.0,  "fim": 79.2,  "intensidade": 0.75},
+    {"tipo": "groove",  "ini": 79.2,  "fim": 97.4,  "intensidade": 0.85, "lead": true},
+    {"tipo": "groove",  "ini": 97.4,  "fim": 111.8, "intensidade": 0.9},
+    {"tipo": "groove",  "ini": 111.8, "fim": 121.4, "intensidade": 0.7},
+    {"tipo": "pausa",   "ini": 121.4, "fim": 124.1},
+    {"tipo": "final",   "ini": 124.1, "fim": 129.4}
+  ],
+  "sfx": [
+    ["brilho", 0.3], ["contador_gancho", 2.6], ["kaching", 5.0], ["brilho_alto", 5.0], ["whoosh", 5.2], ["impacto", 5.75],
+
+    ["notif", 8.55], ["stab_tenso", 8.55], ["notif", 8.85], ["pop", 8.85], ["notif", 9.15], ["stab_tenso", 9.15],
+    ["notif", 9.45], ["pop", 9.45], ["notif", 9.75], ["stab_tenso", 9.75], ["notif", 10.0], ["pop", 10.0],
+    ["whoosh_curto", 8.7], ["queda", 8.75], ["glitch", 10.25], ["erro_buzz", 10.3],
+    ["whoosh", 11.75], ["baque", 13.2], ["brilho", 13.2],
+
+    ["whoosh_longo", 14.45], ["virar", 15.85], ["carimbo", 17.0], ["whoosh_curto", 18.2], ["risco", 18.9],
+
+    ["whoosh_longo", 21.75], ["vidro", 22.25], ["vidro", 22.4], ["vidro", 22.55], ["vidro", 22.7], ["pop", 23.2],
+    ["tampa", 26.42], ["cadeado", 26.95], ["tampa", 28.52], ["tampa", 30.12], ["tampa", 32.12], ["whoosh", 32.9],
+
+    ["whoosh", 35.95], ["subida", 37.75], ["blip", 37.9], ["blip", 38.1], ["brilho", 39.6], ["contador", 39.6], ["ding", 40.7],
+
+    ["whoosh_longo", 42.05], ["baque", 42.2],
+    ["pop", 44.65], ["blip", 44.75], ["carrossel", 46.75], ["pop", 46.75], ["pop", 47.25], ["blip", 47.35],
+    ["carrossel", 49.35], ["pop", 49.85], ["carrossel", 51.95], ["pop", 52.45], ["carrossel", 54.55], ["pop", 55.05], ["blip", 55.15],
+    ["whoosh_longo", 57.4], ["carimbo", 58.0], ["pop", 59.0], ["pop", 59.4],
+
+    ["whoosh", 62.95], ["estatica", 63.0], ["check", 65.55], ["check", 65.8], ["check", 66.05], ["check", 66.3],
+    ["whoosh_curto", 66.6], ["pincel", 67.9], ["tv_liga", 69.0], ["ding", 69.05], ["pop", 69.8],
+
+    ["whoosh", 71.55], ["check", 73.9], ["check", 74.7], ["check", 75.5], ["check", 76.4], ["check", 77.3],
+
+    ["whoosh", 79.15], ["chiado", 80.6], ["scanner", 82.6], ["brilho", 85.0], ["scanner_render", 86.6], ["claquete", 89.6],
+    ["brilho", 91.0], ["baque", 94.2],
+
+    ["whoosh", 97.35], ["whoosh", 104.6], ["check", 106.3], ["check", 107.4], ["check", 108.6], ["check", 110.24],
+
+    ["whoosh", 111.75], ["whoosh_curto", 113.1], ["cartao", 113.48], ["whoosh_curto", 114.2], ["cartao", 114.58],
+    ["whoosh_curto", 116.4], ["cartao", 116.78], ["whoosh_curto", 117.95], ["cartao", 118.33], ["whoosh_curto", 119.65], ["cartao", 120.03],
+
+    ["whoosh_longo", 121.3], ["subida_final", 121.5], ["swell", 122.7], ["impacto_grande", 124.1], ["brilho_alto", 124.1], ["pop", 126.4]
+  ],
+  "cenas": [
+    {"id": "gancho",    "ini": 0.0,   "fim": 8.4},
+    {"id": "impulso",   "ini": 8.4,   "fim": 14.6},
+    {"id": "janeiro",   "ini": 14.6,  "fim": 21.8},
+    {"id": "caixinhas", "ini": 21.8,  "fim": 36.0},
+    {"id": "rendendo",  "ini": 36.0,  "fim": 42.2},
+    {"id": "colecao",   "ini": 42.2,  "fim": 63.0},
+    {"id": "feira",     "ini": 63.0,  "fim": 71.6},
+    {"id": "online",    "ini": 71.6,  "fim": 79.2},
+    {"id": "projetos",  "ini": 79.2,  "fim": 97.4},
+    {"id": "linha",     "ini": 97.4,  "fim": 111.8},
+    {"id": "regras",    "ini": 111.8, "fim": 121.4},
+    {"id": "final",     "ini": 121.4, "fim": 129.4}
+  ],
+  "narracao": [
+    {"id": "n01_gancho",    "t": 0.5},
+    {"id": "n02_impulso",   "t": 11.4},
+    {"id": "n03_janeiro",   "t": 15.0},
+    {"id": "n04_caixinhas", "t": 22.2},
+    {"id": "n05_rendendo",  "t": 36.3},
+    {"id": "n06_colecao",   "t": 42.6},
+    {"id": "n07_feira",     "t": 63.6},
+    {"id": "n08_online",    "t": 72.0},
+    {"id": "n09_projetos",  "t": 79.6},
+    {"id": "n10a_linha",    "t": 97.8},
+    {"id": "n10b_dezembro", "t": 104.0},
+    {"id": "n11a_regra",    "t": 112.1},
+    {"id": "n11b_regra",    "t": 113.15},
+    {"id": "n11c_regra",    "t": 114.25},
+    {"id": "n11d_regra",    "t": 116.45},
+    {"id": "n11e_regra",    "t": 118.0},
+    {"id": "n11f_regra",    "t": 119.7},
+    {"id": "n12_final",     "t": 122.0}
+  ]
+}
