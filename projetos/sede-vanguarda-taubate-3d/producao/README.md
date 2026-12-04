@@ -14,6 +14,7 @@ cd blender
 /opt/bvenv/bin/python render.py --plano 6 --res 960 --spp 8 --quadros 1,96,192 --saida /tmp/previa
 # 3) render final; pode ser interrompido e retomado (quadros prontos são pulados)
 ./fila.sh 1:1920:6 2:1920:6 3:1920:6 4:1920:6 9:1920:6 5:1600:8 6:1600:8 7:1600:8 8:1600:8
+python3 progresso.py   # quadros prontos por plano, porcentagem e previsão de término
 # 4) montagem: fusões, granulação, vinheta e som ambiente -> ../build/sede_vanguarda_taubate_3d.mp4
 cd .. && python3 montar.py
 ```
