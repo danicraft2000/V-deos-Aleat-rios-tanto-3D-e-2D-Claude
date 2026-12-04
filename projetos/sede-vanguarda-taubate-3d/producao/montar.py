@@ -33,6 +33,7 @@ EDICAO = [
     (8, 252, "fusão", 12),
     (9, 120, "fim", 0),
 ]
+GRAO = 0.005                           # desvio da granulação nos meios-tons (0-1)
 ABERTURA, FECHAMENTO = 14, 34          # quadros de entrada do preto e de saída para o preto
 # eventos de som (plano, quadro local)
 PORTA_VIDRO = (6, 22)                  # a porta de entrada começa a abrir
@@ -257,10 +258,11 @@ def montar(pasta_quadros, saida, largura, crf):
         # abertura e fechamento
         k = min(1.0, (g + 0.5) / ABERTURA, (total - g - 0.5) / FECHAMENTO)
         img = img * vin * max(0.0, k)
-        # granulação de filme (luminância + um pouco de cor), mais visível nos meios-tons
+        # granulação fina só de luminância, mais visível nos meios-tons. Também serve de dither: sem ela o
+        # degradê do céu vira faixas no H.264 de 8 bits. Mais forte que isso (ou com grão de cor) o ruído
+        # novo a cada quadro domina o bitrate: 0,011 + cor dava ~42 Mbps; 0,005 dá ~11,5 Mbps no CRF 18.
         lum = img.mean(2, keepdims=True)
-        gr = rng.standard_normal((altura, largura, 1), np.float32) * 0.011 + \
-            rng.standard_normal((altura, largura, 3), np.float32) * 0.003
+        gr = rng.standard_normal((altura, largura, 1), np.float32) * GRAO
         img = img + gr * (0.35 + 2.6 * lum * (1 - lum))
         enc.stdin.write((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())
         if g % 120 == 0:
@@ -277,6 +279,6 @@ if __name__ == "__main__":
     ap.add_argument("--quadros", default=os.path.join(PROJ, "build", "quadros"))
     ap.add_argument("--saida", default=os.path.join(PROJ, "build", "sede_vanguarda_taubate_3d.mp4"))
     ap.add_argument("--largura", type=int, default=1920)
-    ap.add_argument("--crf", type=int, default=17)
+    ap.add_argument("--crf", type=int, default=18)
     a = ap.parse_args()
     montar(a.quadros, a.saida, a.largura, a.crf)

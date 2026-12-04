@@ -56,4 +56,6 @@ Os planos 5 e 6 seguem a mesma linha do tempo (câmera, portas e exposição), e
 | Exterior (planos 1 a 4 e 9) | 1920×1080 | 6 + OpenImageDenoise | GI rápido (1 rebote de AO) |
 | Interior e estúdio (planos 5 a 8) | 1600×900, ampliado para 1080p na montagem | 8 + OpenImageDenoise | GI rápido (2 rebotes de AO) |
 
-Cor em **AgX** (look "Medium High Contrast"), desfoque de movimento com obturador de 180°. Num processador de 4 núcleos sem GPU, cada quadro leva de 15 a 30 s.
+Cor em **AgX** (look "Medium High Contrast"), desfoque de movimento com obturador de 180°. Num processador de 4 núcleos sem GPU, cada quadro levou de 10 a 22 s: cerca de 7,5 h para os 1.632 quadros do render final.
+
+A montagem sai em H.264 de 8 bits (CRF 18, cerca de 11,5 Mbps, perto de 95 MB para os 66,5 s), com som AAC de 192 kbps. A granulação é fina e só de luminância (`GRAO` em `montar.py`). Ela também funciona como dither: sem ela o degradê do céu vira faixas. Uma granulação mais forte ou com cor deixa o arquivo enorme (a primeira versão, com 0,011 + cor, dava 42 Mbps), e o YouTube borra esse ruído quando recodifica.
