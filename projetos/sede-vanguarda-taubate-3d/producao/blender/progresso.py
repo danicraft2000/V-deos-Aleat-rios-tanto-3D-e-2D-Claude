@@ -23,12 +23,18 @@ def medido(p):
 def main():
     feitos_tot = total = 0
     resta_s = 0.0
+    # planos ainda sem medição herdam a proporção medido/estimado do último plano medido
+    fator = 1.0
+    for p, _, est in FILA:
+        m = medido(p)
+        if m:
+            fator = m / est
     print(f"{'plano':>5} {'prontos':>9} {'%':>5}")
     for p, n, est in FILA:
         k = len(glob.glob(os.path.join(BUILD, "quadros", f"p{p}", "*.png")))
         feitos_tot += k
         total += n
-        resta_s += (n - k) * (medido(p) or est)
+        resta_s += (n - k) * (medido(p) or est * fator)
         print(f"{p:>5} {k:>4}/{n:<4} {100 * k / n:>4.0f}%")
     print(f"total {feitos_tot}/{total} quadros = {100 * feitos_tot / total:.1f}%")
     fim = time.strftime("%H:%M UTC", time.gmtime(time.time() + resta_s))
