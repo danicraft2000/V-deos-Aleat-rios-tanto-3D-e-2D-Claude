@@ -15,6 +15,7 @@ import pathlib
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
+from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
 AQUI = pathlib.Path(__file__).parent
 BUILD = AQUI / "build"
@@ -685,6 +686,25 @@ def fita(mus, chiado_rw=True):
     place(mus, rw, 10.88)
 
 
+def limitador(x, thr=0.7, look=0.004, rel=0.12):
+    """Limitador com antecipação (look-ahead): segura os picos em thr sem distorcer, para a
+    normalização final (-14 LUFS) ficar linear e o pico real abaixo de -1,5 dBTP."""
+    a = np.max(np.abs(x), axis=1)
+    w = int(look * SR)
+    g = np.minimum(1.0, thr / np.maximum(maximum_filter1d(a, size=2 * w + 1), 1e-9))
+    B = 32
+    gm = np.minimum.reduceat(g, np.arange(0, len(g), B))
+    r = np.exp(-B / (rel * SR))
+    out = np.empty_like(gm)
+    prev = 1.0
+    for i, v in enumerate(gm):
+        prev = min(v, 1 - (1 - prev) * r)  # volta a 1 devagar (soltura)
+        out[i] = prev
+    gs = np.minimum(np.repeat(out, B)[: len(g)], g)
+    gs = uniform_filter1d(gs, size=w)  # ataque suave, já antes do pico
+    return x * gs[:, None]
+
+
 # ------------------------------------------------------------------ montagem
 def main():
     mus, drums = musica()
@@ -757,8 +777,9 @@ def main():
     # fim: acompanha o escurecimento do vídeo (último 1 s)
     end = int(1.2 * SR)
     mix[-end:] *= np.linspace(1, 0, end)[:, None] ** 1.5
-    mix = np.tanh(mix * 1.05) / np.tanh(1.05)
-    mix /= max(1e-6, np.max(np.abs(mix))) / 0.95
+    mix /= max(1e-6, np.max(np.abs(mix)))
+    mix = limitador(mix, 0.7)
+    mix *= 0.89 / max(1e-6, np.max(np.abs(mix)))  # pico em -1 dBFS
     (BUILD / "audio").mkdir(parents=True, exist_ok=True)
     sf.write(BUILD / "audio" / "mix.wav", mix.astype(np.float32), SR, subtype="FLOAT")
     sf.write(BUILD / "audio" / "musica.wav", (musica_bus[: int(DUR * SR)] * 0.85).astype(np.float32), SR, subtype="FLOAT")
