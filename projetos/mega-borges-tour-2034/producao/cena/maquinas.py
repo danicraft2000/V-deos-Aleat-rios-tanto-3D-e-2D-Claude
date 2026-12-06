@@ -201,7 +201,7 @@ def trilhos(y0, y1, col=None, x=0.0):
     arr.count = int(comp / 0.65)
     arr.use_relative_offset = False
     arr.use_constant_offset = True
-    arr.constant_offset_displacement = (0, 0.65 * (1 if y1 > y0 else -1), 0)
+    arr.constant_offset_displace = (0, 0.65 * (1 if y1 > y0 else -1), 0)
     bm = bmesh.new()
     pts = [(-2.6, 0.0), (-1.6, 0.25), (1.6, 0.25), (2.6, 0.0)]
     a = [bm.verts.new((x + px, y0, pz)) for px, pz in pts]

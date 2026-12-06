@@ -643,9 +643,9 @@ def _07(cam, f0, f1):
     D = palco.DECK
     zp = D + 0.4
     cortes = {
-        "07a": dict(pos=((1.7, -0.6, D + 0.9), (1.4, -0.2, D + 1.0)), alvo=(0, 4.9, D + 2.4), lente=32, modo="alvo", alvo_rig=(1.6, -0.6, D + 1)),
-        "07b": dict(pos=((-5.6, -11.0, 1.7), (-6.2, -10.6, 1.75)), alvo=(-8.6, -4.6, zp + 1.5), lente=30, modo="alvo", alvo_rig=(-5.8, -11, 1.7)),
-        "07c": dict(pos=((-12.0, -5.2, 3.7), (-12.6, -4.6, 3.8)), alvo=(-19.0, 0.6, D + 1.9), lente=38, modo="cruzado"),
+        "07a": dict(pos=((1.7, -0.6, D + 0.9), (1.4, -0.2, D + 1.0)), alvo=(0, 4.9, D + 2.4), lente=32, modo="cruzado"),
+        "07b": dict(pos=((-6.4, -9.8, 3.0), (-6.9, -9.3, 3.05)), alvo=(-8.6, -4.6, zp + 1.4), lente=42, modo="alvo", alvo_rig=(-4.0, -22, 14)),
+        "07c": dict(pos=((-14.6, -7.7, 3.9), (-15.3, -7.1, 4.0)), alvo=(-19.0, 0.6, D + 1.9), lente=48, modo="cruzado"),
         "07d": dict(pos=((0.9, -17.5, 2.9), (0.7, -16.3, 2.95)), alvo=(0, -6.4, zp + 1.6), lente=45, modo="leque"),
         "07e": dict(pos=((0, -45, 7.0), (0, -38, 6.6)), alvo=(0, 1, 9), lente=28, modo="leque"),
     }
@@ -655,6 +655,8 @@ def _07(cam, f0, f1):
     def quadro(f, t):
         a = t - t0
         ligar_rig(1.0, cores[nome[:3]])
+        if nome[:3] == "07c":
+            luz_banda(frente=1.0, seguidor=0.0, contra=2.5)
         mirar_rig(t, c["modo"], c.get("alvo_rig"))
         telas(vermelho=0.45, base=0.0)
         pulso = (t * 132 / 60) % 4
