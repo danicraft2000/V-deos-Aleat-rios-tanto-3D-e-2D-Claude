@@ -240,8 +240,8 @@ def cena_logo(cam, f0, f1):
     from .tomadas import olhar
     for f in range(f0, f1 + 1):
         u = (f - f0) / (f1 - f0)
-        cam.location = O + Vector((0, lerp(-16.5, -15.0, suave(u)), 0.2))
-        cam.rotation_quaternion = olhar(cam.location, O + Vector((0, 0, 1.25)))
+        cam.location = O + Vector((0, lerp(-19.8, -18.2, suave(u)), 0.2))
+        cam.rotation_quaternion = olhar(cam.location, O + Vector((0, 0, -0.05)))  # logo no alto; textos embaixo
         cam.data.lens = 50
         cam.keyframe_insert("location", frame=f)
         cam.keyframe_insert("rotation_quaternion", frame=f)

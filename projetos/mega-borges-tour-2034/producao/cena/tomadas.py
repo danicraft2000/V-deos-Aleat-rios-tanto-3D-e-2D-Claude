@@ -659,7 +659,7 @@ def _07(cam, f0, f1):
             luz_banda(frente=1.0, seguidor=0.0, contra=2.5)
         mirar_rig(t, c["modo"], c.get("alvo_rig"))
         telas(vermelho=0.45, base=0.0)
-        pulso = (t * 132 / 60) % 4
+        pulso = ((t - 40.75) * 132 / 60) % 4  # labareda no 1º tempo de cada compasso da música (impacto do trem = 40,75 s)
         fogo = 0.9 * math.exp(-pulso * 2.5) if nome[:3] in ("07b", "07e") else 0.0
         sc["fogo_e"] = sc["fogo_d"] = fogo
         palco.nivel_arquitetura(0.15)
