@@ -1,7 +1,7 @@
 # The Mega Borges · World Tour 2034: roteiro do vídeo 3D
 
-**Status:** v1, **aguardando sua aprovação** (as perguntas estão no fim)
-**Formato proposto:** trailer cinematográfico 16:9, 24 quadros por segundo, **1 min 30 s**
+**Status:** v2, **aprovado** (decisões na seção 9). Quadros-chave prontos em [`aprovacao/`](aprovacao/), aguardando aprovação do visual.
+**Formato:** trailer cinematográfico 16:9, **HD 1280×720**, 24 quadros por segundo, **1 min 30 s** (2.160 quadros)
 **Estilo:** 3D realista no **Blender (motor Cycles)**, com luz física (sombras, reflexos e brilho de metal de verdade), sem Adobe
 **Base:** os seus 6 desenhos do palco (em [`referencias/desenhos/`](referencias/desenhos/))
 
@@ -122,14 +122,14 @@ No teste, um quadro do palco levou **15 s em HD** e **35 s em Full HD** (ainda s
 
 ---
 
-## 9. Perguntas para você responder
+## 9. Decisões fechadas
 
-| # | Pergunta | Minha sugestão |
-|---|----------|----------------|
-| 1 | O nome da música de abertura é **"Rock Of In Train"** (como você escreveu) ou **"Rock in Of Train"** (como está no desenho 3)? | Você decide |
-| 2 | A grafia **"Unexpectanse Part Final"** está certa assim? | Manter como você escreveu |
-| 3 | Qual opção de duração e qualidade: **A**, **B** ou **C**? | **A** |
-| 4 | Os textos na tela ficam em **português**, com o nome da turnê em inglês ("WORLD TOUR 2034")? | Sim |
-| 5 | A banda já tem **logo**? | Se não tiver, crio um letreiro metálico "THE MEGA BORGES" |
-| 6 | Pode ser a **trilha sintetizada provisória**? | Sim |
-| 7 | As **11 cidades** aparecem no final, **sem datas** (você não me passou datas). Pode ser? | Sim |
+| # | Pergunta | Decisão |
+|---|----------|---------|
+| 1 | Nome da música de abertura | **"Rock Of In Train"** (como está no seu texto) |
+| 2 | Grafia de "Unexpectanse Part Final" | **Mantida** como você escreveu |
+| 3 | Duração e qualidade | **Opção A:** 1:30 em HD 1280×720 (~12 h de render) |
+| 4 | Idioma dos textos | **Português**, com o nome da turnê em inglês ("WORLD TOUR 2034") |
+| 5 | Logo | A banda não tem: **eu crio** (versão 3D para o vídeo e imagem para uso) |
+| 6 | Trilha | **Sintetizada provisória**, original e livre de direitos |
+| 7 | Cidades | As **11 cidades** no final, **sem datas** |
