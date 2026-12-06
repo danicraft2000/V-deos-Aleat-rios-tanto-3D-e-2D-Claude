@@ -1,0 +1,15 @@
+{
+  "name": "playstation-historia-render",
+  "private": true,
+  "type": "module",
+  "description": "Motor de render do vídeo A História do PlayStation (Three.js + Canvas, renderizado no Chromium e montado no FFmpeg)",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "5.1.0",
+    "@fontsource/vt323": "5.1.0",
+    "@fontsource/orbitron": "5.1.0",
+    "three": "0.170.0"
+  }
+}

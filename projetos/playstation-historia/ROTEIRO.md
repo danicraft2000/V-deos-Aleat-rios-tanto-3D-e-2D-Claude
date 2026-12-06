@@ -1,6 +1,6 @@
 # A História do PlayStation (1988–2026): roteiro do vídeo em motion 3D
 
-**Status:** roteiro v1, **aguardando sua aprovação** (ver seção 6)
+**Status:** roteiro aprovado, **vídeo v1 produzido** (código em [`producao/`](producao/README.md))
 **Formato proposto:** YouTube horizontal 16:9, 1920×1080, 30 fps, **cerca de 3:55**
 **Estilo:** motion 3D com os **5 consoles modelados em 3D** a partir das suas fotos, girando em pedestais num estúdio escuro, com as cores e o clima de cada geração
 **Ferramentas:** as mesmas do RVA 4 Anos, sem Adobe (Three.js, Canvas, Chromium e FFmpeg)
@@ -76,15 +76,15 @@ O mesmo motor do RVA 4 Anos, adaptado para 16:9: modelos e animações em **Thre
 
 ---
 
-## 6. Para você aprovar antes da produção
+## 6. Decisões aprovadas
 
-| # | Pergunta | Proposta |
-|---|----------|----------|
-| 1 | **Formato** | **A) YouTube 16:9, cerca de 4 min** (recomendado: cabe a história toda) · B) Shorts 9:16, cerca de 90 s (uma frase por console) · C) os dois |
-| 2 | **Narração** | Voz sintética pt-BR (como no RVA) **ou** só textos na tela + música |
-| 3 | **Cena dos portáteis** (PSP e Vita, 8 s) | Entra **ou** fica de fora (o foco são os 5 consoles das fotos) |
-| 4 | **Toque pessoal no final** | Quer contar **qual foi o seu primeiro PlayStation** ou uma memória sua? Se tiver **foto do seu console**, ela entra no final |
-| 5 | **Título** | `A HISTÓRIA DO PLAYSTATION em 4 minutos (1994–2026) 🎮` ou `Do "NÃO" da Nintendo aos 100 MILHÕES do PS5: a história do PlayStation em 3D` |
+| # | Pergunta | Decisão |
+|---|----------|---------|
+| 1 | Formato | YouTube 16:9, cerca de 4 min (o vídeo final tem 3 min 54 s) |
+| 2 | Narração | Voz sintética pt-BR |
+| 3 | Cena dos portáteis | Entra (PSP e PS Vita) |
+| 4 | Toque pessoal no final | Sem foto pessoal: o final pergunta "Qual foi o seu primeiro PlayStation?" |
+| 5 | Título | Em aberto: `A HISTÓRIA DO PLAYSTATION em 4 minutos (1994–2026) 🎮` ou `Do "NÃO" da Nintendo aos 100 MILHÕES do PS5: a história do PlayStation em 3D` |
 
 ## 7. Fontes dos números (conferidos em 06/12/2026)
 

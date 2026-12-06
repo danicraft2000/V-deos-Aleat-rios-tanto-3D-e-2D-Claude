@@ -1,0 +1,57 @@
+{
+  "voz": "pm_alex",
+  "velocidade": 1.08,
+  "_obs": "Nomes em inglês e japonês estão escritos do jeito que se falam para a voz sintética pronunciar certo (Plêi Stêichon, Kutarágui, Sôni, Fílips, Ãntchárted, Dímons Sôuls etc.).",
+  "falas": [
+    {"id": "g1", "texto": "Tudo começou com um não..."},
+    {"id": "g2", "texto": "e acabou mudando os videogames pra sempre."},
+    {"id": "g3", "texto": "Essa é a história do Plêi Stêichon."},
+
+    {"id": "o1", "texto": "Fim dos anos oitenta. Ken Kutarágui, engenheiro da Sôni, cria o chip de som do Súper Nintêndo."},
+    {"id": "o2", "texto": "Sôni e Nintêndo combinam um videogame com leitor de cedê: o Plêi Stêichon."},
+    {"id": "o3", "texto": "Em mil novecentos e noventa e um, a Sôni anuncia o projeto numa feira em Xicágo..."},
+    {"id": "o4", "texto": "e, no dia seguinte, a Nintêndo anuncia um acordo com a Fílips."},
+    {"id": "o5", "texto": "A Sôni decide seguir sozinha."},
+
+    {"id": "p1a", "texto": "Três de dezembro de mil novecentos e noventa e quatro. Chega ao Japão o Plêi Stêichon."},
+    {"id": "p1b", "texto": "Cedê no lugar do cartucho, e jogos em três dê de verdade."},
+    {"id": "p1c", "texto": "Nos Estados Unidos, a Sôni subiu ao palco, disse só: duzentos e noventa e nove dólares... e saiu."},
+    {"id": "p1d0", "texto": "O controle ganhou quatro símbolos."},
+    {"id": "p1d1", "texto": "Triângulo: ponto de vista."},
+    {"id": "p1d2", "texto": "Quadrado: um papel, de menu."},
+    {"id": "p1d3", "texto": "Bola: sim."},
+    {"id": "p1d4", "texto": "Xis: não."},
+    {"id": "p1e", "texto": "Mais de cem milhões de consoles. O primeiro da história a chegar lá."},
+
+    {"id": "p2a", "texto": "Quatro de março de dois mil. O Plêi Stêichon dois jogava, lia dêvêdê, e ainda rodava os jogos do primeiro."},
+    {"id": "p2b", "texto": "Pra muita gente, foi o primeiro dêvêdê da casa."},
+    {"id": "p2c", "texto": "Gódi ófi Uór, Gê Tê Á San Andréas, Xédou ófi dê Colóssus, Fáinal Fântasi dez..."},
+    {"id": "p2d", "texto": "e, aqui no Brasil, muito campeonato de futebol com os amigos."},
+    {"id": "p2e", "texto": "Fabricado por quase treze anos, vendeu mais de cento e sessenta milhões. Até hoje, o console mais vendido da história."},
+
+    {"id": "pp1", "texto": "E o Plêi Stêichon também foi pro bolso."},
+    {"id": "pp2", "texto": "Pê Éssi Pê, em dois mil e quatro, e Pê Éssi Vita, em dois mil e onze."},
+
+    {"id": "p3a", "texto": "Novembro de dois mil e seis. O Plêi Stêichon três chega com blu-rêi, processador Sél..."},
+    {"id": "p3b", "texto": "e um preço de até seiscentos dólares. O começo foi difícil."},
+    {"id": "p3c", "texto": "Mas a Plêi Stêichon Nétuork era grátis, e o blu-rêi venceu a guerra dos formatos."},
+    {"id": "p3d", "texto": "Vieram Ãntchárted, Lítol Big Plânet, Dímons Sôuls e Dê Lésti ófi Ás."},
+    {"id": "p3e", "texto": "Foi a virada: mais de oitenta e sete milhões de consoles."},
+
+    {"id": "p4a", "texto": "Novembro de dois mil e treze. O Plêi Stêichon quatro chega pensando no jogador."},
+    {"id": "p4b", "texto": "Trezentos e noventa e nove dólares, jogo usado liberado, e um botão Xér no controle."},
+    {"id": "p4c", "texto": "No Brasil, o preço de lançamento, três mil novecentos e noventa e nove reais, virou meme."},
+    {"id": "p4d", "texto": "Mesmo assim: Bladi Bórn, Horáizon, Gódi ófi Uór, Spáider Mén..."},
+    {"id": "p4e", "texto": "Mais de cento e dezessete milhões."},
+
+    {"id": "p5a", "texto": "Doze de novembro de dois mil e vinte. Em plena pandemia, chega o Plêi Stêichon cinco."},
+    {"id": "p5b", "texto": "Carregamento quase instantâneo, e o Dual Sénss, que faz você sentir o jogo nas mãos."},
+    {"id": "p5c", "texto": "Faltou console nas lojas por meses."},
+    {"id": "p5d", "texto": "Em dois mil e vinte e quatro, o Plêi Stêichon fez trinta anos, com uma edição cinza em homenagem ao primeiro."},
+    {"id": "p5e", "texto": "E em novembro de dois mil e vinte e seis, o Pê Éssi Cinco passou dos cem milhões."},
+
+    {"id": "f1", "texto": "Cinco consoles. Mais de quinhentos e sessenta milhões vendidos."},
+    {"id": "f2", "texto": "E o próximo capítulo... já está sendo escrito."},
+    {"id": "f3", "texto": "Qual foi o seu primeiro Plêi Stêichon? Comenta aí!"}
+  ]
+}
