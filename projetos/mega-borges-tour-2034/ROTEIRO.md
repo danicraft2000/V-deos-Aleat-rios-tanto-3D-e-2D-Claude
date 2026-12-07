@@ -1,6 +1,6 @@
 # The Mega Borges · World Tour 2034: roteiro do vídeo 3D
 
-**Status:** v2, **aprovado** (decisões na seção 9). Quadros-chave prontos em [`aprovacao/`](aprovacao/), aguardando aprovação do visual.
+**Status:** ✅ **pronto.** Vídeo final: [`the-mega-borges-world-tour-2034.mp4`](the-mega-borges-world-tour-2034.mp4) (1:30, HD 1280×720, 24 fps, com trilha provisória). Cenas separadas em [`cenas/`](cenas/), logo em [`logo/`](logo/), quadros aprovados em [`aprovacao/`](aprovacao/). Roteiro v2 aprovado (decisões na seção 9).
 **Formato:** trailer cinematográfico 16:9, **HD 1280×720**, 24 quadros por segundo, **1 min 30 s** (2.160 quadros)
 **Estilo:** 3D realista no **Blender (motor Cycles)**, com luz física (sombras, reflexos e brilho de metal de verdade), sem Adobe
 **Base:** os seus 6 desenhos do palco (em [`referencias/desenhos/`](referencias/desenhos/))
@@ -110,6 +110,8 @@ No teste, um quadro do palco levou **15 s em HD** e **35 s em Full HD** (ainda s
 | **A** ✅ (minha sugestão) | 1:30 | HD 1280×720 | **~12 horas** |
 | **B** | 1:30 | Full HD 1920×1080 | ~27 horas |
 | **C** | 1:00 (cenas encurtadas) | Full HD 1920×1080 | ~18 horas |
+
+**Tempo real (opção A):** o render longo levou **cerca de 17h30** (média de ~29 s por quadro; as cenas noturnas com fogo, fumaça e canhões passaram de 60 s por quadro), mais 1h25 para refazer as cenas 7a e 7c com a luz corrigida.
 
 ---
 

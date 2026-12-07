@@ -33,11 +33,14 @@ else:
 
 filtro = (f"[0:v][1:v]overlay=format=auto,fade=t=in:st=0:d=0.5,"
           + (f"fade=t=out:st={dur - 1.0:.3f}:d=1.0," if n == TOTAL else "")
-          + f"format=yuv420p[v];[2:a]atrim=0:{dur:.3f},loudnorm=I=-14:TP=-1.0:LRA=11[a]")
+          # áudio: ganho fixo + limitador (≈ -14,6 LUFS, pico -1,7 dBTP) preserva a dinâmica da trilha melhor
+          # que o loudnorm dinâmico; o AAC a 256k criava um estalo aos 63 s que não existe na trilha, a 320k some
+          + f"format=yuv420p[v];[2:a]atrim=0:{dur:.3f},volume=2dB,"
+          + "alimiter=limit=0.63:attack=1:release=80:level=false[a]")
 cmd = (["ffmpeg", "-y", "-loglevel", "error"] + entrada_video
        + ["-framerate", str(FPS), "-i", os.path.join(B, "textos", "%04d.png"), "-i", os.path.join(B, "trilha_bruta.wav"),
           "-filter_complex", filtro, "-map", "[v]", "-map", "[a]", "-frames:v", str(n),
           "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-profile:v", "high", "-movflags", "+faststart",
-          "-c:a", "aac", "-b:a", "256k", "-ar", "48000", a.saida])
+          "-c:a", "aac", "-b:a", "320k", "-ar", "48000", a.saida])
 subprocess.run(cmd, check=True)
 print("vídeo:", a.saida)
