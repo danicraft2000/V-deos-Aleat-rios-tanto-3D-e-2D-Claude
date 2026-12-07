@@ -643,14 +643,25 @@ def _07(cam, f0, f1):
     D = palco.DECK
     zp = D + 0.4
     cortes = {
-        "07a": dict(pos=((1.7, -0.6, D + 0.9), (1.4, -0.2, D + 1.0)), alvo=(0, 4.9, D + 2.4), lente=32, modo="cruzado"),
+        "07a": dict(pos=((2.4, -0.5, D + 2.0), (2.0, -0.1, D + 2.1)), alvo=(0, 4.9, D + 2.35), lente=32, modo="cruzado"),
         "07b": dict(pos=((-6.4, -9.8, 3.0), (-6.9, -9.3, 3.05)), alvo=(-8.6, -4.6, zp + 1.4), lente=42, modo="alvo", alvo_rig=(-4.0, -22, 14)),
-        "07c": dict(pos=((-14.6, -7.7, 3.9), (-15.3, -7.1, 4.0)), alvo=(-19.0, 0.6, D + 1.9), lente=48, modo="cruzado"),
+        # 07c: feixes para o céu, senão um deles passa colado na câmera e vira um "tubo" sólido
+        "07c": dict(pos=((-14.6, -7.7, 3.9), (-15.3, -7.1, 4.0)), alvo=(-19.0, 0.6, D + 1.9), lente=48, modo="ceu"),
         "07d": dict(pos=((0.9, -17.5, 2.9), (0.7, -16.3, 2.95)), alvo=(0, -6.4, zp + 1.6), lente=45, modo="leque"),
         "07e": dict(pos=((0, -45, 7.0), (0, -38, 6.6)), alvo=(0, 1, 9), lente=28, modo="leque"),
     }
     c = cortes[nome[:3]]
     cores = {"07a": (1.0, 0.75, 0.45), "07b": (1.0, 0.25, 0.1), "07c": (0.9, 0.7, 1.0), "07d": (1.0, 0.85, 0.7), "07e": (1.0, 0.6, 0.25)}
+    # luz de chave própria nos cortes em que o músico ficava escuro demais (baterista e violinos)
+    chaves = {
+        "07a": dict(local=(3.0, 0.4, D + 5.5), alvo=(0, 4.95, D + 2.0), energia=2500, cor=(1.0, 0.82, 0.62), angulo=32),
+        "07c": dict(local=(-13.2, -5.2, D + 6.5), alvo=(-19.0, 0.6, D + 1.7), energia=3000, cor=(0.95, 0.88, 1.0), angulo=38),
+    }
+    if nome[:3] in chaves:
+        k = chaves[nome[:3]]
+        lk = luz(f"chave_{nome[:3]}", "SPOT", k["local"], k["energia"], k["cor"], alvo=k["alvo"],
+                 angulo=math.radians(k["angulo"]), mistura=0.6, raio=0.5, col=colecao("rig"))
+        lk.visible_camera = False
 
     def quadro(f, t):
         a = t - t0
