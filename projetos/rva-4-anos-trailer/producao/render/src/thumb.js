@@ -120,9 +120,29 @@ async function opcaoB(ctx) {
   F.pilula(ctx, 'TRAILER OFICIAL', X, 960, { size: 56, bg: '#e0102f', raio: 16 });
 }
 
+// ------------------------------------------------------------------ opção C: só "???"
+async function opcaoC(ctx) {
+  F.faixasFundo(ctx, 0.0, { bh: 118, ang: -0.42, vel: 0 });
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, W * 0.62);
+  vg.addColorStop(0, 'rgba(4,4,16,0.25)'); vg.addColorStop(0.6, 'rgba(4,4,16,0.5)'); vg.addColorStop(1, 'rgba(2,2,10,0.85)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  F.raios(ctx, W / 2, H / 2, 2.0, { colors: ['rgba(255,255,255,1)'], alpha: 0.12, n: 22, len: 1300 });
+  halo(ctx, W / 2, H / 2, 640, 0.5);
+  F.brilhos(ctx, 1.3, 19, { n: 80, alpha: 0.8 });
+  // aberração cromática atrás do texto (clima de mistério / sinal fora do ar)
+  const o = { size: 640, depth: 30, contorno: 18, sombra: false };
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.55;
+  texto(ctx, '???', W / 2 - 22, H / 2 + 8, { ...o, estilo: '#ff1f5a', depth: 0, contorno: 0 });
+  texto(ctx, '???', W / 2 + 22, H / 2 - 8, { ...o, estilo: '#1fd8ff', depth: 0, contorno: 0 });
+  ctx.restore();
+  texto(ctx, '???', W / 2, H / 2, { ...o, estilo: 'prata', glow: 'rgba(255,255,255,0.75)', glowBlur: 90 });
+}
+
 export async function thumb(ctx, opcao = 'A') {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
-  await (opcao === 'B' ? opcaoB : opcaoA)(ctx);
+  await ({ A: opcaoA, B: opcaoB, C: opcaoC }[opcao] ?? opcaoA)(ctx);
   F.vhs(ctx, 0.5, { noise: 0.035, scan: 0.08, vig: 0.75 });
 }
