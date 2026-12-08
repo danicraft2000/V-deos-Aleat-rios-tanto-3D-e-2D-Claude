@@ -2,3 +2,4 @@ material/
 build/
 node_modules/
 *.onnx
+__pycache__/
