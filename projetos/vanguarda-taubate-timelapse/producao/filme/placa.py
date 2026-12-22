@@ -103,7 +103,105 @@ def limpa(pasta):
     np.save(os.path.join(sai, 'rebote.npy'), np.stack([_amplia(q.astype(np.float32), al, nm, d) for q in r]))
     os.remove(os.path.join(pasta, 'rebote_bruto.npy'))
     geometria(pasta)
+    fios(pasta)
     print('LIMPA', pasta, grupos, 'rebotes', len(r), flush=True)
+
+
+def _segue(r, k, y, x, ty, tx, sig, out):
+    """média de r / média de k caminhando pelo fio a partir de cada pixel, nos dois sentidos (peso gaussiano, bilinear)."""
+    global _segue_nb
+    if _segue_nb is None:
+        import numba as nb
+
+        @nb.njit(parallel=True, fastmath=True)
+        def f(r, k, y, x, ty, tx, sig, out):
+            H, W = k.shape
+            n = int(2.2 * sig)
+            for j in nb.prange(len(y)):
+                a0 = a1 = a2 = p = 0.0
+                for lado in (-1.0, 1.0):
+                    fy, fx = float(y[j]), float(x[j])
+                    oy, ox = ty[y[j], x[j]] * lado, tx[y[j], x[j]] * lado
+                    for t in range(n):
+                        i0, j0 = int(fy), int(fx)
+                        if fy < 0 or fx < 0 or i0 >= H - 1 or j0 >= W - 1:
+                            break
+                        if t > 0 or lado > 0:
+                            u, v, g = fy - i0, fx - j0, np.exp(-t * t / (2 * sig * sig))
+                            for di, wi in ((0, 1 - u), (1, u)):
+                                for dj, wj in ((0, 1 - v), (1, v)):
+                                    q = g * wi * wj
+                                    p += q * k[i0 + di, j0 + dj]
+                                    a0 += q * r[i0 + di, j0 + dj, 0]
+                                    a1 += q * r[i0 + di, j0 + dj, 1]
+                                    a2 += q * r[i0 + di, j0 + dj, 2]
+                        c, d = ty[int(fy + .5), int(fx + .5)], tx[int(fy + .5), int(fx + .5)]
+                        e = c * oy + d * ox
+                        if abs(e) > .8:                            # perto de um cruzamento segue reto
+                            oy, ox = (c, d) if e > 0 else (-c, -d)
+                        fy += oy
+                        fx += ox
+                p = max(p, 1e-4)
+                out[j, 0], out[j, 1], out[j, 2] = a0 / p, a1 / p, a2 / p
+        _segue_nb = f
+    _segue_nb(r, k, y, x, ty, tx, sig, out)
+
+
+_segue_nb = None
+
+
+def fios(pasta, longo=15.0):
+    """a luz direta tem uma amostra no centro de cada pixel e o brilho do fio (ou cano, grade, arame) é mais fino que isso: ora pega, ora não, e o fio sai picotado.
+    Troca por: cobertura x média da luz ao longo do fio + (1 - cobertura) x fundo limpo ao lado. A energia total fica igual."""
+    import cv2
+    sai = os.path.join(pasta, 'limpa')
+    I = np.load(os.path.join(pasta, 'idx.npy'), mmap_mode='r')
+    q = np.load(os.path.join(sai, 'direto.npy'), mmap_mode='r+')
+    n, H, W, _ = q.shape
+    b = lambda a, s: cv2.GaussianBlur(a, (0, 0), s)
+    I = np.asarray(I[:2 * H, :2 * W])
+    c = (I == 10).astype(np.uint8)
+    for j in (2, 6, 16, 17):                                       # peças finas de uma cor só: guarda-corpo, canos, grades, arame farpado, andaime
+        m = (I == j).astype(np.uint8)
+        c |= m & ~cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) & 1
+    fino = c
+    c = cv2.resize(b(c.astype(np.float32), .9), (W, H), interpolation=cv2.INTER_AREA)
+    y, x = np.where(c > .015)
+    if len(y):
+        y0, y1, x0, x1 = max(0, y.min() - 40), min(H, y.max() + 41), max(0, x.min() - 40), min(W, x.max() + 41)
+        c = np.ascontiguousarray(c[y0:y1, x0:x1])
+        gy, gx = (cv2.Sobel(b(c, 1.2), cv2.CV_32F, *o) for o in ((0, 1), (1, 0)))
+        a = .5 * np.arctan2(2 * b(gx * gy, 2.5), b(gx * gx, 2.5) - b(gy * gy, 2.5))      # direção que atravessa o fio
+        ty, tx = np.cos(a), -np.sin(a)                                                   # e a que corre por ele
+        y, x = np.where(c > .015)
+        c[c <= .015] = 0
+        D = np.linalg.norm(np.load(os.path.join(pasta, 'pos.npy'), mmap_mode='r')[2 * y0:2 * y1, 2 * x0:2 * x1] - np.array(json.load(open(os.path.join(pasta, 'camera.json')))['pos'], np.float32), axis=-1)
+        m = fino[2 * y0:2 * y1, 2 * x0:2 * x1].astype(np.float32)
+        r = np.stack([cv2.resize(m, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA), cv2.resize(m * D, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA), c], -1)
+        v = np.empty((len(y), 3), np.float32)
+        _segue(np.ascontiguousarray(r), np.ones_like(c), y, x, ty, tx, longo, v)
+        np.savez(os.path.join(sai, 'fio.npz'), y=y + y0, x=x + x0, cob=np.clip(v[:, 2], 0, 1).astype(np.float16), dist=(v[:, 1] / np.maximum(v[:, 0], 1e-4)).astype(np.float32))
+        k, limpo = c[y, x][:, None], (c == 0).astype(np.float32)
+        pesos = [(s, b(limpo, s)) for s in (1.2, 3.0, 8.0)]
+        antes = np.empty((n, len(y), 3), np.float16)
+        for i in range(n):
+            D = np.ascontiguousarray(q[i, y0:y1, x0:x1], np.float32)
+            antes[i] = D[y, x]
+            m, F, ok = D * limpo[..., None], np.zeros((len(y), 3), np.float32), np.zeros(len(y), bool)
+            for s, w in pesos:                                     # fundo: vizinho limpo mais próximo; em feixe de fios, busca mais longe
+                v = ~ok & (w[y, x] > .02)
+                if v.any():
+                    F[v] = b(m, s)[y[v], x[v]] / w[y[v], x[v]][:, None]
+                    ok |= v
+            r = np.zeros_like(D)
+            r[y, x] = D[y, x] - (1 - k) * F
+            fio = np.empty((len(y), 3), np.float32)
+            _segue(r, c, y, x, ty, tx, longo, fio)
+            q[i, y0 + y, x0 + x] = np.clip(k * np.maximum(fio, 0) + (1 - k) * F, 0, 6e4)
+        q.flush()
+        np.savez(os.path.join(sai, 'fios_antes.npz'), y=y + y0, x=x + x0, v=antes)
+    json.dump(dict(pixels=len(y), sois=n), open(os.path.join(sai, 'fios.json'), 'w'))
+    print('FIOS', pasta, len(y), 'pixels,', n, 'sóis', flush=True)
 
 
 class Placa:
@@ -129,10 +227,30 @@ class Placa:
         f = os.path.join(self.p, 'emissao.npy')
         self.emissao = np.load(f).astype(np.float32) if os.path.exists(f) else None
         self.H, self.W = self.alfa.shape
+        self._cam = None
         self.telhas = self._telhas()
         self.folhas = self._folhas()
         self.terra = self._terra()
         self._poste()
+
+    def camadas(self):
+        """para a neblina: distância da frente, do fundo e fração da frente em cada pixel (amostras em 2x), mais a distância e a cobertura do fio."""
+        if self._cam is None:
+            from . import motor as M
+            P, I = (np.load(os.path.join(self.raiz, n + '.npy'), mmap_mode='r') for n in ('pos', 'idx'))
+            h, w = 2 * self.H, 2 * self.W
+            P, I = P[:h, :w], np.asarray(I[:h, :w])
+            D = np.linalg.norm(P - np.float32(self.cam), axis=-1).astype(np.float32)
+            D[(I == 0) & (np.abs(P).sum(-1) <= 1e-6)] = 0
+            q = [np.empty((self.H, self.W), np.float32) for _ in range(3)]
+            M.duas_camadas(D, (I == 10), *q)
+            c, d = np.zeros((self.H, self.W), np.float32), np.full((self.H, self.W), 100, np.float32)
+            f = os.path.join(self.p, 'fio.npz')
+            if os.path.exists(f):
+                z = np.load(f)
+                c[z['y'], z['x']], d[z['y'], z['x']] = z['cob'], z['dist']
+            self._cam = (*q, d, c)
+        return self._cam
 
     def _folhas(self, s=2.2, k=.36):
         """o redutor de ruído borra folhas miúdas: devolve o contraste pela geometria (folha da frente mais clara, vão mais escuro)."""
@@ -285,5 +403,11 @@ class Placa:
 
 
 if __name__ == '__main__':
-    for p in sys.argv[1:]:
-        limpa(p)
+    a = sys.argv[1:]
+    if a[0] == 'fios':                                             # só os fios, em placas já limpas
+        for p in a[1:]:
+            if not os.path.exists(os.path.join(p, 'limpa', 'fios.json')):
+                fios(p)
+    else:
+        for p in a:
+            limpa(p)

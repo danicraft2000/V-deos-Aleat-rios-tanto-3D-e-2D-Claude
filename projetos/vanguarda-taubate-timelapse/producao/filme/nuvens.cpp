@@ -251,3 +251,15 @@ extern "C" void neblina(const F*cam,const F*dirs,const F*dist,int n,F ro,F z0,F 
       F r=tri(B16,NB,(x+vx)/esc,(y+vy)/esc,z/(esc*.35f)-evo)*.68f+tri(B16,NB,(x+vx*1.6f)/(esc*.31f),(y+vy*1.6f)/(esc*.31f),z/(esc*.14f)-evo*2.f)*.32f;
       F q=max(0.f,1+contraste*(r*2-1)); F a=ro*e*q*dt; tau+=a; w+=a*t; }
     out[2*i]=expf(-tau); out[2*i+1]=tau>0?w/tau:0; } }
+
+// a mesma neblina em fatias de profundidade: espessura óptica acumulada de cada raio até cada distância ds[0..K-1] (saída n x K).
+// Depois cada pixel consulta a fatia da sua distância exata, então fio, poste e folha próximos ficam nítidos na frente da névoa.
+extern "C" void neblina_fatias(const F*cam,const F*dirs,int n,const F*ds,int K,F ro,F z0,F H,F esc,F vx,F vy,F evo,F contraste,F*out,uint32_t sem){
+  #pragma omp parallel for schedule(dynamic,256)
+  for(int i=0;i<n;i++){ F dx=dirs[3*i],dy=dirs[3*i+1],dz=dirs[3*i+2],tau=0,ini=0; const int m=3; F ja=(hsh(hsh(i)+sem)&0xffff)/65536.f;
+    for(int k=0;k<K;k++){ F dt=(ds[k]-ini)/m;
+      for(int j=0;j<m;j++){ F t=ini+dt*(j+ja); F x=cam[0]+dx*t,y=cam[1]+dy*t,z=cam[2]+dz*t;
+        F e=expf(-max(0.f,z-z0)/H); if(e<1e-4f) continue;
+        F r=tri(B16,NB,(x+vx)/esc,(y+vy)/esc,z/(esc*.35f)-evo)*.68f+tri(B16,NB,(x+vx*1.6f)/(esc*.31f),(y+vy*1.6f)/(esc*.31f),z/(esc*.14f)-evo*2.f)*.32f;
+        tau+=ro*e*max(0.f,1+contraste*(r*2-1))*dt; }
+      out[i*K+k]=tau; ini=ds[k]; } } }

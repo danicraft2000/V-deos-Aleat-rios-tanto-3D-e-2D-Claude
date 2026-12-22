@@ -388,7 +388,7 @@ class Obra(Tomada):
         f = passo(i, self.fim_obra, self.fim_obra + 12)
         T.ano(x, 2003, '', o, None, dia / 150)
         T.texto(x, '150 dias de obra', 120, 1006, 'jost-400', 32, op=o * (1 - f), esp=.6)
-        T.texto(x, f'dia {dia}', 434, 1006, 'jost-500', 32, op=o * (1 - f), esp=.6, ancora='d')
+        T.texto(x, f'dia {dia}', 120, 1046, 'jost-500', 28, op=o * (1 - f), esp=.6)
         T.texto(x, '21 de agosto de 2003', 120, 1006, 'jost-500', 32, op=o * f, esp=.6)
         return x
 
@@ -541,13 +541,14 @@ class Torre(Tomada):
     """2026: a câmera sobe da fachada morta até a torre viva, com o céu girando."""
     n, data, ano = 256, 'inv', 2026
     hora = staticmethod(curva((0, 16.9), (60, 17.65), (110, 18.3), (150, 19.2), (256, 21.4)))
+    LUAR = 100.0                                                   # luar suave: a torre continua visível depois que a sede apaga
 
     def monta(self):
         self.P = Q.Palco('T2026', trafego=.10, esc_ceu=.6)
 
     def quadro(self, i):
         t = i / self.n
-        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, dict(cob=.06 - .10 * passo(i, 110, 200), cirro=.55 * (1 - passo(i, 90, 190)), **sopra(i, 210, .05, 120, .05), evo=.004 * i), tb=2.2, ar=15000,
+        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, dict(cob=.06 - .40 * passo(i, 58, 112), cirro=.55 * (1 - passo(i, 80, 150)), **sopra(i, 210, .05, 120, .05), evo=.004 * i), tb=2.2, ar=15000, luar=self.LUAR * passo(i, 70, 130),
                                nev=dict(ro=.0022, H=12, z0=-3, vx=i * 1.2, vy=i * .4, evo=i * .004, contraste=.9, esc=260, halo=.6), baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0), vies=.35 * passo(i, 110, 190), estrelas=1.0, giro_ceu=80.0)
         cy = .735 - .455 * suave((i - 40) / 175)
         if i > 150:
@@ -590,7 +591,7 @@ class Recapitula(Tomada):
                 if p:
                     p.hora = self.hora
             self.k = j
-        kw = dict(nuv=dict(cob=.18, cirro=1.0, **sopra(i, 250, .05, 50, .10), evo=.004 * i), ar=17000, baliza=N.pisca(i, 16), acende=(-.8, -3.4))
+        kw = dict(nuv=dict(cob=.18, cirro=1.0, **sopra(i, 250, .05, 50, .10), evo=.004 * i), ar=17000, baliza=N.pisca(i, 16), acende=(-.8, -3.4), vies=.8 * passo(i, 76, 116), luar=60.0 * passo(i, 84, 130))
         h = self.hora(i)
         x, inf = self.P.quadro(i, h, 'ago', 2003, **kw, apaga=dict(sede=0, torre=0) if j == 5 else None)
         if q < 1 and self.ant is not None:
@@ -613,7 +614,7 @@ class Fim(Tomada):
         self.P = Q.Palco('T2026', cidade=False, esc_ceu=.6)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, None, tb=2.2, baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0, poste=1 - passo(i, 0, 22)), vies=.35, estrelas=1.0, giro_ceu=80.0)      # o poste apaga: só a torre fica
+        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, None, tb=2.2, luar=Torre.LUAR, baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0, poste=1 - passo(i, 0, 22)), vies=.35, estrelas=1.0, giro_ceu=80.0)      # o poste apaga: só a torre fica
         x = Q.acaba(Q.enquadra(x, .5, .28, 1.06), i, 2026) * (1 - .62 * passo(i, 0, 26))
         o = janela(i, 6, 124, 18, 18)
         T.centro(x, [('ALTO DE SÃO PEDRO', 'barlow-condensed-300', 96, 420, 11, 1), ('1980 · 1988 · 1998 · 2003 · 2011 · 2026', 'jost-300', 34, 478, 3, .95)], o)

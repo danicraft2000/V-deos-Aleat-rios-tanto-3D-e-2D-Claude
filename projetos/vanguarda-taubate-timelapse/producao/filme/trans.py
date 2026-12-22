@@ -104,19 +104,34 @@ def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, 
         mud |= alt
     # carro: troca junto com o chão em volta, senão a silhueta dele mostraria o chão da outra época.
     # quem chega aparece um pouco antes de o chão mudar; quem vai embora sai um pouco depois
-    cB = nd.binary_dilation(I1 == ID['carros'], iterations=2) & (suj > 0)
-    cA = nd.binary_dilation(PA.idx == ID['carros'], iterations=2) & (suj > 0) & ~cB
-    for C, pct in ((cB, 20), (cA, 80)):
-        L, _ = nd.label(nd.binary_dilation(C, iterations=1))
+    def silhueta(I):
+        L, n = nd.label(nd.binary_dilation(I == ID['carros'], iterations=2))
+        q = np.bincount(L.ravel(), (suj > 0).ravel(), n + 1) > .1 * np.bincount(L.ravel(), minlength=n + 1)
+        q[0] = False
+        return q[L]
+    velhos, novos = silhueta(PA.idx), silhueta(I1)
+    grupos = []
+    for C, pct in ((velhos, 80), (novos, 20)):
+        L, n = nd.label(C)
+        quando, lado = np.zeros(n + 1, np.float32), np.zeros(n + 1, np.float32)
         for k, (ys, xs) in enumerate(nd.find_objects(L), 1):
             q = (slice(max(0, ys.start - 14), ys.stop + 14), slice(max(0, xs.start - 14), xs.stop + 14))
             m = L[q] == k
-            anel = nd.binary_dilation(m, iterations=12) & ~m & ~cA[q] & ~cB[q]
+            anel = nd.binary_dilation(m, iterations=12) & ~m & ~velhos[q] & ~novos[q]
             muda_ = anel & (mud[q] | (suj[q] > 0))
-            if muda_.sum() > .25 * anel.sum():
-                t[q][m & C[q]] = np.percentile(t[q][muda_], pct)
+            v = t[q][muda_] + np.minimum(s[q][muda_], .4) * (.5 if pct > 50 else -.5) * (suj[q][muda_] == 0)
+            quando[k] = np.clip(np.percentile(v, pct), .02, .97) if muda_.sum() > .25 * anel.sum() else np.median(t[q][m & (suj[q] > 0)])
+            lado[k] = np.clip(.28 * min(xs.stop - xs.start, 2.2 * (ys.stop - ys.start)), 8, 45)
+        grupos.append((C, L, quando, lado))
+    (_, LA, qa, _), (_, LB, qb, _) = grupos
+    par, n = np.unique(np.stack([LA[(LA > 0) & (LB > 0)], LB[(LA > 0) & (LB > 0)]]), axis=1, return_counts=True)
+    for (i, j), v in zip(par.T, n):
+        if v > .25 * min((LA == i).sum(), (LB == j).sum()):        # mesma vaga: um dá lugar ao outro
+            qa[i] = qb[j] = (qa[i] + qb[j]) / 2
+    for C, L, quando, _ in grupos:
+        t[C] = quando[L[C]]
     # luz e sombra em volta do que muda: acompanha o vizinho mais próximo e depois se dilui
-    fixo = (suj == 0) & ~mud
+    fixo = (suj == 0) & ~mud & ~novos & ~velhos
     if (suj > 0).any():
         d, (iy, ix) = nd.distance_transform_edt(suj == 0, return_indices=True)
         if parede_junto:                                           # parede repintada atrás de arame ou grade nova muda junto com eles, senão o contorno deles aparece antes
@@ -127,7 +142,18 @@ def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, 
         tv = t[iy[fixo], ix[fixo]]
         t[fixo] = tv * (1 - k) + luz[0] * k
         s[fixo] = .16 * (1 - k) + luz[1] * k
-    s[suj > 0] = suave
+    s[(suj > 0) | novos | velhos] = suave
+    # chão junto do carro: a sombra de contato sai ou chega com ele
+    piso = np.isin(I1, (ID['rua'], ID['veg'])) & np.isin(PA.idx, (ID['rua'], ID['veg'])) & ~novos & ~velhos
+    for C, L, quando, lado in grupos:
+        if C.any():
+            d, (iy, ix) = nd.distance_transform_edt(~C, return_indices=True)
+            c = L[iy, ix]
+            k = piso & (d < lado[c])
+            q = np.clip(d[k] / lado[c[k]] * 2 - 1, 0, 1)
+            q = q * q * (3 - 2 * q)
+            t[k] = quando[c[k]] * (1 - q) + t[k] * q
+            s[k] = np.minimum(s[k], .05) * (1 - q) + s[k] * q
     return t, np.maximum(s, 1e-3)
 
 

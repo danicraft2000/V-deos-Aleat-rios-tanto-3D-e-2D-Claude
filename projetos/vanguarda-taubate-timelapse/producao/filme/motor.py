@@ -47,6 +47,87 @@ class Camera:
         return self.W / 2 + self.f * (D @ self.r) / zz, self.H / 2 - self.f * (D @ self.u) / zz, z > .01
 
 
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def duas_camadas(D, fio, frente, fundo, frac):
+    """separa as amostras em volta de cada pixel (4x4 em 2x, peso maior no centro) em frente e fundo; D = 0 é céu, fio fica de fora."""
+    H, W = frente.shape
+    p = np.array([.12, .38, .38, .12], np.float32)
+    for y in nb.prange(H):
+        for x in range(W):
+            lo, hi, alt = 1e9, 0.0, 0.0
+            for i in range(4):
+                for j in range(4):
+                    b, c = min(max(2 * y - 1 + i, 0), 2 * H - 1), min(max(2 * x - 1 + j, 0), 2 * W - 1)
+                    d = D[b, c]
+                    if d > 0:
+                        alt = d
+                        if not fio[b, c]:
+                            lo, hi = min(lo, d), max(hi, d)
+            if hi == 0:                                            # só céu, ou só fio
+                frente[y, x] = fundo[y, x] = alt if alt > 0 else 6e4
+                frac[y, x] = 1
+                continue
+            m = np.sqrt(lo * hi)
+            a0 = a1 = w0 = w1 = 0.0
+            for i in range(4):
+                for j in range(4):
+                    b, c = min(max(2 * y - 1 + i, 0), 2 * H - 1), min(max(2 * x - 1 + j, 0), 2 * W - 1)
+                    d = D[b, c]
+                    if d > 0 and not fio[b, c]:
+                        q = p[i] * p[j]
+                        if d <= m:
+                            a0 += q * d
+                            w0 += q
+                        else:
+                            a1 += q * d
+                            w1 += q
+            if w1 == 0:
+                w1, a1 = 1e-9, 1e-9 * a0 / w0
+            elif w0 == 0:
+                w0, a0 = 1e-9, 1e-9 * a1 / w1
+            frente[y, x], fundo[y, x], frac[y, x] = a0 / w0, a1 / w1, w0 / (w0 + w1)
+
+
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def fatia_neblina(T, ds, d1, d2, f, df, c, a, out):
+    """transmitância por pixel a partir das fatias T (h, w, k): soma frente, fundo, fio e céu, cada um na sua distância exata."""
+    H, W = d1.shape
+    h, w, K = T.shape
+    for y in nb.prange(H):
+        fy = min(max((y + .5) * h / H - .5, 0.0), h - 1.001)
+        j = int(fy)
+        v = fy - j
+        for x in range(W):
+            fx = min(max((x + .5) * w / W - .5, 0.0), w - 1.001)
+            i = int(fx)
+            u = fx - i
+            p, q, r, s = (1 - v) * (1 - u), (1 - v) * u, v * (1 - u), v * u
+            wf = min(c[y, x], a[y, x])
+            wo = a[y, x] - wf
+            t = 0.0
+            for n in range(4):
+                if n == 0:
+                    g, d = 1 - a[y, x], ds[K - 1]
+                elif n == 1:
+                    g, d = wo * f[y, x], d1[y, x]
+                elif n == 2:
+                    g, d = wo * (1 - f[y, x]), d2[y, x]
+                else:
+                    g, d = wf, df[y, x]
+                if g < .002:
+                    continue
+                k = 0
+                while k < K - 1 and ds[k] < d:
+                    k += 1
+                b = T[j, i, k] * p + T[j, i + 1, k] * q + T[j + 1, i, k] * r + T[j + 1, i + 1, k] * s
+                z, e = 0.0, 0.0
+                if k:
+                    z = T[j, i, k - 1] * p + T[j, i + 1, k - 1] * q + T[j + 1, i, k - 1] * r + T[j + 1, i + 1, k - 1] * s
+                    e = ds[k - 1]
+                t += g * np.exp(-(z + (b - z) * min((d - e) / (ds[k] - e), 1.0)))
+            out[y, x] = t
+
+
 def az_el(D):
     return 90 - GIRO - np.degrees(np.arctan2(D[..., 1], D[..., 0])), np.degrees(np.arcsin(np.clip(D[..., 2], -1, 1)))
 

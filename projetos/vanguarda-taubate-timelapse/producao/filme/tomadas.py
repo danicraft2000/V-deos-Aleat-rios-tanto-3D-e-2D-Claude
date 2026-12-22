@@ -52,7 +52,7 @@ class Palco:
         self.vidro = {n: self._vidros(n) for n in nomes}
         h, w = self.cam.H, self.cam.W
         self.gx, self.gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-        self.D4 = self.cam.raios(w // 4, h // 4)
+        self.D6 = self.cam.raios(w // 6, h // 6)
         self.hora, self._sm = None, {}                              # hora(i): relógio da tomada, para a sombra das nuvens olhar os quadros vizinhos
 
     def _vidros(self, n):
@@ -179,7 +179,7 @@ class Palco:
         I = np.empty_like(L)
         M._compoe(L + ex / ev, a, S, I)
         if nev:
-            I = self._neblina(I, a, dist, nev, az, el, tb, cob, pol, noi, anoB, ev, i)
+            I = self._neblina(I, a, dist, nev, az, el, tb, cob, pol, noi, anoB, ev, i, masc)
         if noi > 0 and lampadas:
             n = self.nomes[-1] if masc is not None and masc.mean() > .5 else A
             f = noi * luz * (1.0 if not apaga else apaga.get('poste', 1.0)) / ev
@@ -203,14 +203,18 @@ class Palco:
         I = M.brilho(I, ev, brilho)
         return np.clip(M.revela(I, ev), 0, 1), dict(az=az, el=el, noi=noi, ev=ev)
 
-    def _neblina(self, I, a, dist, nev, az, el, tb, cob, pol, noi, ano, ev, i):
+    def _neblina(self, I, a, dist, nev, az, el, tb, cob, pol, noi, ano, ev, i, masc=None):
         """neblina rasteira iluminada pelo céu, pelo sol e pelas lâmpadas."""
         cam = self.cam
         h, w = cam.H // 4, cam.W // 4
-        d4 = np.where(a[2::4, 2::4][:h, :w] < .5, 9000.0, dist[2::4, 2::4][:h, :w]).astype(np.float32)
-        q = Ceu.neblina(cam.pos, self.D4, d4, nev['ro'], nev.get('z0', -4.0), nev.get('H', 22.0), nev.get('esc', 380.0), nev.get('vx', 0), nev.get('vy', 0), nev.get('evo', 0), nev.get('contraste', .7), sem=i)
-        t = cv2.resize(cv2.GaussianBlur(q[..., 0], (0, 0), 1.0), (cam.W, cam.H), interpolation=cv2.INTER_LINEAR)[..., None]
-        t = np.where(a[..., None] < .5, np.minimum(t, 1), t)
+        q = Ceu.neblina_fatias(cam.pos, self.D6, nev['ro'], nev.get('z0', -4.0), nev.get('H', 22.0), nev.get('esc', 380.0), nev.get('vx', 0), nev.get('vy', 0), nev.get('evo', 0), nev.get('contraste', .7), sem=i)
+        q = np.ascontiguousarray(np.stack([cv2.GaussianBlur(q[..., k], (0, 0), .9) for k in range(q.shape[-1])], -1))
+        t = np.empty(dist.shape, np.float32)
+        d = self.P[self.nomes[0]].camadas()
+        if masc is not None:
+            d = [np.where(masc > .5, y, x) for x, y in zip(d, self.P[self.nomes[1]].camadas())]
+        M.fatia_neblina(q, Ceu.FATIAS, *d, np.ascontiguousarray(a, np.float32), t)
+        t = t[..., None]
         lob = M.atm(tb).lobos(el, az)
         E = M.sol_alto(max(el, -1.5), 900.0, tb) * max(0.0, math.sin(math.radians(max(el, 0))) + .03)
         amb = lob[0] + (lob[1] + lob[2]) * .30 + (.10 + .30 * cob) * E + pol * .8 + np.array([1.2e-5, 1.6e-5, 2.4e-5]) * noi

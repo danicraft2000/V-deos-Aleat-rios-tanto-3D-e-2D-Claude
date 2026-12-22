@@ -67,6 +67,18 @@ def neblina(cam, dirs, dist, ro, z0, H, esc=420.0, vx=0.0, vy=0.0, evo=0.0, cont
     return out.reshape(*dist.shape, 2)
 
 
+FATIAS = np.array([8, 16, 26, 38, 52, 70, 95, 130, 180, 260, 400, 700, 1500, 9000], np.float32)
+
+
+def neblina_fatias(cam, dirs, ro, z0, H, esc=420.0, vx=0.0, vy=0.0, evo=0.0, contraste=.7, sem=0, semente=11):
+    """espessura óptica acumulada da neblina até cada distância de FATIAS, por raio: matriz (h, w, fatias)."""
+    d = np.ascontiguousarray(dirs.reshape(-1, 3), np.float32)
+    out = np.empty((len(d), len(FATIAS)), np.float32)
+    c, f = np.asarray(cam, np.float32), ctypes.c_float
+    lib(semente).neblina_fatias(_p(c), _p(d), len(d), _p(FATIAS), len(FATIAS), f(ro), f(z0), f(H), f(esc), f(vx), f(vy), f(evo), f(contraste), _p(out), ctypes.c_uint32(sem))
+    return out.reshape(*dirs.shape[:2], len(FATIAS))
+
+
 # ------------------------------------------------------------------ estrelas reais
 class Estrelas:
     """catálogo até magnitude 8 (d3-celestial, BSD) + Via Láctea por contornos suavizados."""
