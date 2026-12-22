@@ -45,6 +45,7 @@ class Palco:
                 x, y, z = np.moveaxis(p.pos, -1, 0)
                 k = np.where((p.idx == 6) & (z > 2.6) & (z < 4.9) & (y < -3.2), .26, 1.0).astype(np.float32)
                 p.G[p.grupos.index('sede')] *= cv2.GaussianBlur(k, (0, 0), .7)[..., None]
+        self.empresta = self._empresta() if len(nomes) > 1 else {}
         self.traf = N.Trafego(self.cam, p0, trafego, amarelo=0 if max(self.ano.values()) >= 2026 else 1) if trafego else None
         v = np.maximum.reduce([np.isin(p.idx, (8, 15)).astype(np.float32) * np.clip(1.6 - p.dist / 220, .25, 1) for p in self.P.values()])
         self.veg = cv2.GaussianBlur(v, (0, 0), 1.5)
@@ -54,6 +55,18 @@ class Palco:
         self.gx, self.gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
         self.D6 = self.cam.raios(w // 6, h // 6)
         self.hora, self._sm = None, {}                              # hora(i): relógio da tomada, para a sombra das nuvens olhar os quadros vizinhos
+
+    def _empresta(self):
+        """luzes da noite que só a época nova tem, levadas à época antiga onde a superfície é a mesma.
+        Sem isso, na troca, cada tufo de mato e pedaço de muro acenderia no instante em que o material dele muda."""
+        A, B = (self.P[n] for n in self.nomes[:2])
+        falta = [g for g in B.grupos if g in NOITE[self.ano[self.nomes[1]]] and g not in A.grupos and not g.startswith(('baliza', 'casas'))]
+        if not falta:
+            return {}
+        chao = np.isin(A.idx, (7, 8)) & np.isin(B.idx, (7, 8))      # capim alto e o chão atrás dele: mesma luz, mesmo a alguns metros um do outro
+        mesma = np.clip(1.5 - np.abs(A.dist - B.dist) / (.3 + .015 * A.dist + 5.0 * chao), 0, 1) * A.alfa * B.alfa
+        cor = np.clip(np.maximum(A.albedo, .02) / np.maximum(B.albedo, .02), .25, 4) * mesma[..., None]
+        return {g: (B.G[B.grupos.index(g)] * cor).astype(np.float32) for g in falta}
 
     def _vidros(self, n):
         """vidro das luminárias visto de baixo: (recorte, máscara, centro, raio em pixels) de cada uma."""
@@ -134,7 +147,7 @@ class Palco:
         pol = AMAREL * 1.5e-5 * POLUI[anoB] * float(np.clip((-el) / 7, 0, 1)) + (np.array([.55, .85, 1.55]) * 7.5e-5 * noi * lamp if lamp > 0 else 0)
         sh, shm = self._sombra(A, i, (ano, m, d), az, el, nuv)
         bal = baliza if baliza is not None else N.pisca(i)
-        Ls = []
+        Ls, nts = [], []
         for n, _ in pas:
             P = self.P[n]
             nt = None
@@ -143,7 +156,10 @@ class Palco:
                 for k in ('baliza', 'baliza2'):
                     if k in nt:
                         nt[k] = np.array([NOITE[self.ano[n]][k]] * 3) * bal * max(noi, .0)
+            nts.append(nt)
             Ls.append(P.desonda(M.ilumina(P, az, el, tb, cob, nt, sh, shm, sel, pol, forca_sol, luar)))
+        for g, E in self.empresta.items() if nts[-1] else ():
+            Ls[0] += E * nts[-1][g].astype(np.float32)
         P = self.P[A]
         if masc is None:
             L, a, dist = Ls[0], P.alfa, P.dist

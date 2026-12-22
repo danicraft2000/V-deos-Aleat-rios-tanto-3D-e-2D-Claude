@@ -171,6 +171,10 @@ class Cresce(Tomada):
                 t[k] = a + .04 * np.clip(P[k, 2], 0, 4) / 4 + .03 * r[k]
             k = I == ID['carros']
             t[k] = .9
+            q = np.clip((P[:, 0] + 60) / 140, 0, 1)                # postes e fios vêm antes da sede: chegando depois, riscariam a parede branca com o pasto antigo
+            for n, a in ((ID['postes'], .05), (ID['fios'], .08)):
+                k = I == n
+                t[k] = a + .11 * q[k]
 
         def sai(I, P, r, t):
             t[I == ID['bosque']] = .12 + .6 * X.tufo(P[I == ID['bosque']], 9.0, .1)
@@ -191,7 +195,9 @@ class Cresce(Tomada):
             nv.update(bx=v['bx'], by=v['by'])
             f = .5 - abs(i - 7.5) / 16
             nv['cob'] *= 1 - max(0, f) * 1.7                       # o céu limpa por um instante na troca
-        return self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=80, lamp=passo(p, .06, .40), topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0, vies=self.clareia(i))[0]
+        ruas = passo(i, 44, 106)                                   # os postes chegam aos poucos; a sede e a torre só acendem depois de prontas
+        return self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=80, lamp=ruas, luar=3.4 * (1 - ruas), apaga=dict(poste=ruas, sede=passo(i, 84, 118), torre=passo(i, 112, 150)),
+                             topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0, vies=self.clareia(i))[0]
 
     def quadro(self, i):
         x, p, t = self.funde(i), np.clip((i - 4) / 160, 0, 1), i / self.n
