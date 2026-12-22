@@ -6,6 +6,22 @@ from nucleo import materiais as mt
 PROGRAMA = 'MARÉ'
 
 
+def agua_no_ar():
+    """Gota em movimento: um risco meio transparente, tanto mais ralo quanto mais longo, aceso pelo sol que vem de trás."""
+    m = bpy.data.materials.new('respingo')
+    n = mt.Nos(m.node_tree)
+    m.node_tree.nodes.clear()
+    opaco, luz = n.atributo('opaco'), n.atributo('luz')
+    gota = n('MixShader', Fac=.55)
+    n.liga(n('BsdfGlass', Roughness=0.0, IOR=1.33), gota.inputs[1])
+    n.liga(n('Emission', Color=(1, .66, .42, 1), Strength=luz), gota.inputs[2])
+    mx = n('MixShader', Fac=opaco)
+    n.liga(n('BsdfTransparent'), mx.inputs[1])
+    n.liga(gota, mx.inputs[2])
+    n.liga(mx, n('OutputMaterial').inputs[0])
+    return m
+
+
 def montar():
     c = Cena(5.0, 10)
 
@@ -28,9 +44,14 @@ def montar():
     lonj = n.faixa(n('CameraData').outputs['View Z Depth'], 6.5, 15)
     n.poe(p.inputs['Roughness'], n.misturaf(lonj, .055, .24))
     p.inputs['IOR'].default_value = 1.33
-    n.poe(p.inputs['Normal'], n.relevo(n.conta('ADD', a, n.conta('MULTIPLY', b, .6)), n.misturaf(lonj, .55, .06), .10))
-    # antes do salto, a luz já aparece por baixo da superfície
+    # o salto deixa ondas em anel, que se abrem e somem
     longe = n.vconta('DISTANCE', n.vconta('MULTIPLY', n('NewGeometry').outputs['Position'], (1, 1, 0)), (2.9, 1.6, 0))
+    ha = n.conta('MAXIMUM', n.conta('SUBTRACT', T, 1.04), 0.0)
+    frente = n.conta('SUBTRACT', longe, n.conta('ADD', .20, n.conta('MULTIPLY', ha, 1.0)))
+    anel = n.conta('MULTIPLY', n.conta('EXPONENT', n.conta('MULTIPLY', n.conta('POWER', n.conta('DIVIDE', frente, .30), 2.0), -1.0)), n.conta('MULTIPLY', n.faixa(ha, .0, .12), n.faixa(ha, 1.5, .25)))
+    anel = n.conta('MULTIPLY', anel, n.conta('SINE', n.conta('MULTIPLY', frente, 34.0)))
+    n.poe(p.inputs['Normal'], n.relevo(n.conta('ADD', n.conta('ADD', a, n.conta('MULTIPLY', b, .6)), n.conta('MULTIPLY', anel, .9)), n.misturaf(lonj, .55, .06), .10))
+    # antes do salto, a luz já aparece por baixo da superfície
     acende = n('Value')
     c.animar_valor(mar.node_tree, f'nodes["{acende.name}"].outputs[0].default_value', lambda t: 2.6 * passo(t, .08, .92) * (1 - passo(t, 1.02, 1.5)))
     brasa = n.conta('EXPONENT', n.conta('MULTIPLY', n.conta('POWER', n.conta('DIVIDE', longe, .42), 1.6), -1.0))
@@ -91,28 +112,42 @@ def montar():
     s = Centelha(c, r, 44)
     s.animar(salta)
     s.intensidade(lambda t: mix(.4, 1.1, passo(t, .5, 1.2)) + lampejo(t, TP, 1.4))
-    # respingo: uma coroa de gotas finas e poucas grandes, esticadas pelo movimento como em uma foto
-    N = 1700
+    # respingo: a água sobe em fios que se rompem em gotas, finas na base e maiores na ponta
     rg = c.rng
-    coroa = rg.random(N) < .55
-    an = rg.uniform(0, 6.28, N)
-    vv = np.where(coroa, rg.uniform(1.1, 2.3, N), rg.exponential(.45, N))
-    vz = np.where(coroa, rg.uniform(1.2, 2.9, N), rg.uniform(1.4, 4.9, N))
-    t0 = TS + .10 + rg.uniform(0, .10, N)
-    tam = np.minimum(rg.exponential(.0042, N) + .0020, .026)
-    sai = Vector((2.72, 1.45, 0))
-    vx, vy = np.cos(an) * vv * .62 - .35, np.sin(an) * vv * .62
-    ins = Instancias(c, [esfera(c, 1, mt.vidro('agua', (1, 1, 1, 1), 0, 1.33), seg=10, nome='gota')], np.zeros((N, 3)), np.zeros((N, 3)), np.ones((N, 3)))
+    F, N = 120, 9500
+    sobe = np.arange(F) < 44                                        # estes acompanham a centelha; os outros abrem em coroa
+    fa = rg.uniform(0, 2 * np.pi, F)
+    fl = np.where(sobe, rg.uniform(.04, .42, F), rg.uniform(.60, 1.45, F))
+    fz = np.where(sobe, rg.uniform(2.4, 4.9, F), rg.uniform(1.5, 3.1, F))
+    i = rg.integers(0, F, N)
+    s_ = rg.beta(2.0, 1.25, N)                                      # lugar no fio: 0 na base, 1 na ponta
+    s_[:3 * F], i[:3 * F] = rg.uniform(.93, 1.0, 3 * F), np.tile(np.arange(F), 3)
+    an = fa[i] + rg.normal(0, .08, N)
+    lado = fl[i] * s_ + np.abs(rg.normal(0, .06, N))
+    vz = fz[i] * (.22 + .78 * s_) + rg.normal(0, .12, N)
+    tam = np.minimum((rg.exponential(.0012, N) + .0007) * (.7 + .9 * s_ ** 3), .007)
+    tam[:3 * F] = rg.uniform(.003, .0085, 3 * F)
+    t0 = TS + .09 + (1 - s_) * .08 + rg.uniform(0, .03, N)
+    arr = np.clip(.0022 / tam, .10, 2.6)                            # o ar segura a gota miúda, a grande segue
+    sai = Vector((2.74, 1.46, 0))
+    vx, vy = np.cos(an) * lado - .30 * s_, np.sin(an) * lado
+    ini_r = np.where(sobe[i], .11, .19)
+    ins = Instancias(c, [esfera(c, 1, agua_no_ar(), seg=10, nome='gota')], np.zeros((N, 3)), np.zeros((N, 3)), np.ones((N, 3)),
+                     extras=dict(opaco=np.ones(N), luz=rg.lognormal(-.35, .95, N) * np.clip(.004 / tam, .35, 1.3)))
+    ins.obj.visible_shadow = False
 
     def esguicho(t):
         u = np.clip(t - t0, 0, None)
-        w = vz - 8.8 * u
-        z = .04 + vz * u - 4.4 * u * u
-        rapidez = np.sqrt(vx ** 2 + vy ** 2 + w ** 2)
-        rot = np.stack([np.arccos(np.clip(w / rapidez, -1, 1)), np.zeros(N), np.arctan2(vx, -vy)], -1)
-        esc = np.stack([tam, tam, tam + rapidez / 96], -1)
-        lon = .10 * np.stack([np.cos(an), np.sin(an)], -1)
-        ins.poe(np.stack([sai.x + lon[:, 0] + vx * u, sai.y + lon[:, 1] + vy * u, np.where((t > t0) & (z > -.05), z, -5)], -1), rot, esc)
+        e = np.exp(-arr * u)
+        anda = (1 - e) / arr
+        z = .02 + vz * anda - 8.8 * (u - anda) / arr
+        w = vz * e - 8.8 * anda
+        hx, hy = vx * e, vy * e
+        risco = np.sqrt(hx ** 2 + hy ** 2 + w ** 2) / 96            # meio caminho andado com o obturador aberto
+        rot = np.stack([np.arccos(np.clip(w / (96 * risco + 1e-6), -1, 1)), np.zeros(N), np.arctan2(hx, -hy)], -1)
+        x = sai.x + np.cos(an) * ini_r + vx * anda
+        y = sai.y + np.sin(an) * ini_r + vy * anda
+        ins.poe(np.stack([x, y, np.where((t > t0) & (z > -.05), z, -5)], -1), rot, np.stack([tam, tam, tam + risco], -1), opaco=tam / (tam + .55 * risco))
     c.por_quadro.append(esguicho)
     c.area((-4.8, -5.6, 2.6), (0, 0, .7), 470, 3.2, (1, .76, .54))
     c.area((4.6, -4.4, 2.6), (0, 0, .7), 130, 2.4, (.50, .78, 1))
