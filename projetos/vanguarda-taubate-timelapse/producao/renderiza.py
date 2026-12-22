@@ -32,7 +32,7 @@ def rende(n, nomes):
         k = max(1, round(c.n / 64)) if q != '15_recapitula' else 6
         fila += [(q, f'{a + 1}/{k}') for a in range(k)]
     tot = sum(c.n for _, c in ts)
-    ini, t0, tr, erros = sum(prontos(q) for q, _ in ts), time.time(), threading.Lock(), []
+    ini, t0, tr, erros, vezes = sum(prontos(q) for q, _ in ts), time.time(), threading.Lock(), [], {}
 
     def trab():
         while True:
@@ -42,8 +42,10 @@ def rende(n, nomes):
                 q, p = fila.pop(0)
             r = subprocess.run([sys.executable, '-m', 'filme.roteiro', 'rende', q, p], capture_output=True, text=True, env=dict(os.environ, NUCLEOS='1', OMP_NUM_THREADS='1'))
             if r.returncode:
-                erros.append((q, p))
-                print(f'ERRO {q} {p}: {r.stderr[-700:]}', flush=True)
+                vezes[q, p] = vezes.get((q, p), 0) + 1
+                print(f'ERRO {q} {p} (código {r.returncode}): {r.stderr[-700:]}', flush=True)
+                with tr:                                             # falta de memória é passageira: tenta de novo, até 4 vezes
+                    (fila if vezes[q, p] < 4 else erros).append((q, p))
                 continue
             f = sum(prontos(a) for a, _ in ts)
             v = (f - ini) / (time.time() - t0)
@@ -69,14 +71,14 @@ def adianta():
             break
         aprovadas = open(lista).read().split() if os.path.exists(lista) else [q for q, _ in falta]
         pode = [q for q, _ in falta if q in aprovadas and all(os.path.exists(os.path.join(BUILD, 'placas', a, 'pronta')) for a in R.PLACAS_DE[q]) and espera.get(q, 0) < time.time()]
-        if not pode or livre() < 2600:
+        if not pode or livre() < 3000:
             time.sleep(10)
             continue
         q = pode[0]
         p = subprocess.Popen(['nice', '-n', '15', sys.executable, '-m', 'filme.roteiro', 'rende', q], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=dict(os.environ, NUCLEOS='1', OMP_NUM_THREADS='1'))
         while p.poll() is None:
             time.sleep(.5)
-            if livre() < 650:
+            if livre() < 1000:
                 p.kill()
                 p.wait()
                 espera[q] = time.time() + 45

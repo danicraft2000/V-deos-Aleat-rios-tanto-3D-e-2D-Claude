@@ -246,6 +246,38 @@ class Fundo:
             self.masc = (a < .995).astype(np.uint8)
         self.est = Ceu.Estrelas(os.path.join(AQUI, '..', 'dados'))
         self.col_az = az_el(cam.raios(cam.W, 9)[4])[0]
+        self.gx, self.gy = np.meshgrid(np.arange(self.w, dtype=np.float32), np.arange(self.h, dtype=np.float32))
+        self.fluxo = self._fluxo()
+
+    def _fluxo(self, alt=1.9, e=.02):
+        """quantos pixels a nuvem anda na imagem quando o vento a leva 1 km em x e em y."""
+        D = self.cam.raios(self.w // 8, self.h // 8).astype(float)
+        P = D * (alt / np.maximum(D[..., 2:], math.sin(math.radians(3))))
+        r = []
+        for v in ((e / 2, 0, 0), (0, e / 2, 0)):
+            (xa, ya, _), (xb, yb, _) = self.cam.proj_dir(P - v), self.cam.proj_dir(P + v)
+            for q in (xa - xb, ya - yb):
+                r.append(cv2.resize((q / e * self.w / self.cam.W).astype(np.float32), (self.w, self.h), interpolation=cv2.INTER_LINEAR))
+        return r
+
+    def _rastro(self, N, bx, by, obturador=.5):
+        """rastro de movimento das nuvens, como num obturador de 180 graus. bx, by: km por quadro."""
+        ax, ay, cx, cy = self.fluxo
+        dx, dy = (ax * bx + cx * by) * obturador, (ay * bx + cy * by) * obturador
+        c = np.hypot(dx, dy)
+        if c.max() < 1:
+            return N
+        k = 1 / (1 + c / 150)                                  # dias que voam: rastro longo, mas a nuvem ainda se reconhece
+        dx, dy = dx * k, dy * k
+        m = self.masc.astype(np.float32)
+        q = np.ascontiguousarray(N[..., :4] * m[..., None])
+        o = dict(interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        for f in (1 / 3, 1 / 9, 1 / 27):
+            a, b = (self.gx + dx * f, self.gy + dy * f), (self.gx - dx * f, self.gy - dy * f)
+            q = (q + cv2.remap(q, *a, **o) + cv2.remap(q, *b, **o)) / 3
+            m = (m + cv2.remap(m, *a, **o) + cv2.remap(m, *b, **o)) / 3
+        N[..., :4] = np.where(m[..., None] > .02, q / np.maximum(m, .02)[..., None], N[..., :4])
+        return N
 
     def horizonte(self, el, az, tb=2.0, elev=2.5):
         """cor do céu junto ao horizonte por coluna da imagem."""
@@ -267,6 +299,8 @@ class Fundo:
             m3, m5 = cv2.medianBlur(q, 3), cv2.medianBlur(q, 5)
             N[..., :3] = m3 + (m5 - m3) * np.clip((self.el - 11) / 12, 0, 1)[..., None].astype(np.float32)
             N = cv2.GaussianBlur(N, (0, 0), .75)
+            if nuv.get('bx') or nuv.get('by'):
+                N = self._rastro(N, nuv['bx'], nuv['by'])
             sc = sol_alto(el, 2300.0, tb) * ganho_nuv
             sci = sol_alto(el, 8500.0, tb) * ganho_nuv
             d = N[..., 3:4]

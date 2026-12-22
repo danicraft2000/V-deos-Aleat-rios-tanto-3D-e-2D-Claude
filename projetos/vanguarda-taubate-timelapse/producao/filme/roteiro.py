@@ -32,6 +32,11 @@ def janela(i, a, b, ent=14, sai=14):
     return min(passo(i, a, a + ent), 1 - passo(i, b - sai, b))
 
 
+def sopra(i, x, vx, y, vy):
+    """nuvens levadas pelo vento: posição no quadro i (km) e velocidade (km por quadro), que dá o rastro de movimento."""
+    return dict(vx=x + vx * i, vy=y + vy * i, bx=vx, by=vy)
+
+
 class Dias:
     """relógio acelerado: nós (quadro, dia, hora) ligados sem tranco; cada dia tem uma noite curta."""
 
@@ -60,9 +65,10 @@ class Dias:
         """o tempo muda de um dia para o outro; as nuvens andam na velocidade do relógio (vel = km por dia)."""
         f = self._f(i)
         a, b = math.floor(f), f - math.floor(f)
+        g = float(self.v[int(np.clip(i, 0, len(self.v) - 1))]) * vel
         r = lambda n: float(np.random.default_rng(int(n) * 7 + s + 1000).random())
         c = lo + (hi - lo) * (r(a) * (1 - suave(b)) + r(a + 1) * suave(b))
-        return dict(cob=c, cirro=.35 + .5 * (r(a + 50) * (1 - suave(b)) + r(a + 51) * suave(b)), vx=f * vel * dirv[0] + s, vy=f * vel * dirv[1] + s * 2, evo=f * .30, **k)
+        return dict(cob=c, cirro=.35 + .5 * (r(a + 50) * (1 - suave(b)) + r(a + 51) * suave(b)), vx=f * vel * dirv[0] + s, vy=f * vel * dirv[1] + s * 2, bx=g * dirv[0], by=g * dirv[1], evo=f * .30, **k)
 
 
 # ------------------------------------------------------------------ mapas de transição guardados em disco
@@ -102,7 +108,7 @@ class Abertura(Tomada):
     """1980: a noite estrelada dá lugar à manhã sobre a colina vazia."""
     n, ano = 256, 1980
     hora = staticmethod(curva((0, 4.30), (48, 5.25), (88, 5.95), (120, 6.42), (152, 7.05), (196, 8.9), (256, 13.0)))
-    nuv = staticmethod(lambda i: dict(cob=-.34 + .48 * passo(i, 30, 130) + .08 * i / 256, cirro=.15 + .60 * passo(i, 40, 110), vx=.05 * i, vy=.085 * i, evo=.0030 * i, base=1.5, topo=3.0))
+    nuv = staticmethod(lambda i: dict(cob=-.34 + .48 * passo(i, 30, 130) + .08 * i / 256, cirro=.15 + .60 * passo(i, 40, 110), **sopra(i, -8.5, .05, -17.3, .085), evo=.0030 * i, base=1.5, topo=3.0))
 
     def monta(self):
         self.P = Q.Palco('W1980')
@@ -149,10 +155,12 @@ class Cresce(Tomada):
         k = 1 - passo(i, 0, 16)
         if k > 0:                                                  # emenda com o céu da abertura
             a = Abertura.nuv(255 + i)
+            v = a if i < 8 else nv
             if i < 8:
                 nv = {q: a.get(q, Ceu.NUV[q]) * (1 if q in ('vx', 'vy', 'evo') else k) + nv.get(q, Ceu.NUV[q]) * (0 if q in ('vx', 'vy', 'evo') else 1 - k) for q in Ceu.NUV}
             else:
                 nv = {q: nv.get(q, Ceu.NUV[q]) if q in ('vx', 'vy', 'evo') else a.get(q, Ceu.NUV[q]) * k + nv.get(q, Ceu.NUV[q]) * (1 - k) for q in Ceu.NUV}
+            nv.update(bx=v['bx'], by=v['by'])
             f = .5 - abs(i - 7.5) / 16
             nv['cob'] *= 1 - max(0, f) * 1.7                       # o céu limpa por um instante na troca
         x, inf = self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=80, lamp=passo(p, .06, .40), topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0)
@@ -172,7 +180,7 @@ class A1988(Tomada):
         self.P = Q.Palco('A1988', trafego=.12)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1988, dict(cob=.20, cirro=.9, vx=23.5 + .05 * i, vy=23 - .07 * i, evo=.004 * i, base=1.6, topo=3.2), tb=2.6, ar=15000, sel='ago', baliza=N.pisca(i, 16))
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1988, dict(cob=.20, cirro=.9, **sopra(i, 23.5, .05, 23, -.07), evo=.004 * i, base=1.6, topo=3.2), tb=2.6, ar=15000, sel='ago', baliza=N.pisca(i, 16))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5 + .012 * t, .5, 1.05 - .045 * suave(t)), i, 1988)
         T.ano(x, 1988, 'A retransmissora no alto do bairro', janela(i, 6, 160, 12, 10), passo(i, 18, 36) * (1 - passo(i, 150, 160)), passo(i, 10, 34))
@@ -219,7 +227,9 @@ class Asfalto(Tomada):
 
     def quadro(self, i):
         p = np.clip((i - 3) / 122, 0, 1)
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1993, self.dias.nuvens(i, .06, .46, 11, 8, (.9, -.5)), masc=aplica(self.m, p), sel='ago', ar=16000, passos=80, baliza=N.pisca(i, 8))
+        nv = self.dias.nuvens(i, .06, .46, 11, 8, (.9, -.5))
+        nv.update(vx=nv['vx'] - 1.4, vy=nv['vy'] + 6.8)              # sol na fachada na maior parte dos dias
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1993, nv, masc=aplica(self.m, p), sel='ago', ar=16000, passos=80, baliza=N.pisca(i, 8))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5, .5, 1.0 + .03 * t), i, 1988, 1998, p)
         T.ano(x, 1988 + 10 * p, 'Asfalto, casas e uma nova placa', janela(i, 4, 160, 8, 8), None, 1)
@@ -235,7 +245,7 @@ class Placa98(Tomada):
         self.P = Q.Palco('P1998', cidade=False)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 1998, dict(cob=.16, cirro=.6, vx=.05 * i + 41.7, vy=.05 * i + 28.7, evo=.004 * i), ar=15000)      # nuvens escolhidas para a placa ficar ao sol
+        x, inf = self.P.quadro(i, self.hora(i), 'ver', 1998, dict(cob=.16, cirro=.6, **sopra(i, 41.7, .05, 28.7, .05), evo=.004 * i), ar=15000)      # nuvens escolhidas para a placa ficar ao sol
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .47 - .012 * t, .47, 1.02 + .06 * suave(t)), i, 1998)
         T.ano(x, 1998, 'TV Vanguarda Paulista', janela(i, 5, 96, 12, 8), passo(i, 14, 28) * (1 - passo(i, 88, 96)), passo(i, 7, 28), sub='Unidade Taubaté, a retransmissora do Alto de São Pedro')
@@ -251,7 +261,7 @@ class Noite98(Tomada):
         self.P = Q.Palco('A1998', trafego=.30)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1998, dict(cob=.26, cirro=.8, vx=60 + .06 * i, vy=30 - .07 * i, evo=.004 * i), tb=2.4, ar=15000, sel='ago', baliza=N.pisca(i, 16))
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1998, dict(cob=.26, cirro=.8, **sopra(i, 60, .06, 30, -.07), evo=.004 * i), tb=2.4, ar=15000, sel='ago', baliza=N.pisca(i, 16))
         t = i / self.n
         return Q.acaba(Q.enquadra(x, .5 - .01 * t, .5 + .005 * t, 1.0 + .05 * suave(t)), i, 1998)
 
@@ -356,7 +366,7 @@ class Inaugura(Tomada):
         self.P = Q.Palco('B2003', trafego=.22)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2003, dict(cob=.20, cirro=.6, vx=85.3 + .11 * i, vy=36 + .16 * i, evo=.006 * i), ar=17000, baliza=N.pisca(i, 16), acende=(.8, -3.0))
+        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2003, dict(cob=.20, cirro=.6, **sopra(i, 85.3, .11, 36, .16), evo=.006 * i), ar=17000, baliza=N.pisca(i, 16), acende=(.8, -3.0))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5 - .02 * suave(t), .52, 1.06 - .05 * suave(t)), i, 2003)
         T.ano(x, 2003, 'A sede nova', janela(i, 5, 160, 12, 8), passo(i, 16, 32) * (1 - passo(i, 150, 160)), passo(i, 8, 32), sub='Obra concluída em 21 de agosto')
@@ -405,7 +415,7 @@ class B2011(Tomada):
         self.P = Q.Palco('B2011', cidade=False)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2011, dict(cob=.24, cirro=.45, vx=117.4 + .07 * i, vy=73.9 + .11 * i, evo=.005 * i), ar=17000, sel='ver')
+        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2011, dict(cob=.24, cirro=.45, **sopra(i, 117.4, .07, 73.9, .11), evo=.005 * i), ar=17000, sel='ver')
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5 + .02 * suave(t), .52, 1.01 + .05 * suave(t)), i, 2011)
         T.ano(x, 2011, 'As cores sumiram da fachada', janela(i, 5, 128, 12, 8), passo(i, 16, 32) * (1 - passo(i, 118, 128)), passo(i, 8, 32))
@@ -424,7 +434,7 @@ class Despedida(Tomada):
     def quadro(self, i):
         a, b, c = self.apagoes
         ap = dict(sede=1 - (i >= a) * .55 - (i >= b) * .45, torre=float(i < c))
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2019, dict(cob=.30, cirro=.9, vx=130.8 + .05 * i, vy=9.8 - .07 * i, evo=.004 * i), tb=2.6, ar=15000, sel='ago', apaga=ap, baliza=N.pisca(i, 16))
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2019, dict(cob=.30, cirro=.9, **sopra(i, 130.8, .05, 9.8, -.07), evo=.004 * i), tb=2.6, ar=15000, sel='ago', apaga=ap, baliza=N.pisca(i, 16))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5 - .02 * suave(t), .5 + .02 * suave(t), 1.0 + .07 * suave(t)), i, 2011)
         T.ano(x, 2019, 'A emissora muda de endereço', janela(i, 6, 160, 12, 10), passo(i, 18, 36) * (1 - passo(i, 150, 160)), passo(i, 10, 36))
@@ -480,7 +490,7 @@ class Neblina(Tomada):
     def quadro(self, i):
         t = i / self.n
         f = 1 - .55 * suave(t)
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2026, dict(cob=.45, cirro=.5, estrato=.5, vx=170 + .04 * i, vy=90 - .05 * i, evo=.003 * i), tb=3.0, ar=9000, sel='ago', baliza=N.pisca(i, 16),
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2026, dict(cob=.45, cirro=.5, estrato=.5, **sopra(i, 170, .04, 90, -.05), evo=.003 * i), tb=3.0, ar=9000, sel='ago', baliza=N.pisca(i, 16),
                                nev=dict(ro=.0075 * f, H=20, z0=-6, vx=i * 1.5, vy=i * .5, evo=i * .005, contraste=.95, esc=300, halo=.7), apaga=dict(sede=0, torre=0))
         x = Q.acaba(Q.enquadra(x, .5 + .02 * t, .5, 1.07 - .06 * suave(t)), i, 2026)
         T.ano(x, 2026, 'Abandono total', janela(i, 5, 128, 12, 8), passo(i, 16, 32) * (1 - passo(i, 118, 128)), passo(i, 8, 32))
@@ -497,7 +507,7 @@ class Torre(Tomada):
 
     def quadro(self, i):
         t = i / self.n
-        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, dict(cob=.06 - .10 * passo(i, 110, 200), cirro=.55 * (1 - passo(i, 90, 190)), vx=.05 * i + 210, vy=.05 * i + 120, evo=.004 * i), tb=2.2, ar=15000,
+        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, dict(cob=.06 - .10 * passo(i, 110, 200), cirro=.55 * (1 - passo(i, 90, 190)), **sopra(i, 210, .05, 120, .05), evo=.004 * i), tb=2.2, ar=15000,
                                nev=dict(ro=.0022, H=12, z0=-3, vx=i * 1.2, vy=i * .4, evo=i * .004, contraste=.9, esc=260, halo=.6), baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0), vies=.35 * passo(i, 110, 190), estrelas=1.0, giro_ceu=80.0)
         cy = .735 - .455 * suave((i - 40) / 175)
         if i > 150:
@@ -537,7 +547,7 @@ class Recapitula(Tomada):
             self.ant = getattr(self, 'P', None) if self.k == j - 1 else (Q.Palco(self.NS[j - 1]) if j else None)
             self.P = Q.Palco(self.NS[j])
             self.k = j
-        kw = dict(nuv=dict(cob=.18, cirro=1.0, vx=250 + .05 * i, vy=50 + .10 * i, evo=.004 * i), ar=17000, baliza=N.pisca(i, 16), acende=(-.8, -3.4))
+        kw = dict(nuv=dict(cob=.18, cirro=1.0, **sopra(i, 250, .05, 50, .10), evo=.004 * i), ar=17000, baliza=N.pisca(i, 16), acende=(-.8, -3.4))
         h = self.hora(i)
         x, inf = self.P.quadro(i, h, 'ago', 2003, **kw, apaga=dict(sede=0, torre=0) if j == 5 else None)
         if q < 1 and self.ant is not None:
@@ -594,8 +604,17 @@ def acha(nome):
     return next((n, c) for n, c in FILME if nome in n)
 
 
+def cede_memoria():
+    """se a memória acabar, o sistema encerra este processo (que retoma de onde parou) em vez de uma placa em render."""
+    try:
+        open('/proc/self/oom_score_adj', 'w').write('900')
+    except OSError:
+        pass
+
+
 if __name__ == '__main__':
     import numba
+    cede_memoria()
     if os.environ.get('NUCLEOS'):
         numba.set_num_threads(int(os.environ['NUCLEOS']))
         cv2.setNumThreads(int(os.environ['NUCLEOS']))

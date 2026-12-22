@@ -46,7 +46,7 @@ O que é gerado fica em `../build/`, fora do git.
 | Relevo e serra | Copernicus DEM GLO-30 (© DLR/Airbus, ESA) | uso livre com crédito |
 | Cor do vale e da serra | Copernicus Sentinel-2, 3 de agosto de 2024 | uso livre com crédito |
 | Construções e ruas | © OpenStreetMap e Overture Maps | ODbL |
-| Estrelas | catálogo do `d3-celestial` | BSD-3 |
+| Estrelas | catálogo do `d3-celestial`; as mais fracas, na Via Láctea, são inventadas | BSD-3 |
 | Fontes Barlow Condensed e Jost | Google Fonts, via Fontsource | SIL OFL (em `filme/fontes/`) |
 
 As fotos de referência do canal serviram só para olhar; nenhuma entra no vídeo nem no repositório. "Vanguarda" e "TV Vanguarda Paulista" são marcas dos seus donos e aparecem aqui apenas na reconstituição do lugar, em um projeto de fã sem fins comerciais.
