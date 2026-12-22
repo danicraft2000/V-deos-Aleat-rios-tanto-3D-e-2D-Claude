@@ -16,7 +16,9 @@ def lib(semente=11):
     if _lib is None:
         so, src = os.path.join(BUILD, 'libnuvens.so'), os.path.join(AQUI, 'nuvens.cpp')
         if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src):
-            subprocess.check_call(['g++', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', so, src])
+            novo = f'{so}.{os.getpid()}'                           # troca de uma vez: outro processo pode estar usando a biblioteca atual
+            subprocess.check_call(['g++', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', '-o', novo, src])
+            os.replace(novo, so)
         _lib = ctypes.CDLL(so)
         _lib.prepara(ctypes.c_int(semente))
         _lib.sem = semente

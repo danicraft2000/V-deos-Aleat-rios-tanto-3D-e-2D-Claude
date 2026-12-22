@@ -8,6 +8,7 @@ using std::max; using std::min;
 typedef float F;
 static const F PI = 3.14159265f;
 static std::vector<F> BASE, DET, CLIMA, CIRRO;
+static std::vector<uint16_t> B16, D16;            // BASE e DET em 16 bits: metade da memória, menos espera pelo cache
 static const int NB = 128, ND = 64, NW = 512, NC = 1024;
 
 static inline uint32_t hsh(uint32_t x){ x ^= x>>16; x*=0x7feb352dU; x^=x>>15; x*=0x846ca68bU; x^=x>>16; return x; }
@@ -54,40 +55,46 @@ extern "C" void prepara(int semente){
   std::vector<F> s; for(size_t i=0;i<BASE.size();i+=17) s.push_back(BASE[i]); std::sort(s.begin(),s.end());
   #pragma omp parallel for
   for(size_t i=0;i<BASE.size();i++) BASE[i]=(std::lower_bound(s.begin(),s.end(),BASE[i])-s.begin())/(F)s.size();
+  B16.resize(BASE.size()); D16.resize(DET.size()); for(size_t i=0;i<BASE.size();i++) B16[i]=BASE[i]*65535.f+.5f; for(size_t i=0;i<DET.size();i++) D16[i]=min(1.f,max(0.f,DET[i]))*65535.f+.5f;
 }
-static inline F tri(const std::vector<F>&T,int n,F x,F y,F z){
+static inline F tri(const std::vector<uint16_t>&T,int n,F x,F y,F z){
   x=(x-floorf(x))*n; y=(y-floorf(y))*n; z=(z-floorf(z))*n; int i=(int)x,j=(int)y,k=(int)z; F a=x-i,b=y-j,c=z-k;
-  i&=n-1;j&=n-1;k&=n-1; int i1=(i+1)&(n-1),j1=(j+1)&(n-1),k1=(k+1)&(n-1); const F*d=T.data();
-  const F*p00=d+(i*n+j)*n,*p01=d+(i*n+j1)*n,*p10=d+(i1*n+j)*n,*p11=d+(i1*n+j1)*n;
+  i&=n-1;j&=n-1;k&=n-1; int i1=(i+1)&(n-1),j1=(j+1)&(n-1),k1=(k+1)&(n-1); const uint16_t*d=T.data();
+  const uint16_t*p00=d+(i*n+j)*n,*p01=d+(i*n+j1)*n,*p10=d+(i1*n+j)*n,*p11=d+(i1*n+j1)*n;
   F q0=(p00[k]*(1-c)+p00[k1]*c)*(1-b)+(p01[k]*(1-c)+p01[k1]*c)*b, q1=(p10[k]*(1-c)+p10[k1]*c)*(1-b)+(p11[k]*(1-c)+p11[k1]*c)*b;
-  return q0*(1-a)+q1*a; }
+  return (q0*(1-a)+q1*a)*(1.f/65535.f); }
 static inline F bi(const std::vector<F>&T,int n,F x,F y){
   x=(x-floorf(x))*n; y=(y-floorf(y))*n; int i=(int)x,j=(int)y; F a=x-i,b=y-j; i&=n-1;j&=n-1; int i1=(i+1)&(n-1),j1=(j+1)&(n-1);
   return (T[i*n+j]*(1-b)+T[i*n+j1]*b)*(1-a)+(T[i1*n+j]*(1-b)+T[i1*n+j1]*b)*a; }
 
 struct Par { F base,topo,cob,dens,escala,erosao,vx,vy,evo,cirro,estrato,clima; };   // km; vx,vy,evo = deslocamentos acumulados
 static const F RT=6371.f;
+static inline F sen(F x){ x*=.15915494f; x-=floorf(x+.5f); F a=fabsf(x); x=a>.25f?copysignf(.5f-a,x):x; F y=x*x;   // erro < 4e-6
+  return x*(6.28318531f+y*(-41.3417022f+y*(81.6052493f+y*(-76.7058597f+y*42.0586939f)))); }
 static inline void torce(F&X,F&Y){                     // gira 35 graus e entorta de leve: sem isso as repetições do ruído viram riscos no horizonte
-  F a=X*.8192f-Y*.5736f+1.5f*sinf(Y*.173f+1.f)+.9f*sinf(X*.117f+2.f), b=X*.5736f+Y*.8192f+1.5f*sinf(X*.151f)+.9f*sinf(Y*.131f+4.f); X=a; Y=b; }
-static inline F dens(const Par&P,F x,F y,F z,int fino,F gd=1.f){       // fino: 0 forma, 1 + couve-flor, 2 + fiapos (só no contorno; na sombra própria viraria granulado).
+  F a=X*.8192f-Y*.5736f+1.5f*sen(Y*.173f+1.f)+.9f*sen(X*.117f+2.f), b=X*.5736f+Y*.8192f+1.5f*sen(X*.151f)+.9f*sen(Y*.131f+4.f); X=a; Y=b; }
+struct Col { F w,c,X,Y; };                              // o que só depende da coluna: clima, cobertura e posição torcida
+static inline bool coluna(const Par&P,F x,F y,Col&q){
+  F X=x+P.vx,Y=y+P.vy; q.w=bi(CLIMA,NW,X/P.clima,Y/P.clima); q.c=min(1.f,max(0.f,P.cob+(q.w-.5f)*1.5f)); if(q.c<=.001f) return false; torce(X,Y); q.X=X; q.Y=Y; return true; }
+static inline F corpo(const Par&P,F w,F c,F X,F Y,F z,int fino,F gd){  // fino: 0 forma, 1 + couve-flor, 2 + fiapos (só no contorno; na sombra própria viraria granulado).
                                                                                // gd > 1: nuvem perto da câmera, com couve-flor mais nítida
   F h=(z-P.base)/(P.topo-P.base); if(h<=0||h>=1) return 0;
-  F X=x+P.vx,Y=y+P.vy; F w=bi(CLIMA,NW,X/P.clima,Y/P.clima);
-  F c=min(1.f,max(0.f,P.cob+(w-.5f)*1.5f)); if(c<=.001f) return 0;
   F tp=.32f+.68f*w; F hg=sst(0.f,.10f,h)*(1-sst(tp*.35f,tp,h)); hg=hg*(1-P.estrato)+P.estrato*sst(0.f,.25f,h)*(1-sst(.55f,1.f,h));
-  torce(X,Y); F s=tri(BASE,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo);
-  F lim=1-c; if((s+P.erosao*.52f)*hg<lim) return 0;                               // longe de qualquer borda
+  F lim=1-c; if((1+P.erosao*.52f)*hg<lim) return 0;
+  F s=tri(B16,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo);
+  if((s+P.erosao*.52f)*hg<lim) return 0;                               // longe de qualquer borda
   F q=h*3.0f<1?h*3.0f:1, tx=X+P.evo*.9f, e=P.escala*.21f;               // detalhes deslocam a superfície: fiapos embaixo, couve-flor em cima
-  F n1=tri(DET,ND,tx/e,Y/e,z/e-P.evo*2.2f)-.52f; F k=n1*(2*q-1);
+  F n1=tri(D16,ND,tx/e,Y/e,z/e-P.evo*2.2f)-.52f; F k=n1*(2*q-1);
   F am=P.erosao*.62f; s+=am*(1.f+.3f*(gd-1.f))*k;
-  if(fino){ F e2=e*.29f; F n2=tri(DET,ND,tx/e2+n1*.5f,Y/e2-n1*.5f,z/e2-P.evo*5.f)-.52f; s+=am*.50f*(1.f+.6f*(gd-1.f))*n2*(2*q-1);
-    if(fino>1){ F e3=e2*.55f; F n3=tri(DET,ND,tx/e3,Y/e3,z/e3-P.evo*9.f)-.52f; s+=am*.22f*n3; } }
+  if(fino){ F e2=e*.29f; F n2=tri(D16,ND,tx/e2+n1*.5f,Y/e2-n1*.5f,z/e2-P.evo*5.f)-.52f; s+=am*.50f*(1.f+.6f*(gd-1.f))*n2*(2*q-1);
+    if(fino>1){ F e3=e2*.55f; F n3=tri(D16,ND,tx/e3,Y/e3,z/e3-P.evo*9.f)-.52f; s+=am*.22f*n3; } }
   F d=remap(s*hg,lim,1.f,0.f,1.f)*(1.f+.6f*(gd-1.f)); if(d<=0) return 0;
   d=min(1.f,d*1.9f/max(.25f,c)*.35f); return d*(.30f+.70f*d)*P.dens*(.50f+.80f*h); }
+static inline F dens(const Par&P,F x,F y,F z,int fino,F gd=1.f){ F h=(z-P.base)/(P.topo-P.base); if(h<=0||h>=1) return 0; Col q; return coluna(P,x,y,q)?corpo(P,q.w,q.c,q.X,q.Y,z,fino,gd):0; }
 static inline bool perto(const Par&P,F x,F y,F z){       // teste barato: pode haver nuvem aqui?
   F h=(z-P.base)/(P.topo-P.base); if(h<=0||h>=1) return false; F X=x+P.vx,Y=y+P.vy; F w=bi(CLIMA,NW,X/P.clima,Y/P.clima);
   F c=min(1.f,max(0.f,P.cob+(w-.5f)*1.5f)); if(c<=.001f) return false; F tp=.32f+.68f*w; F hg=sst(0.f,.10f,h)*(1-sst(tp*.35f,tp,h)); hg=hg*(1-P.estrato)+P.estrato*sst(0.f,.25f,h)*(1-sst(.55f,1.f,h));
-  torce(X,Y); return tri(BASE,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo)*hg>1-c-P.erosao*.46f; }
+  torce(X,Y); return tri(B16,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo)*hg>1-c-P.erosao*.46f; }
 static inline F hg(F c,F g){ F k=1+g*g-2*g*c; return (1-g*g)/(4*PI*k*sqrtf(k)); }
 static inline F entra(F oz,F el,F alt){            // distância (km) até a altitude alt para seno de elevação el
   F r0=RT+oz,r1=RT+alt,b=r0*el,c=r0*r0-r1*r1,d=b*b-c; return d<0?-1:(-b+sqrtf(d)); }
@@ -103,16 +110,20 @@ extern "C" void nuvens(const F*dirs,const uint8_t*masc,int n,const F*par,const F
     if(P.cob>-.4f){
       F t0=entra(0,dz,P.base),t1=entra(0,dz,P.topo); t1=min(t1,70.f);
       if(t1>t0){
-        F L=t1-t0; int m=passos; F jit=(hsh(hsh(i)+sem)&0xffff)/65536.f; 
+        F jit=(hsh(hsh(i)+sem)&0xffff)/65536.f;
         F ph[4],ga=1; for(int q=0;q<4;q++){ ph[q]=.70f*hg(c,.80f*ga)+.30f*hg(c,-.22f*ga); ga*=.55f; }
-        F t=t0+jit*.05f*(1+t0*.25f); bool dentro=false; int vaz=0,np=0; F q100=100.f/passos;
+        F t=t0+jit*.05f*(1+t0*.25f); bool dentro=false; int vaz=0,np=0; F li=0,tl=-1; Col q,ql; F q100=100.f/passos;
         while(t<t1 && np++<900){
           F dc=q100*(.045f+t*.0125f), df=dc*.24f; F x=dx*t,y=dy*t,z=dz*t+t*t/(2*RT);
           if(!dentro){ if(perto(P,x,y,z)){ dentro=true; vaz=0; t-=dc*.76f*(.5f+.5f*jit); if(t<t0) t=t0+jit*df; continue; } t+=dc; continue; }
-          F gd=1.f+(1.f-sst(3.f,11.f,t)); F d=dens(P,x,y,z,2,gd); if(d<=0){ if(++vaz>5) dentro=false; t+=df*.75f; continue; } vaz=0;
-          F tau=0,s0=0,jl=(hsh(hsh(i*7+np)+sem)&0xffff)/65536.f; static const F pl[6]={.045f,.11f,.23f,.44f,.80f,1.35f};
-          if(lz>-.09f) for(int q=0;q<6;q++){ F s=pl[q],ds=s-s0; F e=s0+ds*(.35f+.3f*jl); s0=s; F v=dens(P,x+lx*e,y+ly*e,z+max(lz,.02f)*e,q<3?1:0,gd); tau+=min(v,26.f)*ds*(q<3?1.f:.75f); if(tau>14) break; }
-          F li=0,a=1,b=1; for(int q=0;q<4;q++){ li+=a*expf(-tau*b)*ph[q]; a*=.54f; b*=.40f; }
+          F gd=1.f+(1.f-sst(3.f,11.f,t)); F d=coluna(P,x,y,q)?corpo(P,q.w,q.c,q.X,q.Y,z,2,gd):0; if(d<=0){ if(++vaz>5) dentro=false; t+=df*.75f; continue; } vaz=0;
+          if(t-tl>df*.8f||tl<0){ tl=t;                            // luz do sol a cada passo inteiro; nos meios-passos vale a anterior
+            F tau=0,s0=0,jl=(hsh(hsh(i*7+np)+sem)&0xffff)/65536.f; static const F pl[6]={.045f,.11f,.23f,.44f,.80f,1.35f};
+            if(lz>-.09f){ bool tem=coluna(P,x+lx,y+ly,ql); F jw=ql.w-q.w,jx=ql.X-q.X,jy=ql.Y-q.Y;       // clima e torção variam devagar: interpola ao longo de 1 km de raio
+              if(!tem){ F X=x+lx+P.vx,Y=y+ly+P.vy; torce(X,Y); jx=X-q.X; jy=Y-q.Y; }
+              for(int k=0;k<6;k++){ F s=pl[k],ds=s-s0; F e=s0+ds*(.35f+.3f*jl); s0=s; F w=q.w+jw*e,c=min(1.f,max(0.f,P.cob+(w-.5f)*1.5f)); if(c<=.001f) continue;
+                F v=corpo(P,w,c,q.X+jx*e,q.Y+jy*e,z+max(lz,.02f)*e,k<3?1:0,gd); tau+=min(v,26.f)*ds*(k<3?1.f:.75f); if(tau>14) break; } }
+            li=0; F a=1,b=1; for(int k=0;k<4;k++){ li+=a*expf(-tau*b)*ph[k]; a*=.54f; b*=.40f; } }
           F h=(z-P.base)/(P.topo-P.base); F am=(.20f+.80f*h)*(.45f+.55f*expf(-d*.045f));
           F al=1-expf(-d*df); S+=T*al*li; A+=T*al*am; D+=T*al*t; Dw+=T*al; T*=1-al; if(T<.012f){T=0;break;} t+=df*(T>.35f?.5f:1.f); } } }
     if(P.cirro>0){ F t=entra(0,dz,8.5f); F x=(dx*t+P.vx*.55f)/46.f,y=(dy*t+P.vy*.55f)/46.f; F q=bi(CIRRO,NC,x*.62f+y*.30f,y*1.35f-x*.35f);
@@ -134,6 +145,6 @@ extern "C" void neblina(const F*cam,const F*dirs,const F*dist,int n,F ro,F z0,F 
   for(int i=0;i<n;i++){ F d=min(dist[i],9000.f),dx=dirs[3*i],dy=dirs[3*i+1],dz=dirs[3*i+2]; F tau=0,w=0; const int m=26; F ja=(hsh(hsh(i)+sem)&0xffff)/65536.f,ant=0;
     for(int k=0;k<m;k++){ F u=(k+ja)/m; F t=d*u*u; F dt=t-ant; ant=t; F x=cam[0]+dx*t,y=cam[1]+dy*t,z=cam[2]+dz*t;
       F e=expf(-max(0.f,z-z0)/H); if(e<1e-4f) continue;
-      F r=tri(BASE,NB,(x+vx)/esc,(y+vy)/esc,z/(esc*.35f)-evo)*.68f+tri(BASE,NB,(x+vx*1.6f)/(esc*.31f),(y+vy*1.6f)/(esc*.31f),z/(esc*.14f)-evo*2.f)*.32f;
+      F r=tri(B16,NB,(x+vx)/esc,(y+vy)/esc,z/(esc*.35f)-evo)*.68f+tri(B16,NB,(x+vx*1.6f)/(esc*.31f),(y+vy*1.6f)/(esc*.31f),z/(esc*.14f)-evo*2.f)*.32f;
       F q=max(0.f,1+contraste*(r*2-1)); F a=ro*e*q*dt; tau+=a; w+=a*t; }
     out[2*i]=expf(-tau); out[2*i+1]=tau>0?w/tau:0; } }

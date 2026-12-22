@@ -128,6 +128,20 @@ class Placa:
         self.emissao = np.load(f).astype(np.float32) if os.path.exists(f) else None
         self.H, self.W = self.alfa.shape
         self.telhas = self._telhas()
+        self.folhas = self._folhas()
+
+    def _folhas(self, s=2.2, k=.36):
+        """o redutor de ruído borra folhas miúdas: devolve o contraste pela geometria (folha da frente mais clara, vão mais escuro)."""
+        import cv2
+        m = (np.isin(self.idx, (8, 15)) & (self.dist < 160)).astype(np.float32)
+        if m.sum() < 50:
+            return None
+        g = lambda q: cv2.GaussianBlur(q, (0, 0), s)
+        w, d = np.maximum(g(m), 1e-3), (np.minimum(self.dist, 500) * m).astype(np.float32)
+        a = g(d) / w
+        q = np.clip((a - d) / np.sqrt(np.maximum(g(d * d) / w - a * a, 1e-5) + 1e-4), -2.2, 1.6)
+        q -= g(q * m) / w
+        return np.where(m > 0, np.exp(k * q), 1).astype(np.float32)[..., None]
 
     def _telhas(self, longe=70.0, sigma=7.0):
         """águas de telhado de fibrocimento distantes: a ondulação fica menor que 3 pixels e vira serrilhado em arcos (moiré)."""
@@ -173,6 +187,8 @@ class Placa:
             q = L[ys, xs]
             e = cv2.GaussianBlur(q / a * m, (0, 0), s) * inv
             L[ys, xs] = q * (1 - m) + e * a * m
+        if self.folhas is not None:
+            L *= self.folhas
         return L
 
     def _l(self, n):
