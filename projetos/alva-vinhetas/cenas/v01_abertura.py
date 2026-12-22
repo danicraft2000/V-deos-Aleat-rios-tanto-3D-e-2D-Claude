@@ -41,8 +41,8 @@ def montar():
     y = np.r_[np.arange(-7, 3.2, .0145), 3.2 + 36 * np.linspace(0, 1, 190)[1:] ** 1.6]
     grade(c, x, y, duna(x, y), areia(), 'duna')
     t = Titulo(c, '', mt.metal('ouro_rosa', (.96, .56, .34, 1), .15, .05, 0, mancha=(.88, .44, .24, 1), ondula=.014), prof=.42, chanfro=.03, pos=(0, 0, -.06))
-    r, _, _ = texto3d(c, FD, MARCA['assinatura'].upper(), mt.latao(.24), .20, .08, .010, largura=2.9, seg=2)
-    r.location = (0, -1.25, .03)
+    r, _, _ = texto3d(c, FD, MARCA['assinatura'].upper(), mt.latao(.24), .19, .08, .010, largura=2.44, seg=2)
+    r.location = (.065, -1.60, .03)
     s = Centelha(c, .19, 60)
     p = t.pouso(.19)
     s.animar(voo([(0, (6.4, 8.6, -.9)), (1.0, (5.4, 7.6, .25)), (2.4, (3.4, 5.4, 1.55)), (3.7, (1.5, 2.2, 2.35))], p, 4.75, .7))
