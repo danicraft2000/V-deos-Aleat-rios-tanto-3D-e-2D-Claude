@@ -1,0 +1,155 @@
+"""Transições entre épocas: mapa com o instante em que cada ponto da imagem passa da placa A para a placa B.
+Construções sobem, casas aparecem no ano certo, letras entram uma a uma, a tinta corre pela parede."""
+import os
+import numpy as np
+from scipy import ndimage as nd
+import numba as nb
+
+ID = dict(torre=1, sede=2, letras=3, faixa=4, portao=5, base=6, rua=7, veg=8, postes=9, fios=10, cristo=11, vizinho=12, carros=13, fundo=14, bosque=15, muros=16, obra=17)
+
+
+def _hash(a, b, s=0):
+    q = np.sin(np.asarray(a, float) * 127.1 + np.asarray(b, float) * 311.7 + s * 74.7) * 43758.5453
+    return q - np.floor(q)
+
+
+def ruido(x, y, esc, s=0):
+    """ruído de valor suave em coordenadas do mundo."""
+    x, y = np.asarray(x, float) / esc, np.asarray(y, float) / esc
+    i, j = np.floor(x), np.floor(y)
+    a, b = x - i, y - j
+    a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
+    return (_hash(i, j, s) * (1 - a) + _hash(i + 1, j, s) * a) * (1 - b) + (_hash(i, j + 1, s) * (1 - a) + _hash(i + 1, j + 1, s) * a) * b
+
+
+def sorteio(I, masc, s=0):
+    """um número por objeto visível (componente conexo de mesmo índice)."""
+    out = np.zeros(I.shape, np.float32)
+    rng = np.random.default_rng(s)
+    for k in np.unique(I[masc]):
+        m = masc & (I == k)
+        L, n = nd.label(m)
+        out[m] = rng.random(n + 1)[L[m]]
+    return out
+
+
+@nb.njit(parallel=True, cache=True)
+def _reduz(T, tipo, h, w, t, suj):
+    """de 2x para 1x com margem de meio pixel: surgindo vale o primeiro instante; saindo, o último."""
+    H, W = T.shape
+    for y in nb.prange(h):
+        for x in range(w):
+            mn, mx, tem_n, tem_s = 9.0, -9.0, False, False
+            sn = 0.0
+            for j in range(max(0, 2 * y - 1), min(H, 2 * y + 3)):
+                for i in range(max(0, 2 * x - 1), min(W, 2 * x + 3)):
+                    k = tipo[j, i]
+                    if k == 1 and T[j, i] < mn:
+                        mn, tem_n = T[j, i], True
+                    elif k == 2 and T[j, i] > mx:
+                        mx, tem_s = T[j, i], True
+            if tem_n:
+                t[y, x], suj[y, x] = mn, 1
+            elif tem_s:
+                t[y, x], suj[y, x] = mx, 1
+
+
+def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, suave=.03):
+    """PA, PB: placas. entra(I, P, r) / sai(I, P, r) / muda(I, P, r) -> instantes 0..1.
+    devolve (t, s): instante central e largura da troca por pixel (float32, 1x)."""
+    c = lambda P, n: np.load(os.path.join(P.raiz, n + '.npy'), mmap_mode='r')
+    IA, IB = np.asarray(c(PA, 'idx')), np.asarray(c(PB, 'idx'))
+    QA, QB = np.asarray(c(PA, 'pos')), np.asarray(c(PB, 'pos'))
+    cam = np.asarray(PA.cam)
+    dA, dB = np.linalg.norm(QA - cam, axis=-1), np.linalg.norm(QB - cam, axis=-1)
+    dA[IA == 0] = 1e6
+    dB[IB == 0] = 1e6
+    lim = tol + dA * .004
+    dif = (IA != IB) & ((np.abs(dA - dB) > .02) | (IA != 0))
+    mesmo = (IA == IB) & (IA != 0)
+    longe = mesmo & (IA == ID['fundo'])
+    desl = mesmo & ~longe & (np.abs(dA - dB) > lim) & (IA != ID['rua'])
+    novo = (dif | desl) & (dB <= dA)
+    some = (dif | desl) & ~novo
+    T = np.zeros(IA.shape, np.float32)
+    tipo = np.zeros(IA.shape, np.uint8)
+    rn = sorteio(np.where(novo, IB, -1), novo, 1)
+    T[novo] = entra(IB[novo], QB[novo], rn[novo])
+    tipo[novo] = 1
+    if some.any():
+        rs = sorteio(np.where(some, IA, -1), some, 2)
+        T[some] = (sai or (lambda I, P, r: np.full(len(I), .5)))(IA[some], QA[some], rs[some])
+        tipo[some] = 2
+    h, w = PB.H, PB.W
+    t, s = np.full((h, w), luz[0], np.float32), np.full((h, w), luz[1], np.float32)
+    suj = np.zeros((h, w), np.uint8)
+    _reduz(T, tipo, h, w, t, suj)
+    # superfícies que só mudaram de material
+    I1, P1 = PB.idx, PB.pos
+    alt = (suj == 0) & (I1 != 0) & (np.abs(PA.albedo - PB.albedo).max(-1) > .035)
+    alt = nd.binary_opening(alt, iterations=1)
+    mud = np.zeros((h, w), bool)
+    if muda is not None and alt.any():
+        v = muda(I1[alt], P1[alt], np.zeros(int(alt.sum())))
+        t[alt], s[alt] = v[0], v[1]
+        mud |= alt
+    # luz e sombra em volta do que muda: acompanha o vizinho mais próximo e depois se dilui
+    fixo = (suj == 0) & ~mud
+    if (suj > 0).any():
+        d, (iy, ix) = nd.distance_transform_edt(suj == 0, return_indices=True)
+        k = np.clip(d / seg, 0, 1)[fixo]
+        tv = t[iy[fixo], ix[fixo]]
+        t[fixo] = tv * (1 - k) + luz[0] * k
+        s[fixo] = .16 * (1 - k) + luz[1] * k
+    s[suj > 0] = suave
+    return t, np.maximum(s, 1e-3)
+
+
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def mascara(t, s, p, out):
+    H, W = t.shape
+    for y in nb.prange(H):
+        for x in range(W):
+            v = (p - t[y, x]) / s[y, x] + .5
+            v = min(max(v, 0.0), 1.0)
+            out[y, x] = v * v * (3 - 2 * v)
+
+
+# ------------------------------------------------------------------ regras por obra
+def r_casas(ya, yb, a=.03, b=.97):
+    """instante de cada casa pelo ano de construção, com desencontro por casa e crescendo do chão ao telhado."""
+    def f(I, P, r):
+        ano = I - 1000 + 1950 + (r - .5) * .9
+        q = a + (b - a) * np.clip((ano - ya) / (yb - ya), 0, 1)
+        return q + np.clip(P[:, 2] - (P[:, 2].min() if len(P) else 0), 0, 0) * 0
+    return f
+
+
+def r_entra(ya, yb, especial=None, casas=(.03, .95)):
+    fc = r_casas(ya, yb, *casas)
+
+    def f(I, P, r):
+        x, y, z = P.T
+        t = .15 + .65 * r + .0 * z
+        k = I >= 1000
+        t[k] = fc(I[k], P[k], r[k])
+        for q, (a, b) in ((ID['veg'], (.10, .80)), (ID['bosque'], (.10, .85))):
+            k = I == q
+            t[k] = a + (b - a) * r[k] + .006 * np.clip(z[k], 0, 12)
+        k = I == ID['postes']
+        t[k] = .22 + .30 * np.clip((x[k] + 60) / 140, 0, 1) + .012 * np.clip(z[k], 0, 10) / 10
+        k = I == ID['fios']
+        t[k] = .40 + .30 * np.clip((x[k] + 60) / 140, 0, 1)
+        if especial:
+            especial(I, P, r, t)
+        return np.clip(t, .005, .995)
+    return f
+
+
+def r_sai(especial=None):
+    def f(I, P, r):
+        t = .10 + .75 * r
+        if especial:
+            especial(I, P, r, t)
+        return np.clip(t, .005, .995)
+    return f

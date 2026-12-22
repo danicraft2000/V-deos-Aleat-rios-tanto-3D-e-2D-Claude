@@ -1,0 +1,152 @@
+"""Placas renderizadas -> matrizes limpas (sem ruído) por grupo de luz, prontas para reiluminar.
+
+uso: python -m filme.placa <pasta_da_placa> [...]      # gera <pasta>/limpa/*.npy
+"""
+import json
+import os
+import sys
+import numpy as np
+
+CEU = ('ceu', 'leste', 'oeste')
+NOITE = ('poste', 'sede', 'torre', 'baliza', 'baliza2', 'casas')
+
+
+def _canais(f):
+    import OpenEXR
+    d = {}
+    for p in OpenEXR.File(f).parts:
+        for k, v in p.channels.items():
+            d[k.replace('ViewLayer.', '')] = v.pixels
+    return d
+
+
+def _amplia(q, al, nm, d):
+    """luz rebatida em meia resolução -> resolução cheia: separa a cor da superfície, amplia só a iluminação e recoloca a textura."""
+    import cv2
+    H, W = al.shape[:2]
+    h, w = q.shape[:2]
+    if (h, w) != (H, W):
+        a2, n2 = (np.ascontiguousarray(cv2.resize(x, (w, h), interpolation=cv2.INTER_AREA)) for x in (al, nm))
+        q = d(q, a2, n2, aux=True)
+        E = q / (a2 + .02)
+        v = (a2.max(-1, keepdims=True) > .012).astype(np.float32)
+        E *= v
+        for s in (1.2, 4, 14):                         # preenche o entorno das silhuetas
+            b, bv = cv2.GaussianBlur(E, (0, 0), s), cv2.GaussianBlur(v, (0, 0), s)[..., None]
+            E = np.where(v > 0, E, b / np.maximum(bv, 1e-4))
+            v = np.maximum(v, (bv > .02).astype(np.float32))
+        q = cv2.resize(E, (W, H), interpolation=cv2.INTER_LINEAR) * (al + .02) * (al.max(-1, keepdims=True) > .002)
+    else:
+        q = d(q, al, nm, aux=True)
+    return np.clip(q, 0, 6e4).astype(np.float16)
+
+
+def limpa(pasta):
+    """tira o ruído de cada grupo com albedo e normal pré-filtrados e grava em float16."""
+    import pyoidn
+    sai = os.path.join(pasta, 'limpa')
+    os.makedirs(sai, exist_ok=True)
+
+    def d(c, a=None, n=None, hdr=True, aux=False, q='high'):
+        return pyoidn.denoise(np.ascontiguousarray(c, np.float32), a, n, hdr=hdr, clean_aux=aux, quality=q)
+
+    def poe(nome, v):
+        np.save(os.path.join(sai, nome + '.npy'), np.clip(v, 0, 6e4).astype(np.float16))
+    b = _canais(os.path.join(pasta, 'base.exr'))
+    al = np.ascontiguousarray(d(np.clip(b['Denoising Albedo'].astype(np.float32), 0, 1), hdr=False))
+    nm = np.ascontiguousarray(d(np.stack([b['Denoising Normal.' + c] for c in 'XYZ'], -1).astype(np.float32), hdr=False))
+    poe('albedo', al)
+    np.save(os.path.join(sai, 'normal.npy'), nm.astype(np.float16))
+    alfa = np.repeat(b['Combined'][..., 3:4].astype(np.float32), 3, 2)
+    poe('alfa', np.clip(d(alfa, al, nm, hdr=False, aux=True)[..., 0], 0, 1))
+    if b['Emission'].max() > 0:
+        poe('emissao', b['Emission'].astype(np.float32))
+    grupos = []
+    for g in CEU + NOITE:
+        v = b.get('Combined_' + g)
+        if v is None or (g not in CEU and float(v.max()) <= 0):
+            continue
+        poe(g, d(v.astype(np.float32), al, nm, aux=True))
+        grupos.append(g)
+    json.dump(grupos, open(os.path.join(sai, 'grupos.json'), 'w'))
+    f = os.path.join(pasta, 'direto.npy')
+    if os.path.exists(f):
+        q = np.load(f, mmap_mode='r')
+        o = np.lib.format.open_memmap(os.path.join(sai, 'direto.npy'), 'w+', np.float16, q.shape)
+        for i in range(len(q)):
+            o[i] = np.clip(d(q[i].astype(np.float32), al, nm, aux=True, q='balanced'), 0, 6e4)
+        o.flush()
+        del q, o
+        os.remove(f)
+    r = np.load(os.path.join(pasta, 'rebote_bruto.npy'), mmap_mode='r')
+    np.save(os.path.join(sai, 'rebote.npy'), np.stack([_amplia(q.astype(np.float32), al, nm, d) for q in r]))
+    os.remove(os.path.join(pasta, 'rebote_bruto.npy'))
+    # dados em 1x: distância efetiva (média da transmitância nos 4 subpixels), posição e índice
+    P, I = np.load(os.path.join(pasta, 'pos.npy'), mmap_mode='r'), np.load(os.path.join(pasta, 'idx.npy'), mmap_mode='r')
+    cam = np.array(json.load(open(os.path.join(pasta, 'camera.json')))['pos'], np.float32)
+    D = np.linalg.norm(P - cam, axis=-1)
+    D[I == 0] = np.where(np.abs(P[I == 0]).sum(-1) < 1e-6, 6e4, D[I == 0])
+    T = np.exp(-D / 9000.0)
+    h, w = D.shape[0] // 2, D.shape[1] // 2
+    T = T[:2 * h, :2 * w].reshape(h, 2, w, 2).mean((1, 3))
+    np.save(os.path.join(sai, 'dist.npy'), (-9000.0 * np.log(np.maximum(T, 1e-6))).astype(np.float32))
+    np.save(os.path.join(sai, 'pos1.npy'), np.ascontiguousarray(P[:2 * h:2, :2 * w:2]).astype(np.float32))
+    np.save(os.path.join(sai, 'idx1.npy'), np.ascontiguousarray(I[:2 * h:2, :2 * w:2]))
+    print('LIMPA', pasta, grupos, 'rebotes', len(r), flush=True)
+
+
+class Placa:
+    """acesso aos dados de uma placa; grupos empilhados em float32 para o núcleo de reiluminação."""
+
+    def __init__(self, pasta):
+        self.raiz, self.p = pasta, os.path.join(pasta, 'limpa')
+        j = lambda n: json.load(open(n))
+        self.cj = j(os.path.join(pasta, 'camera.json'))
+        self.cam = np.array(self.cj['pos'], float)
+        self.grupos = j(os.path.join(self.p, 'grupos.json'))
+        self.direto = np.load(os.path.join(self.p, 'direto.npy'), mmap_mode='r')
+        f = os.path.join(pasta, 'faixas.json')
+        self.faixas = j(f) if os.path.exists(f) else {}
+        self.sois = np.array(j(os.path.join(pasta, 'direto.json')))
+        self.rsois = np.array(j(os.path.join(pasta, 'rebote.json')))
+        self.G = np.stack([self._l(g) for g in self.grupos])
+        self.R = np.load(os.path.join(self.p, 'rebote.npy')).astype(np.float32)
+        self.alfa, self.albedo = self._l('alfa'), self._l('albedo')
+        self.dist, self.pos, self.idx = (np.load(os.path.join(self.p, n + '.npy')) for n in ('dist', 'pos1', 'idx1'))
+        f = os.path.join(self.p, 'emissao.npy')
+        self.emissao = np.load(f).astype(np.float32) if os.path.exists(f) else None
+        self.H, self.W = self.alfa.shape
+
+    def _l(self, n):
+        return np.load(os.path.join(self.p, n + '.npy')).astype(np.float32)
+
+    @staticmethod
+    def _dir(az, el):
+        a, e = np.radians(az), np.radians(el)
+        return np.stack([np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)], -1)
+
+    def sol(self, az, el, sel=None):
+        """índices e peso das duas posições renderizadas vizinhas do sol pedido (sel = faixa de índices do caminho)."""
+        a, b = self.faixas.get(sel, sel) if sel else (0, len(self.sois))
+        S = self._dir(*self.sois[a:b].T)
+        d = self._dir(az, el)
+        if len(S) == 1:
+            return a, a, 0.0
+        # projeta no segmento mais próximo do caminho
+        s0, e = S[:-1], S[1:] - S[:-1]
+        t = np.clip(((d - s0) * e).sum(1) / np.maximum((e * e).sum(1), 1e-12), 0, 1)
+        k = int(np.argmin(((s0 + e * t[:, None] - d) ** 2).sum(1)))
+        return a + k, a + k + 1, float(t[k])
+
+    def rebote(self, az, el):
+        """combinação suave das luzes rebatidas mais próximas."""
+        c = self._dir(*self.rsois.T) @ self._dir(az, el)
+        a = np.arccos(np.clip(c, -1, 1))
+        w = 1 / (a + .06) ** 3
+        w[np.argsort(w)[:-3]] = 0
+        return (w / w.sum()).astype(np.float32)
+
+
+if __name__ == '__main__':
+    for p in sys.argv[1:]:
+        limpa(p)

@@ -1,0 +1,217 @@
+"""As tomadas do filme: relógio, nuvens, câmera, transições e letreiros de cada cena."""
+import json
+import math
+import os
+import numpy as np
+import cv2
+from . import motor as M, ceu as Ceu, noite as N, trans as X, titulos as T
+from .placa import Placa
+from .plano import DATAS
+
+FPS = 24
+PLACAS = os.path.join(M.BUILD, 'placas')
+DADOS = os.path.join(M.AQUI, '..', 'dados')
+suave = lambda t: (lambda q: q * q * (3 - 2 * q))(float(np.clip(t, 0, 1)))
+passo = lambda t, a, b: suave((t - a) / (b - a))
+AMAREL = np.array([1.0, .62, .30])
+
+# intensidade das luzes da noite por época (multiplica os grupos das placas)
+NOITE = {
+    1980: {},
+    1988: dict(poste=1 / 46, sede=1 / 60, torre=1 / 120, baliza=.35, baliza2=.35, casas=1 / 60),
+    1998: dict(poste=1 / 60, sede=1 / 46, torre=1 / 110, baliza=.35, baliza2=.35, casas=1 / 60),
+    2003: dict(poste=1 / 66, sede=1 / 26, torre=1 / 85, baliza=.35, baliza2=.35, casas=1 / 60),
+    2011: dict(poste=1 / 66, sede=1 / 30, torre=1 / 95, baliza=.35, baliza2=.35, casas=1 / 60),
+    2026: dict(poste=1 / 80, baliza=.35, baliza2=.35, casas=1 / 75),
+}
+POLUI = {1980: .25, 1988: .5, 1998: .9, 2003: 1.1, 2011: 1.25, 2026: 1.5}
+
+
+class Palco:
+    """uma câmera com as placas de uma ou mais épocas."""
+
+    def __init__(self, *nomes, esc_ceu=.45, trafego=0.0, cidade=True):
+        self.P = {n: Placa(os.path.join(PLACAS, n)) for n in nomes}
+        self.nomes = nomes
+        p0 = self.P[nomes[0]]
+        c = p0.cj
+        self.cam = M.Camera(c['pos'], c['alvo'], c['lente'], c['res'])
+        self.fundo = M.Fundo(self.cam, esc_ceu, np.minimum.reduce([p.alfa for p in self.P.values()]))
+        self.ano = {n: int(''.join(ch for ch in n if ch.isdigit())) for n in nomes}
+        self.cid = {n: N.Cidade(self.cam, self.P[n], self.ano[n]) for n in nomes} if cidade else {}
+        self.traf = N.Trafego(self.cam, p0, trafego, amarelo=0 if max(self.ano.values()) >= 2026 else 1) if trafego else None
+        v = np.maximum.reduce([np.isin(p.idx, (8, 15)).astype(np.float32) * np.clip(1.6 - p.dist / 220, .25, 1) for p in self.P.values()])
+        self.veg = cv2.GaussianBlur(v, (0, 0), 1.5)
+        self.lamp = {int(k): np.array(v) for k, v in json.load(open(os.path.join(DADOS, 'lampadas.json'))).items()}
+        h, w = self.cam.H, self.cam.W
+        self.gx, self.gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+        self.D4 = self.cam.raios(w // 4, h // 4)
+
+    def balanca(self, L, a, i, amp):
+        """folhas nunca param: deslocamento aleatório a cada quadro, só na vegetação."""
+        r = np.random.default_rng(1000 + i)
+        h, w = a.shape
+        q = [cv2.resize(r.normal(size=(h // 22, w // 22)).astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR) * self.veg * amp for _ in range(2)]
+        k = dict(interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        return cv2.remap(L, self.gx + q[0], self.gy + q[1], **k), cv2.remap(a, self.gx + q[0], self.gy + q[1], **k)
+
+    def quadro(self, i, h, data='ago', ano=2003, nuv=None, tb=2.0, cob=None, luz=1.0, apaga=None, masc=None, sel=None, baliza=None, topo=1.0, vies=0.0,
+               ar=17000.0, nev=None, vento=.8, ganho_nuv=1.0, escuro=False, brilho=.055, estrelas=1.0, sol=None, passos=90, acende=(-.8, -4.2), forca_sol=1.0, trafego=1.0):
+        """compõe um quadro HDR revelado (placa inteira, espaço de tela)."""
+        cam, F = self.cam, self.fundo
+        m, d = DATAS[data]
+        az, el, lst = (float(q) for q in M.posicao_sol(ano, m, d, h))
+        if sol:
+            az, el = sol
+        nuv = None if nuv is None else dict(Ceu.NUV, **nuv)
+        cob = (np.clip(nuv['cob'] * 1.15, 0, .85) if nuv else 0) if cob is None else cob
+        noi = float(np.clip((acende[0] - el) / (acende[0] - acende[1]), 0, 1))
+        A = self.nomes[0]
+        pas = [(A, 1.0)] if masc is None else [(A, None), (self.nomes[1], None)]
+        anoB = self.ano[self.nomes[-1]] if masc is not None else self.ano[A]
+        ev_e = 2.0 ** min(math.log2(M.exposicao(el)), 11.6)
+        lampadas = bool(NOITE[self.ano[A]]) and not escuro
+        if lampadas:
+            ev_e = 2.0 ** (-math.log2(2 ** -math.log2(ev_e) + 2 ** -8.45))         # com luz artificial a exposição para antes
+        ev = ev_e * 2.0 ** vies
+        pol = AMAREL * 1.5e-5 * POLUI[anoB] * float(np.clip((-el) / 7, 0, 1)) + (np.array([.55, .85, 1.55]) * 4.2e-5 * noi if lampadas else 0)
+        sh, shm = M.sombra_nuvens(self.P[A], az, el, nuv)
+        bal = baliza if baliza is not None else N.pisca(i)
+        Ls = []
+        for n, _ in pas:
+            P = self.P[n]
+            nt = None
+            if noi > 0 and NOITE[self.ano[n]]:
+                nt = {k: np.array([v] * 3) * noi * luz * (1.0 if not apaga else apaga.get(k, 1.0)) for k, v in NOITE[self.ano[n]].items()}
+                for k in ('baliza', 'baliza2'):
+                    if k in nt:
+                        nt[k] = np.array([NOITE[self.ano[n]][k]] * 3) * bal * max(noi, .0)
+            Ls.append(M.ilumina(P, az, el, tb, cob, nt, sh, shm, sel, pol, forca_sol))
+        P = self.P[A]
+        if masc is None:
+            L, a, dist = Ls[0], P.alfa, P.dist
+        else:
+            Q = self.P[self.nomes[1]]
+            L = np.empty_like(Ls[0])
+            M._mistura(Ls[0], Ls[1], masc, L)
+            a = P.alfa * (1 - masc) + Q.alfa * masc
+            dist = np.where(masc > .5, Q.dist, P.dist)
+        ex = np.zeros_like(L)
+        if self.cid and noi > 0:
+            c = self.cid[A].luz(i)
+            if masc is not None:
+                c = c * (1 - masc[..., None]) + self.cid[self.nomes[1]].luz(i) * masc[..., None]
+            ex += c * noi * (1.0 if lampadas else .85)
+        if self.traf and noi > .05 and trafego > 0:
+            ex += self.traf.quadro(i, trafego) * noi
+        if vento:
+            L, a = self.balanca(L, a, i, vento)
+        hz = F.horizonte(el, az, tb) * (1 - .25 * cob) + (pol * .95 + 3e-6).astype(np.float32)
+        if cob > 0 and el > -4:
+            g = hz.mean(1, keepdims=True)
+            hz = hz * (1 - .35 * cob) + g * .35 * cob
+        M._ar(L, a, dist, hz.astype(np.float32), np.array([.62, .82, 1.22]), float(ar))
+        S, Tg, disco = F.desenha(az, el, nuv, tb=tb, lst=lst, estrelas=0, poluicao=pol, sem=i, passos=passos, ganho_nuv=ganho_nuv)
+        if estrelas > 0 and el < -6:
+            k = float(np.clip((-6.5 - el) / 7.5, 0, 1)) ** 1.4 * estrelas / ev
+            e = F.est.desenha(cam.proj_dir, cam.W, cam.H, lst) * .95
+            mw = F.est.via_lactea(F.D, lst)[..., None] * np.array([1.0, .90, .84], np.float32) * .050
+            mw = cv2.resize(mw.astype(np.float32) * np.clip(F.el / 14, 0, 1)[..., None].astype(np.float32), (cam.W, cam.H), interpolation=cv2.INTER_LINEAR)
+            S += (e + mw) * k * Tg[..., None] ** 2
+        I = np.empty_like(L)
+        M._compoe(L + ex / ev, a, S, I)
+        if nev:
+            I = self._neblina(I, a, dist, nev, az, el, tb, cob, pol, noi, anoB, ev, i)
+        if bal > 0 and noi > 0 and anoB >= 1988 and topo > 0:
+            v = topo if np.isscalar(topo) else 1.0
+            I += N.luz_balizas(cam, P, bal * noi * .020 * v, nev=1.0 if nev else 0.0) / ev * 1.0
+        if disco and el > -.5:
+            x, y, c = disco
+            r = int(cam.f * math.radians(.35)) + 1
+            xa, ya = int(np.clip(x, 0, cam.W - 1)), int(np.clip(y, 0, cam.H - 1))
+            vis = float((1 - a[max(0, ya - r):ya + r + 1, max(0, xa - r):xa + r + 1]).mean())
+            if vis > .02:
+                M.estrela(I, x, y, c * 9 * vis / ev, comp=210, pontas=14, ang=.21, esp=1.5)
+        I = M.brilho(I, ev, brilho)
+        return np.clip(M.revela(I, ev), 0, 1), dict(az=az, el=el, noi=noi, ev=ev)
+
+    def _neblina(self, I, a, dist, nev, az, el, tb, cob, pol, noi, ano, ev, i):
+        """neblina rasteira iluminada pelo céu, pelo sol e pelas lâmpadas."""
+        cam = self.cam
+        h, w = cam.H // 4, cam.W // 4
+        d4 = np.where(a[2::4, 2::4][:h, :w] < .5, 9000.0, dist[2::4, 2::4][:h, :w]).astype(np.float32)
+        q = Ceu.neblina(cam.pos, self.D4, d4, nev['ro'], nev.get('z0', -4.0), nev.get('H', 22.0), nev.get('esc', 380.0), nev.get('vx', 0), nev.get('vy', 0), nev.get('evo', 0), nev.get('contraste', .7), sem=i)
+        t = cv2.resize(cv2.GaussianBlur(q[..., 0], (0, 0), 1.0), (cam.W, cam.H), interpolation=cv2.INTER_LINEAR)[..., None]
+        t = np.where(a[..., None] < .5, np.minimum(t, 1), t)
+        lob = M.atm(tb).lobos(el, az)
+        E = M.sol_alto(max(el, -1.5), 900.0, tb) * max(0.0, math.sin(math.radians(max(el, 0))) + .03)
+        amb = lob[0] + (lob[1] + lob[2]) * .30 + (.10 + .30 * cob) * E + pol * .8 + np.array([1.2e-5, 1.6e-5, 2.4e-5]) * noi
+        s = M.dir_local(az, el)
+        c = (cam.raios(w, h) @ s.astype(np.float32))
+        fase = cv2.resize((.09 + .55 * np.clip(c, 0, 1) ** 12).astype(np.float32), (cam.W, cam.H))[..., None]
+        cor = (amb + M.atm(tb).sol(el) * fase * (1 - .75 * cob)).astype(np.float32)
+        I = I * t + cor * (1 - t)
+        if noi > 0 and ano in self.lamp:                       # halos das lâmpadas dentro da neblina
+            tom = np.array(N.LED if ano >= 2026 else N.SOD)
+            L = self.lamp[ano]
+            x, y, z = cam.proj(L)
+            dd = np.linalg.norm(L - cam.pos, axis=1)
+            g = np.zeros((h, w, 3), np.float32)
+            for k in np.where((z > 1) & (dd < 160))[0]:
+                xi, yi = int(np.clip(x[k], 0, cam.W - 1)), int(np.clip(y[k], 0, cam.H - 1))
+                if dist[yi, xi] > dd[k] - 1.5 or a[yi, xi] < .5:
+                    r = cam.f / dd[k] / 4
+                    for s_, p in ((.5, 1.0), (1.6, 1.1), (4.5, .9)):
+                        M.ponto(g, x[k] / 4, y[k] / 4, tom * p * 2 * math.pi * (r * s_) ** 2 * .42 / (1 + s_ * 2.2), r * s_)
+            I += cv2.resize(g, (cam.W, cam.H), interpolation=cv2.INTER_CUBIC) * nev.get('halo', 1.0) * noi / ev * float(1 - np.exp(-nev['ro'] * 90))
+        return I.astype(np.float32)
+
+
+# ------------------------------------------------------------------ acabamento
+_graos = None
+
+
+def enquadra(x, cx=.5, cy=.5, zoom=1.0, w=1920, h=1080):
+    """recorta/aproxima a placa: zoom 1 = largura inteira."""
+    H, W = x.shape[:2]
+    e = w / W * zoom
+    M_ = np.float32([[e, 0, w / 2 - cx * W * e], [0, e, h / 2 - cy * H * e]])
+    if e < .80:
+        x = cv2.GaussianBlur(x, (0, 0), .35 / e)
+    return np.clip(cv2.warpAffine(x, M_, (w, h), flags=cv2.INTER_CUBIC if e > .97 else cv2.INTER_LINEAR if e < .6 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0, 1)
+
+
+PELICULA = {   # (sombras rgb, altas rgb, saturação, contraste)
+    1980: ((.020, .012, .004), (1.0, .985, .930), .93, .97),
+    1988: ((.014, .010, .006), (1.0, .990, .950), .96, .98),
+    1998: ((.004, .008, .010), (1.0, 1.0, .985), 1.0, 1.0),
+    2003: ((0, 0, 0), (1.0, 1.0, 1.0), 1.06, 1.02),
+    2011: ((0, 0, 0), (1.0, 1.0, 1.0), 1.03, 1.02),
+    2026: ((.004, .008, .012), (.975, .995, 1.0), .84, .98),
+}
+
+
+def acaba(x, i, ano=2003, anoB=None, mix=0.0, grao=.020, vinheta=.20):
+    """cor de época, vinheta e grão."""
+    global _graos
+    a, b = PELICULA[ano], PELICULA[anoB or ano]
+    lo, hi = (np.array(a[k]) * (1 - mix) + np.array(b[k]) * mix for k in (0, 1))
+    sat, con = (a[k] * (1 - mix) + b[k] * mix for k in (2, 3))
+    y = x @ np.array([.2126, .7152, .0722], np.float32)
+    x = y[..., None] + (x - y[..., None]) * sat
+    x = (x - .42) * con + .42
+    x = lo + x * (hi - lo)
+    h, w = x.shape[:2]
+    if _graos is None or _graos[0].shape[:2] != (h, w):
+        r = np.random.default_rng(77)
+        _graos = []
+        for _ in range(6):
+            g = cv2.GaussianBlur(r.normal(size=(h, w)).astype(np.float32), (0, 0), .62)
+            _graos.append(g / g.std())
+        yy, xx = np.mgrid[0:h, 0:w]
+        q = ((xx / w - .5) / .5) ** 2 * .62 + ((yy / h - .5) / .5) ** 2 * .46
+        _graos.append((q ** 1.35).astype(np.float32))
+    x = x * (1 - vinheta * _graos[6])[..., None]
+    g = np.roll(_graos[i % 6], (i * 131 % h, i * 277 % w), (0, 1))
+    x = x + (g * grao * (.35 + .65 * np.clip(1 - np.abs(y * 2 - .7), 0, 1)))[..., None]
+    return np.clip(x, 0, 1).astype(np.float32)
