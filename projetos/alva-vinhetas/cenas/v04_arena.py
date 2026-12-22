@@ -31,7 +31,15 @@ def montar():
         for y in (-2.45, -10.2):
             r, _, _ = texto3d(c, FB, str(i + 5), tinta, .74, .006, .001, deitado=True, seg=1)
             r.location = (i * LR, y, .003)
-    t = Titulo(c, PROGRAMA, mt.esmalte('marfim', (.84, .79, .69, 1), .20), mt.esmalte('petroleo', cor('#0B3A4A'), .22), mt.latao(.2), chanfro=.03)
+    # letras do mesmo piso emborrachado da pista, em branco, com alguns grânulos vermelhos que vieram junto
+    bor, n, p = mt.novo('borracha')
+    v = n.coord()
+    g = n.tex('grao', v, .30)
+    claro = n.mistura(n.faixa(n.tex('aspero', v, .9), .46, .70), (.93, .90, .84, 1), (.80, .76, .69, 1))
+    n.poe(p.inputs['Base Color'], n.mistura(n.conta('MULTIPLY', n.faixa(n.tex('grao', n.mapa(v, loc=(.37, .11, .23)), .24), .72, .77), .62), claro, (.42, .070, .035, 1)))
+    n.poe(p.inputs['Roughness'], n.conta('ADD', .42, n.conta('MULTIPLY', g, .3)))
+    n.poe(p.inputs['Normal'], n.relevo(g, .8, .016))
+    t = Titulo(c, PROGRAMA, bor, mt.esmalte('petroleo', cor('#0B3A4A'), .22), mt.latao(.2), chanfro=.03)
     # torres de refletores: cada uma acende na sua hora
     haste = mt.simples('haste', (.02, .025, .03, 1), .6)
     for k, (x, y, z, ta) in enumerate(((-15, 24, 8.2, .25), (15, 24, 8.2, .55), (-15.2, 46, 7.3, .85), (15.2, 46, 7.3, 1.1))):
@@ -91,7 +99,8 @@ def montar():
     q = placa(c, .105, .105, cel)
     Instancias(c, [q], np.stack([a * 34, 40 + f * 12 + 9 * (1 - np.abs(a)), 1.2 + f * 5.2], -1), esc=c.rng.uniform(.4, 1.3, N) * (c.rng.random(N) > .35))
     malha(c, [(-60, 40, .0), (60, 40, .0), (60, 60, 7), (-60, 60, 7)], [(0, 1, 2, 3)], mt.simples('arquib', (.012, .017, .021, 1), .9), 'arquibancada')
-    c.area((-3.5, -6.5, 3.4), (0, 0, .7), 120, 3.2, (1, .80, .60))
+    frente = c.area((-4.0, -5.6, 3.6), (0, 0, .7), 0, 1.9, (1, .86, .70))                       # refletor do lado de cá: acende junto com os outros
+    c.animar_valor(frente.data, 'energy', lambda t: mix(70, 270, passo(t, .3, 1.5)))
     c.area((4.5, -3.0, 1.4), (0, 0, .7), 60, 1.6, LUZ_FRIA)
     r = .185
     s = Centelha(c, r, 44)
