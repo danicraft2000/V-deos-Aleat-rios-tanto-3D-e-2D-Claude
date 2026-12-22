@@ -15,6 +15,7 @@
 ### Correções
 - O I atravessava o M nos quadros 100 a 137. A profundidade de M, X e do A de "DA" foi medida pelas sobreposições do vídeo e corrigida.
 - Brancos do cromado ganharam uma curva suave: as janelas refletidas mantêm detalhe em vez de virar um chapado.
+- A cor de base do MIX sobe junto com o metal. Antes, o amarelo escurecia onde o metal refletia algo escuro.
 - Letra I refeita entre os quadros 1 e 44: estava girada errado.
 - Bolinhas brancas do flash no cromado removidas.
 - Desvio de verde da captura agora é subtraído. A correção antiga deixava o metal rosado.

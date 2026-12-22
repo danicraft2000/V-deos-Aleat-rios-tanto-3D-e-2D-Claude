@@ -90,11 +90,11 @@ O reflexo de uma letra na outra é feito com ray tracing pelo grupo de nós `REF
 
 ### Cromado (pedido do cliente)
 
-`texturas/estudio_cromado.exr` é uma sala com janelas gerada por `scripts/gerar_estudio.py`. Até 1,3 ela multiplica o reflexo histórico; acima disso, nas janelas, soma luz. Dá para trocar por qualquer HDRI no nó `Estudio` do World.
+`texturas/estudio_cromado.exr` é uma sala com janelas gerada por `scripts/gerar_estudio.py`. Até 1,3 ela multiplica o reflexo histórico; acima disso, nas janelas, soma luz. Acima de 0,70 (`CURVA`) o branco sobe devagar, para as janelas não virarem um chapado. Dá para trocar por qualquer HDRI no nó `Estudio` do World.
 
 ### Metal do MIX (pedido do cliente)
 
-Mistura a cor medida no vídeo com um metal da mesma cor, que reflete a sala e as outras letras. A troca de cores é a do original.
+Mistura a cor medida no vídeo com um metal da mesma cor, que reflete a sala e as outras letras. A troca de cores é a do original. O metal escurece a cor onde reflete algo escuro, então a cor de base sobe junto com `metal_mix` (30% a mais em 0,5) e o brilho médio continua o de 2004.
 
 ## 7. Flash
 
