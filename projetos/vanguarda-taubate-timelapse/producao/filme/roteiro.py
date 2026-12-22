@@ -96,6 +96,8 @@ class Tomada:
 
     def __init__(self):
         self.monta()
+        if getattr(self, 'P', None):
+            self.P.hora = self.hora
 
     @classmethod
     def sol(cls, i):
@@ -283,6 +285,7 @@ class Obra(Tomada):
             a, b = self.ns[k], self.ns[k + 1]
             self.P = None
             self.P = Q.Palco(a, b)
+            self.P.hora = self.hora
             self.m = getattr(self, f'_m{k}')(self.P.P[a], self.P.P[b])
             self.atual = k
 
@@ -546,6 +549,9 @@ class Recapitula(Tomada):
         if self.k != j:
             self.ant = getattr(self, 'P', None) if self.k == j - 1 else (Q.Palco(self.NS[j - 1]) if j else None)
             self.P = Q.Palco(self.NS[j])
+            for p in (self.P, self.ant):
+                if p:
+                    p.hora = self.hora
             self.k = j
         kw = dict(nuv=dict(cob=.18, cirro=1.0, **sopra(i, 250, .05, 50, .10), evo=.004 * i), ar=17000, baliza=N.pisca(i, 16), acende=(-.8, -3.4))
         h = self.hora(i)

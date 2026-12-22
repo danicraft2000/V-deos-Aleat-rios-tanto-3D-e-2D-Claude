@@ -53,6 +53,7 @@ class Palco:
         h, w = self.cam.H, self.cam.W
         self.gx, self.gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
         self.D4 = self.cam.raios(w // 4, h // 4)
+        self.hora, self._sm = None, {}                              # hora(i): relógio da tomada, para a sombra das nuvens olhar os quadros vizinhos
 
     def _vidros(self, n):
         """vidro das luminárias visto de baixo: (recorte, máscara, centro, raio em pixels) de cada uma."""
@@ -72,6 +73,34 @@ class Palco:
                 yy, xx = np.nonzero(m)
                 s.append((ys, xs, cv2.GaussianBlur(m, (0, 0), .7)[..., None], (xs.start + xx.mean() + .5, ys.start + yy.mean() + .5), math.sqrt(m.sum() / math.pi)))
         return s
+
+    def _sombra(self, A, i, dia, az, el, nuv):
+        """sombra das nuvens no chão, média dos quadros vizinhos: com o sol baixo ela anda quilômetros por quadro, e sem a média o chão piscaria."""
+        P = self.P[A]
+        if self.hora is None or nuv is None or el <= 0:
+            return M.sombra_nuvens(P, az, el, nuv)
+        bx, by = nuv.get('bx', 0), nuv.get('by', 0)
+
+        def sol(j):
+            return [float(q) for q in M.posicao_sol(*dia, self.hora(j))[:2]]
+
+        def pe(j):                                                   # onde o raio de sol cruza a camada de nuvens (km)
+            a, e = sol(j)
+            v = M.dir_local(a, max(e, 2.0))
+            return v[:2] / v[2] * 1.5 + np.array([bx, by]) * j
+        n = int(np.clip(round(4 + 3 * float(np.hypot(*(pe(i + 1) - pe(i - 1)))) / 2), 4, 10))
+        s, t = 0.0, 0.0
+        for j in range(i - n, i + n + 1):
+            if (A, j) not in self._sm:
+                a, e = sol(j)
+                self._sm[A, j] = M.mapa_sombra(P, a, e, dict(nuv, vx=nuv['vx'] + bx * (j - i), vy=nuv['vy'] + by * (j - i))) if e > 0 else None
+            q = self._sm[A, j]
+            if q is not None:
+                w = math.cos(math.pi * (j - i) / (2 * (n + 1))) ** 2
+                s, t = s + q * w, t + w
+        for k in [k for k in self._sm if abs(k[1] - i) > 24]:
+            del self._sm[k]
+        return M.amplia_sombra(P, s / t)
 
     def balanca(self, L, a, i, amp):
         """folhas nunca param: deslocamento aleatório a cada quadro, só na vegetação."""
@@ -103,7 +132,7 @@ class Palco:
             ev_e = 2.0 ** (a1 * (1 - lamp) + lamp * -math.log2(2 ** -a1 + 2 ** -8.45))
         ev = ev_e * 2.0 ** vies
         pol = AMAREL * 1.5e-5 * POLUI[anoB] * float(np.clip((-el) / 7, 0, 1)) + (np.array([.55, .85, 1.55]) * 7.5e-5 * noi * lamp if lamp > 0 else 0)
-        sh, shm = M.sombra_nuvens(self.P[A], az, el, nuv)
+        sh, shm = self._sombra(A, i, (ano, m, d), az, el, nuv)
         bal = baliza if baliza is not None else N.pisca(i)
         Ls = []
         for n, _ in pas:

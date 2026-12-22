@@ -387,8 +387,15 @@ def sombra_nuvens(P, az, el, nuv):
     """sombra das nuvens sobre a cena."""
     if nuv is None or el <= 0:
         return None, 1.0
-    q = P.pos[::4, ::4, :2]
-    s = Ceu.sombra(np.clip(q, -3e4, 3e4) / 1000, dir_local(az, max(el, 2.0)), **nuv)
+    return amplia_sombra(P, mapa_sombra(P, az, el, nuv))
+
+
+def mapa_sombra(P, az, el, nuv):
+    """quanto do sol passa pelas nuvens, em 1/4 da resolução."""
+    return Ceu.sombra(np.clip(P.pos[::4, ::4, :2], -3e4, 3e4) / 1000, dir_local(az, max(el, 2.0)), **nuv)
+
+
+def amplia_sombra(P, s):
     s = cv2.resize(cv2.GaussianBlur(s, (0, 0), 1.2), (P.W, P.H), interpolation=cv2.INTER_LINEAR)
     return s, float(np.clip(s[P.dist < 300].mean() if (P.dist < 300).any() else 1, 0, 1))
 
