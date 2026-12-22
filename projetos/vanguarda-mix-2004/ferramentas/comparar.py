@@ -61,8 +61,13 @@ def fonte(t):
     return ImageFont.load_default()
 
 
+PY, PH, X1, W1, X2, W2 = 254, 586, 36, 781, 842, 1042      # paineis do lado a lado: topo, altura, e posicao e largura de cada um
+
+
 def moldura():
-    im = Image.new('RGB', (1920, 1080), (14, 14, 16)); d = ImageDraw.Draw(im); d.text((36, 118), 'Original 2004 (4:3)', font=fonte(34), fill=(235, 235, 235)); d.text((860, 118), 'Recriação 16:9 em Blender', font=fonte(34), fill=(235, 235, 235)); return np.array(im)[:, :, ::-1].copy()
+    im = Image.new('RGB', (1920, 1080), (14, 14, 16)); d = ImageDraw.Draw(im)
+    for x, t in ((X1, 'Original 2004 (4:3)'), (X2, 'Recriação 16:9 em Blender')): d.text((x, PY - 60), t, font=fonte(34), fill=(235, 235, 235))
+    return np.array(im)[:, :, ::-1].copy()
 
 
 def gravador(arq, w, h):
@@ -78,7 +83,7 @@ if __name__ == '__main__':
         c = recorte(r); M.append(dict(quadro=f, **medir(o, c)))
         if f in folhas: F[f] = np.hstack([cv2.resize(o, (800, 600), interpolation=cv2.INTER_AREA), np.full((600, 12, 3), 40, np.uint8), cv2.resize(r, (1067, 600), interpolation=cv2.INTER_AREA)])
         if A:
-            q = base.copy(); q[180:780, 36:836] = cv2.resize(o, (800, 600), interpolation=cv2.INTER_AREA); q[180:761, 860:1893] = cv2.resize(r, (1033, 581), interpolation=cv2.INTER_AREA); cv2.putText(q, 'quadro %03d / 221' % f, (36, 840), cv2.FONT_HERSHEY_SIMPLEX, .9, (170, 170, 170), 2, cv2.LINE_AA); A.stdin.write(q.tobytes())
+            q = base.copy(); q[PY:PY + PH, X1:X1 + W1] = cv2.resize(o, (W1, PH), interpolation=cv2.INTER_AREA); q[PY:PY + PH, X2:X2 + W2] = cv2.resize(r, (W2, PH), interpolation=cv2.INTER_AREA); cv2.putText(q, 'quadro %03d / 221' % f, (X1, PY + PH + 50), cv2.FONT_HERSHEY_SIMPLEX, .9, (170, 170, 170), 2, cv2.LINE_AA); A.stdin.write(q.tobytes())
             B.stdin.write(cv2.addWeighted(o, .5, c, .5, 0).tobytes())
     for g in (A, B):
         if g: g.stdin.close(); g.wait()

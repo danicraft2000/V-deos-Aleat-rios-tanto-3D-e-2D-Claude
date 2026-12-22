@@ -33,6 +33,8 @@ Não envie `mix.mp4`, arquivos `.ttf` ou `.otf`, nem quadros extraídos do víde
 | `ferramentas/recuperar_reflexos.py` | Recupera e refina os mapas de reflexo |
 | `ferramentas/ajustar_profundidade.py` | Aplica a profundidade medida de M, X e do A de "DA" |
 | `dados/` | Contornos, calibração, animação e flash |
+| `entregas/` | Vídeos finais e `verificacao.json`, com a conferência de cada um |
+| `comparacoes/` | Métricas quadro a quadro. Os vídeos de comparação mostram o original, então não ficam no repositório |
 
 ## Comandos
 
