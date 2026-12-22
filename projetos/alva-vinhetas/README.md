@@ -8,6 +8,8 @@ A ideia veio dos pacotes de vinheta de TV dos anos 2000: muitas peças curtas, u
 mesma família. O nome, a marca, as cores, as cenas e a música foram criados do zero e **não reproduzem o pacote de
 nenhuma emissora**.
 
+![Um quadro de cada uma das 20 vinhetas](docs/vinhetas.jpg)
+
 ## O conceito
 
 Uma **centelha** de luz âmbar viaja por vinte mundos em miniatura e pousa no vale do **V** da palavra ALVA, com um

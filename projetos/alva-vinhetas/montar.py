@@ -148,15 +148,18 @@ def pacote(saida):
     preto = os.path.join(pasta, 'preto.mp4')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', f'color=black:s={TELA[0]}x{TELA[1]}:r=24', '-frames:v', str(VAO), *X264, preto], check=True)
     lst = os.path.join(pasta, 'lista.txt')
+    mudos = [os.path.join(pasta, 'mudo_' + v) for v in vs]          # sem o som, que começa um tico antes da imagem e atrasaria tudo
+    for v, m in zip(vs, mudos):
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(pasta, v), '-map', '0:v', '-c', 'copy', m], check=True)
     with open(lst, 'w') as g:
-        g.write(''.join(f"file '{v}'\nfile 'preto.mp4'\n" for v in vs))
+        g.write(''.join(f"file '{os.path.basename(m)}'\nfile 'preto.mp4'\n" for m in mudos))
     arq = os.path.join(pasta, 'alva_pacote_completo.mp4')
     som = os.path.join(saida, 'trilha', 'pacote.wav')
     cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-i', lst]
     cmd += ['-i', som, '-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '256k'] if os.path.exists(som) else ['-an']
     subprocess.run([*cmd, '-c:v', 'copy', '-movflags', '+faststart', arq], check=True)
-    os.remove(preto)
-    os.remove(lst)
+    for x in (preto, lst, *mudos):
+        os.remove(x)
     return arq
 
 
