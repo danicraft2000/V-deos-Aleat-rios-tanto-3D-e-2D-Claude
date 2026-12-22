@@ -1,0 +1,17 @@
+{
+  "name": "fall-guys-semponia-trailer",
+  "private": true,
+  "type": "module",
+  "description": "Trailer do filme de fã 'Fall Guys: a Semponia da Temporada' animado em vetor (Canvas/Skia no Node) e montado no FFmpeg",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": {
+    "@fontsource/anton": "^5.0.0",
+    "@fontsource/bangers": "^5.0.0",
+    "@fontsource/fredoka": "^5.0.0",
+    "@fontsource/lilita-one": "^5.0.0",
+    "@fontsource/luckiest-guy": "^5.0.0",
+    "@fontsource/titan-one": "^5.0.0",
+    "@fontsource/vt323": "^5.0.0",
+    "@napi-rs/canvas": "1.2.1"
+  }
+}
