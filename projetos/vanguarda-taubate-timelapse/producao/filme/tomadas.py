@@ -30,7 +30,7 @@ POLUI = {1980: .25, 1988: .5, 1998: .9, 2003: 1.1, 2011: 1.25, 2026: 1.5}
 class Palco:
     """uma câmera com as placas de uma ou mais épocas."""
 
-    def __init__(self, *nomes, esc_ceu=.60, trafego=0.0, cidade=True):
+    def __init__(self, *nomes, esc_ceu=.70, trafego=0.0, cidade=True):
         self.P = {n: Placa(os.path.join(PLACAS, n)) for n in nomes}
         self.nomes = nomes
         p0 = self.P[nomes[0]]

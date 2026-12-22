@@ -48,6 +48,7 @@ def prepara(spp, bounces=3):
     s.render.film_transparent = True
     s.render.use_persistent_data = True
     s.cycles.seed = int(op.get('seed', 7))
+    s.cycles.filter_width = 1.5                          # bordas suavizadas (só a etapa 'dados' usa amostra no centro do pixel)
     s.render.resolution_percentage = 100
     for p in ('position', 'object_index', 'emit', 'diffuse_indirect', 'glossy_indirect', 'transmission_indirect', 'diffuse_color', 'glossy_color', 'transmission_color'):
         setattr(vl, 'use_pass_' + p, False)

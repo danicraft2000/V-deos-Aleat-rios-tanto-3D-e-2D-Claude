@@ -368,7 +368,7 @@ class ArcoIris(Tomada):
     hora = staticmethod(lambda i: ArcoIris.dias(i))
 
     def monta(self):
-        self.P = Q.Palco('G2003', 'G2011', cidade=False)
+        self.P = Q.Palco('G2003', 'G2011', cidade=False, esc_ceu=.9)
         A, B = (self.P.P[k] for k in ('G2003', 'G2011'))
 
         def esp(I, P, r, t):
@@ -489,7 +489,7 @@ class Torre(Tomada):
     hora = staticmethod(curva((0, 16.9), (60, 17.65), (110, 18.3), (150, 19.2), (256, 21.4)))
 
     def monta(self):
-        self.P = Q.Palco('T2026', trafego=.10)
+        self.P = Q.Palco('T2026', trafego=.10, esc_ceu=.6)
 
     def quadro(self, i):
         t = i / self.n
@@ -553,7 +553,7 @@ class Fim(Tomada):
     hora = staticmethod(lambda i: 21.4 + i * .012)
 
     def monta(self):
-        self.P = Q.Palco('T2026', cidade=False)
+        self.P = Q.Palco('T2026', cidade=False, esc_ceu=.6)
 
     def quadro(self, i):
         x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, None, tb=2.2, baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0), vies=.35, estrelas=1.0, giro_ceu=80.0)
@@ -562,7 +562,8 @@ class Fim(Tomada):
         T.centro(x, [('ALTO DE SÃO PEDRO', 'barlow-condensed-300', 96, 420, 11, 1), ('1980 · 1988 · 1998 · 2003 · 2011 · 2026', 'jost-300', 34, 478, 3, .95)], o)
         T.fio(x, T.W / 2 - 260, 512, 520, passo(i, 10, 44), 4, o)
         T.centro(x, [('Projeto de fã, sem vínculo com a Rede Vanguarda ou a TV Globo.', 'jost-400', 30, 640, .6, 1), ('As cenas de 1980 a 2026 são uma reconstituição imaginada em 3D.', 'jost-300', 28, 684, .6, .9),
-                     ('Relevo: Copernicus DEM   ·   Construções e ruas: OpenStreetMap e Overture Maps   ·   Imagem do vale: Sentinel-2', 'jost-300', 22, 960, .5, .7)], o)
+                     ('Ruas e construções: © colaboradores do OpenStreetMap, Overture Maps   ·   Relevo: Copernicus DEM © DLR / Airbus, ESA', 'jost-300', 22, 940, .5, .75),
+                     ('Contém dados Copernicus Sentinel-2 modificados (2024)', 'jost-300', 22, 974, .5, .75)], o)
         return x * (1 - passo(i, 110, 127))
 
 

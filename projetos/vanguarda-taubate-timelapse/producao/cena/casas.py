@@ -88,7 +88,9 @@ def mat_fibro():
     c = g.mix(g.faixa(n, .3, .75), srgb('#a3a19a'), srgb('#77756e'))
     c = g.mix(g.m('MULTIPLY', g.faixa(e, .42, .75), .75), c, srgb('#35332e'))
     o = g.m('SINE', g.m('MULTIPLY', uv[0], TAU / .177))
-    return g.saida(g.principled(c, .92, 0, g.bump(o, .8, .04)))
+    # de longe a onda fica menor que 3 pixels e viraria moiré: o relevo some aos poucos com a distância
+    perto = g.faixa(g.n('ShaderNodeCameraData').outputs['View Distance'], 22, 48, 1, 0)
+    return g.saida(g.principled(c, .92, 0, g.bump(g.m('MULTIPLY', o, perto), .8, .04)))
 
 
 def mats():

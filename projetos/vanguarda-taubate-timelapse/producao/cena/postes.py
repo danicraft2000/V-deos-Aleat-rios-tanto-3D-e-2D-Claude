@@ -70,6 +70,27 @@ def _vao(m, a, b, sag, r, mat, n=22, rng=None, bagunca=0.0):
     m.cabo(q, r, 4, mat)
 
 
+def ancora(ano, poste_, perto, alcance=9.0):
+    """ponto da parede (logo abaixo do beiral) da casa mais próxima de `perto`, no lado voltado para o poste."""
+    from .casas import dados, FORA
+    p, melhor = np.array(poste_, float), None
+    for b in dados():
+        if b['ano'] > ano or b['i'] in FORA:
+            continue
+        R = np.array(b['ret'], float)
+        c, d0 = R.mean(0), 1e9
+        for i in range(4):
+            u, v = R[i], R[(i + 1) % 4]
+            q = lambda z: u + (v - u) * np.clip((z - u) @ (v - u) / ((v - u) @ (v - u)), .06, .94)
+            d0 = min(d0, float(np.linalg.norm(q(np.array(perto, float)) - perto)))
+        if d0 < alcance and (melhor is None or d0 < melhor[0]):
+            lados = [(float(np.linalg.norm(q_ - p)), q_) for i in range(4) for q_ in [(lambda u, v: u + (v - u) * np.clip((p - u) @ (v - u) / ((v - u) @ (v - u)), .06, .94))(R[i], R[(i + 1) % 4])]]
+            q_ = min(lados, key=lambda w: w[0])[1]
+            zb = float(np.mean([float(cota(*w)) for w in R])) + .25
+            melhor = (d0, (*(q_ + (c - q_) / np.linalg.norm(c - q_) * .06), zb + 2.6), b['i'])
+    return melhor and melhor[1]
+
+
 def rede(ano, col):
     """postes + fiação da época."""
     m, f = Malha(), Malha()
@@ -108,15 +129,16 @@ def rede(ano, col):
                     dx = norm(np.array([b[0] - a[0], b[1] - a[1], 0]))
                     rr = .15 + .015 * np.sin(an * 2.3)
                     f.cabo(c + dx * (rr * np.cos(an))[:, None] + np.array([0, 0, 1]) * (rr * np.sin(an))[:, None] + rng.normal(0, .004, (40, 3)), .009, 4, 0)
-    if ano >= 1998:                         # ramais para o lote e casas em frente
-        z1, h1, _ = feito[A[2]]
-        dest = [((-6, -3.6, 4.6), 1), ((-10, -25.5, 5.6), 1), ((-24, -26, 5.2), 1), ((3.0, -3.6, 5.4), 2)]
-        for d, k in dest:
-            for j in range(k if ano < 2011 else k + 1):
-                _vao(f, (A[2][0], A[2][1], z1 + h1 - 2.4 - .2 * j), (d[0], d[1], d[2] - .1 * j), .5, .008, 0)
-        z1, h1, _ = feito[A[3]]
-        for d in ((12, -26, 5.4), (30, -25, 5.6), (27, -9, 4.6)):
-            _vao(f, (A[3][0], A[3][1], z1 + h1 - 2.4), d, .5, .008, 0)
+    if ano >= 1998:                         # ramais: do poste até a parede de uma construção que existe naquele ano
+        for k0, dest in ((2, [((-6, -3.6, 4.6) if ano < 2003 else (-3.66, -3.1, 4.75), 1), ((3.0, -3.6, 5.4), 2), ((-10, -25.5), 1), ((-24, -26), 1)]),
+                         (3, [((12, -26), 1)])):
+            z1, h1, _ = feito[A[k0]]
+            for d, k in dest:
+                d = d if len(d) == 3 else ancora(ano, A[k0], d)
+                if d is None:
+                    continue
+                for j in range(k if ano < 2011 else k + 1):
+                    _vao(f, (A[k0][0], A[k0][1], z1 + h1 - 2.4 - .2 * j), (d[0], d[1], d[2] - .1 * j), .5, .008, 0)
     from .vegetacao import mat_casca
     c0 = mat_casca('poste_mad', '#5b4a39', '#7d6a55', 7, .12, .6) if mad else M.concreto('#9d978b', sujo={1998: .35, 2003: .4, 2011: .55, 2026: .8}.get(ano, .4), relevo=.2)
     o1 = m.obj('postes', (c0, M.metal('#4b4a48', rug=.7, sujo=.5, m=.6), M.pintura('#cfcdc4', rug=.3), M.pintura('#8b908f', sujo=.4), M.pintura('#b2b5b3', sujo=.3),
