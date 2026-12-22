@@ -54,6 +54,34 @@ def montar():
         pn.rotation_euler = (0, 0, math.atan2(alvo.x - x, -(alvo.y - y)))
         l = c.area((x, y - .5, z + .4), alvo, 0, 4.2, (1, .92, .80), 2.8, 70)
         c.animar_valor(l.data, 'energy', lambda t: (1150 if k < 2 else 1500) * lig(t))
+        # o feixe aparece no ar úmido da noite: cone que só soma luz, mais forte no meio e perto da torre
+        ar = bpy.data.materials.new('feixe')
+        n = mt.Nos(ar.node_tree)
+        ar.node_tree.nodes.clear()
+        u = n('SeparateXYZ', Vector=n.coord('UV')).outputs[1]
+        meio = n.conta('POWER', n.conta('SUBTRACT', 1.0, n('LayerWeight', Blend=.5).outputs['Facing']), 2.2)
+        ganho = n('Value')
+        ganho.name = 'ganho'
+        e = n('Emission', Color=(1, .90, .76, 1), Strength=n.conta('MULTIPLY', n.conta('MULTIPLY', meio, n.conta('POWER', n.conta('SUBTRACT', 1.0, u), 1.7)), ganho.outputs[0]))
+        so = n('AddShader')
+        n.liga(e, so.inputs[0])
+        n.liga(n('BsdfTransparent'), so.inputs[1])
+        n.liga(so, n('OutputMaterial').inputs[0])
+        ar.cycles.emission_sampling = 'NONE'
+        c.animar_valor(ar.node_tree, 'nodes["ganho"].outputs[0].default_value', lambda t: 1.2 * lig(t))
+        comp = 30.0
+        lados = 28
+        vs = [((1.75 + .9 * h) * math.cos(j * 2 * math.pi / lados), (1.15 + .9 * h) * math.sin(j * 2 * math.pi / lados), -comp * h) for h in (0, .25, .5, .75, 1) for j in range(lados)]
+        fs = [(i * lados + j, i * lados + (j + 1) % lados, (i + 1) * lados + (j + 1) % lados, (i + 1) * lados + j) for i in range(4) for j in range(lados)]
+        fx = malha(c, vs, fs, ar, 'feixe')
+        uv = fx.data.uv_layers.new(name='UVMap')
+        for q in fx.data.loops:
+            uv.data[q.index].uv = (0, (q.vertex_index // lados) / 4)
+        for q in fx.data.polygons:
+            q.use_smooth = True
+        fx.location = (x, y - .3, z + .4)
+        fx.rotation_euler = (Vector((-x * .12, 3, -1)) - Vector(fx.location)).to_track_quat('-Z', 'Y').to_euler()
+        fx.visible_shadow = fx.visible_diffuse = fx.visible_glossy = False
     # arquibancada com luzes de celular
     N = 560
     a = c.rng.uniform(-1, 1, N)
@@ -91,5 +119,6 @@ def montar():
                     giro=mix(3, 0, k))
     c.camera(cam, .16)
     c.calmos = [(3.0, 4.5)]
-    c.pos.update(bloom=.085, risco=.035, exposicao=-.05)
+    c.usa_neblina = (9, 60, 'LINEAR')
+    c.pos.update(bloom=.085, risco=.035, exposicao=-.05, neblina=((.022, .036, .048), .22, .05))
     return c
