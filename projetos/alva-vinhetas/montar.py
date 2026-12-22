@@ -83,6 +83,18 @@ class Quadros:
                 peso += k
         return soma / peso
 
+    @staticmethod
+    def _detalhe(im, a, b):
+        """A média de dois quadros sai um pouco macia. Devolve o detalhe fino, na medida do que os vizinhos têm em cada região."""
+        def fino(x):
+            d = x[..., :3] - cv2.GaussianBlur(x[..., :3], (0, 0), 1.1)
+            return d, cv2.GaussianBlur((d * d).mean(-1), (0, 0), 10)
+        d, e = fino(im)
+        ganho = np.sqrt(.5 * (fino(a)[1] + fino(b)[1]) / (e + 1e-7))
+        im = im.copy()
+        im[..., :3] += d * (np.clip(ganho, 1, 1.7) - 1)[..., None]
+        return im
+
     def quadro(self, f):
         """Devolve (imagem linear, neblina, dados da centelha), já com as luzes distantes, se a cena tiver."""
         q = self.d['quadros']
@@ -92,7 +104,7 @@ class Quadros:
             a = max(x for x in self.feitos if x < f)
             b = min(x for x in self.feitos if x > f)
             ab, ba = self.mov(a, b), self.mov(b, a)
-            im = .5 * (self.leva(self.limpo(a), .25 * (ba - ab)) + self.leva(self.limpo(b), .25 * (ab - ba)))
+            im = self._detalhe(.5 * (self.leva(self.limpo(a), .25 * (ba - ab)) + self.leva(self.limpo(b), .25 * (ab - ba))), self.limpo(a), self.limpo(b))
             ca, cb = q[str(a)].get('centelha'), q[str(b)].get('centelha')
             ce = [(x + y) / 2 for x, y in zip(ca, cb)] if ca and cb else None
             ka, kb = q[str(a)].get('camera'), q[str(b)].get('camera')
