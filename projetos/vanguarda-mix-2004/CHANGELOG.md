@@ -13,6 +13,7 @@
 - Mapas de reflexo recuperados do vídeo, um por quadro, e refinados pela diferença entre render e original.
 
 ### Correções
+- Manchas azuis no reflexo da prata entre os quadros 22 e 124 (a pior no 68) viraram cinza. O MIX não tem azul nesse trecho.
 - Montagem do zero no Blender 5.x: nome novo da faixa de áudio e compositor fixado no processador.
 - O I atravessava o M nos quadros 100 a 137. A profundidade de M, X e do A de "DA" foi medida pelas sobreposições do vídeo e corrigida.
 - Brancos do cromado ganharam uma curva suave: as janelas refletidas mantêm detalhe em vez de virar um chapado.

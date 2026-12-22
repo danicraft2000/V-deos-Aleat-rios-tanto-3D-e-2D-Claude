@@ -190,12 +190,22 @@ def refinar(video, trab, pasta, voltas=2):
 
 
 # ------------------------------------------------------------------ 3) EXR (dentro do Blender)
+def sem_azul(x, f):
+    """quadros 22 a 124: o MIX so tem vermelho, laranja, amarelo e verde, entao nao existe azul para refletir. O azul que sobra no mapa da prata e a compensacao
+    de um reflexo amarelo visto por uma letra; outra letra, olhando para a mesma direcao de outro lugar, mostrava so a mancha azul. Vira cinza de mesma luz."""
+    p = min(max((f - 18) / 4, 0), 1) * min(max((128 - f) / 4, 0), 1)
+    if p == 0: return x
+    s = lambda t, a, b: np.clip((t - a) / (b - a), 0, 1); mx, mn, R, B = x.max(-1), x.min(-1), x[..., 0], x[..., 2]; w = s((B - mn) / (mx - mn + 1e-4), .35, .7) * s((mx - mn) / (mx + .003), .08, .25)
+    if f < 40: w = w * s(B / (R + 1e-3), 1., 1.3)          # ate o quadro 40 ainda ha rosa e magenta no MIX
+    y = (x * np.array([.2126, .7152, .0722], np.float32)).sum(-1, keepdims=True); return x + (y - x) * (w * p)[..., None]
+
+
 def exr(trab, destino, a=1, b=ULT, nomes=('ambiente_prata', 'mix_frente', 'mix_lateral'), qualidade=60):
     import bpy
     sc = bpy.context.scene; s = sc.render.image_settings; s.file_format = 'OPEN_EXR'; s.color_mode = 'RGB'; s.color_depth = '16'; s.exr_codec = 'DWAA'; s.quality = qualidade
     for nm in nomes:
         A = np.load(os.path.join(trab, nm + '.npy'), mmap_mode='r'); H, W = A.shape[1:3]; im = bpy.data.images.new(nm, W, H, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Linear Rec.709'; px = np.ones((H, W, 4), np.float32); os.makedirs(os.path.join(destino, nm), exist_ok=True)
-        for f in range(a, b + 1): px[:, :, :3] = neutro(A[f].astype(np.float32)) if nm == 'ambiente_prata' else A[f]; im.pixels.foreach_set(px.ravel()); im.update(); im.save_render(os.path.join(destino, nm, '%s_%04d.exr' % (nm, f)), scene=sc)
+        for f in range(a, b + 1): px[:, :, :3] = sem_azul(neutro(A[f].astype(np.float32)), f) if nm == 'ambiente_prata' else A[f]; im.pixels.foreach_set(px.ravel()); im.update(); im.save_render(os.path.join(destino, nm, '%s_%04d.exr' % (nm, f)), scene=sc)
         print('EXR', nm, a, b, 'ok', flush=True)
 
 

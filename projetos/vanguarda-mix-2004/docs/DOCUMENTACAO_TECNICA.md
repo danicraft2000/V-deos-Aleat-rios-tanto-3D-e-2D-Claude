@@ -76,17 +76,23 @@ O vídeo mostra que as letras de 2004 usavam reflexo de verdade entre si, somado
 2. **Mapas.** Anotar a cor do vídeo naquela direção. Sai um panorama por quadro para a prata e dois para o MIX (frente e lateral).
 3. **Refinar.** Renderizar, comparar com o vídeo e somar ao mapa só a diferença.
 
-Erro mediano entre render e vídeo nos pontos medidos, em níveis de 0 a 255:
+O refino foi feito duas vezes. A segunda volta usou a profundidade corrigida da seção 5. Erro mediano entre render e vídeo nos pontos medidos, em níveis de 0 a 255 (o "depois" é a previsão do próprio refino):
 
-| Superfície | Antes de refinar | Previsto depois |
-|---|---|---|
-| Prata | 7,5 | 1,2 |
-| MIX, frente | 5,3 | 1,4 |
-| MIX, lateral | 8,5 | 2,5 |
+| Superfície | 1ª volta, antes | 1ª volta, depois | 2ª volta, antes | 2ª volta, depois |
+|---|---|---|---|---|
+| Prata | 7,5 | 1,2 | 3,0 | 0,7 |
+| MIX, frente | 5,3 | 1,4 | 7,0 | 0,9 |
+| MIX, lateral | 8,5 | 2,5 | 6,0 | 1,3 |
 
 A captura tem o verde 5 níveis acima em todos os tons. Esse desvio foi subtraído, e os cinzas quase sem cor viraram cinza puro.
 
 O reflexo de uma letra na outra é feito com ray tracing pelo grupo de nós `REFLEXO_ENTRE_LETRAS`, que soma o reflexo ao ambiente em vez de substituí-lo.
+
+### Azul que não existe na cena
+
+Entre os quadros 22 e 124 o MIX só tem vermelho, laranja, amarelo e verde, então não há nada azul para refletir. Mesmo assim o refino deixava manchas azuis no mapa da prata. Elas compensavam um reflexo amarelo visto por uma letra, e outra letra que olhava para a mesma direção mostrava só a mancha. O caso mais visível era o quadro 68, na lateral esquerda.
+
+A função `sem_azul`, no passo `exr`, troca esse azul por cinza de mesma luz. O custo é pequeno: nos três quadros mais afetados (68, 80 e 104), de 4 a 5% dos pontos da prata mudam mais de 15 níveis em relação ao vídeo.
 
 ### Cromado (pedido do cliente)
 
