@@ -82,7 +82,7 @@ MODELOS = {
                    lant=[(.60, .66), (.80, .66), (.80, .97), (.66, .97), (.62, .80)], farol=[(.42, .60), (.78, .62), (.80, .76), (.46, .72)], portas=[1.22, 2.30, 3.02], rack=True),
     'picape': dict(L=5.20, W=1.76, eixo=(.92, 4.05), rr=.37, chao=.30, lado=[(.03, .36), (0, .60), (.02, .86), (.10, .96), (.70, 1.04), (1.38, 1.12), (1.74, 1.42), (2.08, 1.66), (2.4, 1.72), (3.10, 1.72), (3.36, 1.66), (3.50, 1.20), (3.56, 1.14), (5.08, 1.12), (5.18, 1.10), (5.20, .60), (5.16, .52), (4.7, .42), (.4, .32)],
                    ombro=1.12, teto=.60, jan=[(1.62, 1.14), (2.14, 1.60), (2.4, 1.64), (3.08, 1.64), (3.24, 1.58), (3.30, 1.15)], montantes=[2.52], tras=[(0, 1.21), (.68, 1.21), (.585, 1.58), (0, 1.605)], diant=[(0, 1.15), (.70, 1.15), (.58, 1.62), (0, 1.65)],
-                   lant=[(.72, .72), (.86, .72), (.86, 1.06), (.72, 1.06)], farol=[(.44, .76), (.82, .78), (.84, .94), (.46, .92)], portas=[1.52, 2.52, 3.36], cacamba=(3.62, 5.08, .62)),
+                   lant=[(.735, .70), (.90, .70), (.90, 1.06), (.735, 1.06)], farol=[(.44, .76), (.82, .78), (.84, .94), (.46, .92)], portas=[1.52, 2.52, 3.36], cacamba=(3.62, 5.08, .62), quadrado=True),
     '206': dict(L=3.83, W=1.66, eixo=(.76, 3.20), rr=.30, lado=[(.04, .24), (0, .42), (.03, .58), (.22, .72), (.62, .86), (.98, .96), (1.36, 1.20), (1.74, 1.38), (2.1, 1.44), (2.7, 1.43), (3.22, 1.36), (3.42, 1.28), (3.66, .98), (3.72, .88), (3.80, .62), (3.83, .44), (3.77, .24), (3.4, .19), (.4, .19)],
                 ombro=.93, teto=.54, jan=[(1.22, .95), (1.80, 1.32), (2.2, 1.365), (2.8, 1.34), (3.20, 1.22), (3.30, 1.05), (2.3, .945)], montantes=[2.42], tras=[(0, 1.0), (.58, 1.0), (.50, 1.28), (0, 1.33)], diant=[(0, .98), (.66, .98), (.52, 1.34), (0, 1.38)],
                 lant=[(.58, .74), (.80, .72), (.80, .98), (.66, 1.04)], farol=[(.36, .60), (.72, .66), (.80, .84), (.62, .82)], portas=[1.15, 2.42, 3.02]),
@@ -123,7 +123,7 @@ def _fusca(X, Y, Z):
     return c
 
 
-def _constroi(nome, h=.026):
+def _constroi(nome, h=.018):
     from skimage.measure import marching_cubes
     from scipy.ndimage import map_coordinates
     fus = nome == 'fusca'
@@ -171,6 +171,11 @@ def _constroi(nome, h=.026):
         if 'cacamba' in e:
             a, b, zf = e['cacamba']
             D = np.maximum(D, -np.maximum(np.maximum(np.abs(X - (a + b) / 2) - (b - a) / 2, Ya - W / 2 + .09), zf - Z))
+        # para-choques salientes, com quina marcada
+        sal, zb, zt_ = (.034, .30, .555) if e.get('quadrado') else (.026, .27, .545)
+        if 'cacamba' not in e and nome != 'kombi':
+            D = _smin(D, np.maximum(np.maximum(D - sal, np.maximum(zb - Z, Z - zt_)), (L_ - .46) - X), .012)
+            D = _smin(D, np.maximum(np.maximum(D - sal * .8, np.maximum(zb - Z, Z - zt_ + .02)), X - .40), .012)
     v, f, n, _ = marching_cubes(D, 0.0, spacing=(h, h, h))
     v += [x[0], y[0], z[0]]
     G = [np.gradient(D, h, axis=k) for k in range(3)]
@@ -198,52 +203,71 @@ def _constroi(nome, h=.026):
     zs = .30
     dp = np.full(len(v), lng)
     om = e['ombro']
-    if not fus and 'cacamba' not in e:
-        dp = np.minimum(dp, np.where(tr & (vz > .52) & (vz < om + .02), np.abs(ya - (e['lant'][0][0] - .01)), lng))
-        dp = np.minimum(dp, np.where((vx > L_ * .9) & (ya < .7), np.abs(vz - .53), lng))
     dc = np.where(vz < (.30 if not e.get('saia') else .34), vz - .27, lng)       # plásticos/saias
     if not fus and not e.get('quadrado') and 'cacamba' not in e and nome != 'kombi':
-        dc = np.minimum(dc, np.where((vx > L_ - .20) & (ya < .66), np.abs(vz - .44) - .022, lng))
-        dc = np.minimum(dc, np.where((vx > L_ - .30) & (ya < .25), np.maximum(np.abs(vz - .725) - .085, ya - .235), lng))
         dc = np.minimum(dc, np.where((vx < .10) & (ya < .46), np.abs(vz - .40) - .055, lng))
     if e.get('quadrado'):
-        dc = np.minimum(dc, np.where((vx > L_ - .16) | (vx < .14), np.abs(vz - .43) - .085, lng))
+        dc = np.minimum(dc, np.where((vx > L_ - .47) | (vx < .41), np.maximum(np.abs(vz - .4275) - .128, lng * 0 - 1), lng))
     return dict(v=v, f=f, dv=dv, dl=dl, df=df, dp=dp, dc=dc, e=e)
 
 
-def mat_carro(cor, metal=.35, vel=.1, faixa=None, vincos=(), ombro=.95, meio=0.0):
+def mat_carro(cor, metal=.35, vel=.1, faixa=None, vincos=(), ombro=.95, e=None):
+    """pintura metálica com verniz, frisos, recortes de portas e tampa, vidros com borracha e lanternas em faixas."""
     g = No('carro_' + cor)
     p = g.obj()
-    a = {k: g.atributo(k, 'Fac') for k in ('dv', 'dl', 'df', 'dp', 'dc')}
+    a = {k: g.atributo(k, 'Fac') for k in ('dv', 'dl', 'df', 'dc')}
+    x, y, z = g.sep(p)
+    ya = g.m('ABSOLUTE', y)
+    nx, ny, _ = g.sep(g.n('ShaderNodeTexCoord').outputs['Normal'])
+    lateral = g.m('GREATER_THAN', g.m('ABSOLUTE', ny), .55)
+    tras = g.m('LESS_THAN', nx, -.45)
+    entre = lambda v, lo, hi: g.m('MULTIPLY', g.m('GREATER_THAN', v, lo), g.m('LESS_THAN', v, hi))
+    linha = lambda v, em, esp=.0045: g.faixa(g.m('ABSOLUTE', g.m('SUBTRACT', v, em)), esp * .45, esp * 1.5, 1, 0)
     n = g.ruido(p, 3, 5, .6)
-    c = g.mix(g.m('MULTIPLY', g.faixa(n, .4, .8), vel), srgb(cor), srgb('#8d8371'))
-    z = g.sep(p)[2]
-    c = g.mix(g.m('MULTIPLY', g.faixa(z, .2, .75, 1, 0), vel * 1.3), c, srgb('#7a6a54'))
+    base = srgb(cor)
+    c = g.mix(g.m('MULTIPLY', g.faixa(n, .4, .8), vel), base, srgb('#8d8371'))
+    c = g.mix(g.m('MULTIPLY', g.faixa(z, .18, .80, 1, 0), min(.8, .10 + vel * 1.3)), c, srgb('#75675a'))              # poeira da rua embaixo
     if faixa:                                                  # grafismo colorido na lateral (frota 2003)
-        s = g.sep(p)
-        k = g.m('MULTIPLY', g.m('MULTIPLY', g.m('GREATER_THAN', z, .60), g.m('LESS_THAN', z, .70)), g.m('MULTIPLY', g.m('GREATER_THAN', s[0], 1.5), g.m('LESS_THAN', s[0], 3.0)))
-        cc = g.rampa(g.faixa(s[0], 1.5, 3.0, 0, 1, 'LINEAR'), [(0, srgb('#2f86dc')), (.3, srgb('#3fae5a')), (.55, srgb('#f2d640')), (.8, srgb('#ee6a2c')), (1, srgb('#d9306f'))])
-        c = g.mix(g.m('MULTIPLY', k, .9), c, cc)
-    q = g.sep(p)
-    por = g.faixa(a['dp'], .003, .009, 1, 0)
-    lateral = g.m('GREATER_THAN', g.m('ABSOLUTE', g.sep(g.n('ShaderNodeTexCoord').outputs['Normal'])[1]), .5)
-    alt = g.m('MULTIPLY', g.m('GREATER_THAN', z, .30), g.m('LESS_THAN', z, ombro + .01))
+        k = g.m('MULTIPLY', entre(z, .60, .70), entre(x, -.95, .75))
+        cc = g.rampa(g.faixa(x, -.95, .75, 0, 1, 'LINEAR'), [(0, srgb('#d9306f')), (.2, srgb('#ee6a2c')), (.45, srgb('#f2d640')), (.7, srgb('#3fae5a')), (1, srgb('#2f86dc'))])
+        c = g.mix(g.m('MULTIPLY', g.m('MULTIPLY', k, lateral), .9), c, cc)
+    L_, W = e['L'], e['W']
+    por = 0.0
+    alt = entre(z, .30, ombro + .01)
     for x_ in vincos:
-        l = g.faixa(g.m('ABSOLUTE', g.m('SUBTRACT', q[0], x_)), .0025, .008, 1, 0)
-        por = g.m('MAXIMUM', por, g.m('MULTIPLY', l, g.m('MULTIPLY', lateral, alt)))
-    c = g.mix(por, c, (.012, .012, .013))
+        por = g.m('MAXIMUM', por, g.m('MULTIPLY', linha(x, x_), g.m('MULTIPLY', lateral, alt)))
+    if 'lant' in e and 'eixo' in e:
+        yl = min(q[0] for q in e['lant']) - .012
+        zt = e['tras'][0][1] - .015
+        por = g.m('MAXIMUM', por, g.m('MULTIPLY', linha(ya, yl), g.m('MULTIPLY', tras, entre(z, .56, zt))))
+        por = g.m('MAXIMUM', por, g.m('MULTIPLY', linha(z, .562 if 'cacamba' not in e else .66, .006), g.m('MULTIPLY', tras, g.m('LESS_THAN', ya, yl))))
+    c = g.mix(por, c, (.006, .006, .007))
     pla = g.faixa(a['dc'], -.003, .003, 1, 0)
-    c = g.mix(pla, c, (.022, .022, .024))
-    r = g.m('ADD', .26 + vel * .3, g.m('MULTIPLY', pla, .4))
-    pint = g.principled(c, r, g.m('MULTIPLY', metal, g.m('SUBTRACT', 1.0, pla)), None, coat=max(0, .9 - vel * 1.2), coat_rug=.04 + vel * .2)
-    vid = g.principled((.010, .013, .015), g.m('ADD', .03, g.m('MULTIPLY', g.faixa(n, .45, .8), vel * .5)), 0, None, spec=.8)
-    bor = g.principled((.014, .014, .015), .5)
+    xe = [L_ / 2 - q for q in e['eixo']]
+    fr_ = g.m('MULTIPLY', g.m('MULTIPLY', lateral, g.m('LESS_THAN', g.m('ABSOLUTE', g.m('SUBTRACT', z, .52)), .024)), entre(x, xe[1] + e['rr'] + .12, xe[0] - e['rr'] - .12))
+    pla = g.m('MAXIMUM', pla, g.m('MULTIPLY', fr_, .92))
+    c = g.mix(pla, c, (.020, .020, .022))
+    r = g.m('ADD', .30 + vel * .3, g.m('MULTIPLY', pla, .32))
+    floc = g.bump(g.voronoi(p, 900, 'F1', 'Color'), .05, .0006) if metal > .2 else None
+    pint = g.principled(c, r, g.m('MULTIPLY', metal, g.m('SUBTRACT', 1.0, pla)), floc, coat=g.m('MULTIPLY', max(0, 1.0 - vel * 1.2), g.m('SUBTRACT', 1.0, g.m('MULTIPLY', pla, .8))), coat_rug=.025 + vel * .2)
+    # vidro: escuro, espelhado, com desembaçador atrás e poeira nas bordas
+    des = g.m('MULTIPLY', g.m('MULTIPLY', tras, g.faixa(g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('MULTIPLY', z, 30)), .5)), .04, .10, 1, 0)), .55)
+    cv = g.mix(des, (.012, .015, .017), (.060, .040, .026))
+    cv = g.mix(g.m('MULTIPLY', g.faixa(a['dv'], -.10, -.0, 0, 1), min(.6, .05 + vel * .5)), cv, (.16, .14, .11))
+    vid = g.principled(cv, g.m('ADD', .025, g.m('MULTIPLY', g.faixa(n, .45, .8), vel * .5)), 0, None, spec=.85)
+    bor = g.principled((.012, .012, .013), .45)
     s = g.mistura(g.faixa(a['dv'], .014, .018, 1, 0), pint, bor)
     s = g.mistura(g.faixa(a['dv'], -.002, .002, 1, 0), s, vid)
-    fr = g.faixa(g.m('FRACT', g.m('MULTIPLY', z, 38)), .2, .8)
-    lan = g.principled(g.mix(fr, srgb('#7d0a0c'), srgb('#b3161a')), .12, 0, None, coat=1.0, coat_rug=.05)
+    # lanterna: ré clara embaixo, pisca âmbar, vermelho; relevo de refletor e moldura escura
+    zl = [q[1] for q in e['lant']]
+    t = g.faixa(z, min(zl), max(zl), 0, 1, 'LINEAR')
+    cl = g.rampa(t, [(0, srgb('#8f0d10')), (.16, srgb('#c9c9c4')), (.34, srgb('#c96a1c') if e.get('quadrado') else srgb('#a3090d')), (.48, srgb('#a3090d'))], 'CONSTANT')
+    ref = g.faixa(g.m('ABSOLUTE', g.m('SUBTRACT', g.m('FRACT', g.m('MULTIPLY', z, 46)), .5)), .1, .5)
+    cl = g.mix(g.m('MULTIPLY', ref, .45), cl, (.10, .004, .005))
+    cl = g.mix(g.faixa(a['dl'], -.016, -.010, 0, 1), cl, (.015, .012, .012))
+    lan = g.principled(cl, .10, 0, g.bump(g.m('ADD', ref, g.voronoi(p, 60)), .25, .006), coat=1.0, coat_rug=.02)
     s = g.mistura(g.faixa(a['dl'], -.002, .002, 1, 0), s, lan)
-    far = g.principled((.62, .64, .66), .16, .55, g.bump(g.voronoi(p, 38), .25, .01), coat=1.0, coat_rug=.03)
+    far = g.principled(g.mix(g.faixa(a['df'], -.018, -.010, 0, 1), (.62, .64, .66), (.03, .03, .032)), .12, .6, g.bump(g.voronoi(p, 38), .25, .01), coat=1.0, coat_rug=.02)
     s = g.mistura(g.faixa(a['df'], -.002, .002, 1, 0), s, far)
     return g.saida(s)
 
@@ -315,8 +339,8 @@ def carro(nome, cor, col, loc, rot, vel=.1, metal=.35, roda='calota', placa=True
         v = d['v'].copy()
         v[:, 0] = L_ / 2 - v[:, 0]
         m.add(v, d['f'][:, ::-1], 0, smooth=True)
-        me = m.mesh('car_' + ch, (mat_carro(cor, metal, vel, faixa, [L_ / 2 - q for q in e['portas']], e['ombro']),))
-        for k in ('dv', 'dl', 'df', 'dp', 'dc'):
+        me = m.mesh('car_' + ch, (mat_carro(cor, metal, vel, faixa, [L_ / 2 - q for q in e['portas']], e['ombro'], e),))
+        for k in ('dv', 'dl', 'df', 'dc'):
             at = me.attributes.new(k, 'FLOAT', 'POINT')
             if len(me.vertices) == len(d[k]):
                 at.data.foreach_set('value', d[k].astype(np.float32))
@@ -355,9 +379,48 @@ def carro(nome, cor, col, loc, rot, vel=.1, metal=.35, roda='calota', placa=True
             for t in np.linspace(-.6, .6, 5):
                 m2.tubo((X(3.62), t, 1.12), (X(3.62), t, 1.66), .017, n=6, mat=5)
             m2.tubo((X(3.62), -.66, 1.66), (X(3.62), .66, 1.66), .024, n=6, mat=5)
+        # peças: emblema, limpador, régua da placa, escapamento, para-barros, brake light, antena
+        vx, vy, vz = d['v'].T
+        def tz(y, z):                                # superfície traseira na altura z (x do referencial do carro)
+            k = (np.abs(vy - y) < .03) & (np.abs(vz - z) < .03) & (vx > L_ * .5)
+            return X(vx[k].max()) if k.any() else -L_ / 2
+        zv = e['tras'][0][1]
+        yv = e['tras'][1][0]
+        if nome not in ('fusca', 'kombi', 'picape'):
+            zt_ = max(q[1] for q in e['tras'])
+            zp_ = .62 if e.get('quadrado') else .725
+            m2.caixa((tz(0, zp_ + .095) - .008, 0, zp_ + .095), (.030, .50, .040), 5)                               # régua com luz da placa
+            ze = (zv + zp_ + .115) / 2
+            xe_ = tz(0, ze)
+            if ze + .045 < zv:
+                q = np.linspace(0, TAU, 25)
+                m2.cabo(np.c_[np.full(25, xe_ - .006), .040 * np.cos(q), ze + .040 * np.sin(q)], .006, 6, 7)          # emblema redondo cromado
+                m2.tubo((xe_ + .01, 0, ze), (xe_ - .003, 0, ze), .037, n=20, mat=5)
+            if nome != 'gol':
+                q = np.linspace(.0, .62, 9)
+                ys = q * yv
+                zs_ = zv + .035 + .055 * q
+                m2.cabo(np.array([(tz(a_, b_) - .014, a_, b_) for a_, b_ in zip(ys, zs_)]), .0075, 6, 5)              # limpador traseiro
+                m2.tubo((tz(0, zv + .02) + .01, 0, zv + .02), (tz(0, zv + .02) - .022, 0, zv + .02), .018, n=12, mat=5)
+            m2.caixa((tz(0, zt_ + .022) - .002, 0, zt_ + .022), (.03, .24, .020), 8)                                 # brake light
+            m2.tubo((-L_ / 2 + .20, -.42, .235), (-L_ / 2 + .015, -.42, .225), .024, n=14, mat=7)                    # escapamento
+            m2.tubo((-L_ / 2 + .018, -.42, .2252), (-L_ / 2 + .012, -.42, .2249), .019, n=14, mat=5)
+            m2.tubo((X(e['jan'][1][0] + .10), 0, max(q_[1] for q_ in e['lado']) - .01), (X(e['jan'][1][0] + .55), 0, max(q_[1] for q_ in e['lado']) + .30), .004, .002, n=5, mat=5)
+            if not e.get('quadrado'):
+                for s_ in (-1, 1):
+                    m2.caixa((tz(s_ * .60, .36) - .001, s_ * .60, .36), (.014, .16, .030), 8)                          # refletores no para-choque
+        for ex in e['eixo'][1:]:
+            for s_ in (-1, 1):
+                m2.caixa((X(ex + e['rr'] + .075), s_ * (W / 2 - .13), .24), (.012, .20, .20), 5)                       # para-barros
+        if nome == 'picape':
+            m2.caixa((-L_ / 2 - .115, 0, .52), (.006, .50, .15), 5)
+            m2.caixa((-L_ / 2 - .04, 0, .604), (.13, W * .90, .012), 5)
+            m2.caixa((tz(0, .98) - .004, 0, .98), (.02, .22, .055), 5)
+            for z_ in (.76, .90):
+                m2.caixa((tz(0, z_) - .001, 0, z_), (.012, 1.24, .012), 6)
         # limpador e maçanetas
         me2 = m2.mesh('car2_' + ch, (me.materials[0], M.borracha('#141414'), M.metal('#a9adb0', rug=.35, sujo=vel), M.borracha('#101112'), M.pintura('#b8bcbe', rug=.4), M.borracha('#1a1b1c', .5),
-                                     M.pintura(cor, rug=.3, sujo=vel * .5), M.metal('#c4c7c9', rug=.18, sujo=vel)))
+                                     M.pintura(cor, rug=.3, sujo=vel * .5), M.metal('#c4c7c9', rug=.18, sujo=vel), M.borracha('#8c0c10', .18)))
         me['par'] = me2.name
     me2 = bpy.data.meshes[me['par']]
     o = bpy.data.objects.new(oname or f'carro_{nome}', me)
@@ -367,9 +430,9 @@ def carro(nome, cor, col, loc, rot, vel=.1, metal=.35, roda='calota', placa=True
         _n[0] += 1
         merco = nome == 'argo'
         txt = f'TBT{(_n[0] * 3) % 10}A{(_n[0] * 37) % 90 + 10}' if merco else f'TBT-{(_n[0] * 1373 + 2003) % 9000 + 1000}'
-        zp = {'kombi': .62, 'fusca': .74, 'picape': .66}.get(nome, .62 if e.get('quadrado') else .725)
+        zp = {'kombi': .62, 'fusca': .74, 'picape': .52}.get(nome, .62 if e.get('quadrado') else .725)
         c, s_ = math.cos(rot), math.sin(rot)
-        for x_, z_ in ((-L_ / 2 - .014 + (.17 if nome == 'fusca' else 0), zp), (L_ / 2 + .014, .42)):
+        for x_, z_ in ((-L_ / 2 - .014 + (.17 if nome == 'fusca' else -.108 if nome == 'picape' else 0), zp), (L_ / 2 + .03, .42)):
             mp = Malha()
             mp.caixa((math.copysign(.0001, x_), 0, 0), (.016, .40, .13), 0)
             op = bpy.data.objects.new((oname or f'carro_{nome}') + '_p', mp.mesh('placa_c', (_mat_placa(txt, merco),)))

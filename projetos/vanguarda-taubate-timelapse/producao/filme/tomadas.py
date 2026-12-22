@@ -39,6 +39,11 @@ class Palco:
         self.fundo = M.Fundo(self.cam, esc_ceu, np.minimum.reduce([p.alfa for p in self.P.values()]))
         self.ano = {n: int(''.join(ch for ch in n if ch.isdigit())) for n in nomes}
         self.cid = {n: N.Cidade(self.cam, self.P[n], self.ano[n]) for n in nomes} if cidade else {}
+        for n, p in self.P.items():                                 # luz do letreiro: as letras brilham e a chapa preta continua preta
+            if self.ano[n] in (2003, 2011) and 'sede' in p.grupos:
+                x, y, z = np.moveaxis(p.pos, -1, 0)
+                k = np.where((p.idx == 6) & (z > 2.6) & (z < 4.9) & (y < -3.2), .26, 1.0).astype(np.float32)
+                p.G[p.grupos.index('sede')] *= cv2.GaussianBlur(k, (0, 0), .7)[..., None]
         self.traf = N.Trafego(self.cam, p0, trafego, amarelo=0 if max(self.ano.values()) >= 2026 else 1) if trafego else None
         v = np.maximum.reduce([np.isin(p.idx, (8, 15)).astype(np.float32) * np.clip(1.6 - p.dist / 220, .25, 1) for p in self.P.values()])
         self.veg = cv2.GaussianBlur(v, (0, 0), 1.5)

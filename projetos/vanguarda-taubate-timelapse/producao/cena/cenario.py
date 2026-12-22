@@ -58,6 +58,7 @@ def prepara_plantas(ano):
     fe = _mat('strel', '#3a6529', '#578035', .35, brilho=.6, seco=.06 if ano < 2026 else .5)
     me = (fe, M.pintura('#6f8a45'), _casca('strel', '#5a4632', '#7c674a', 9, 1))
     _malha('strel_nova', lambda: G.estrelitzia(3, 2.4, 4, 7, 1.2, .5, .5, .35).mesh('strel_nova', me))
+    _malha('strel_media', lambda: G.estrelitzia(5, 3.6, 4, 10, 1.35, .52, .5, .5).mesh('strel_media', me))
     _malha('strel_grande', lambda: G.estrelitzia(5, 5.0, 4, 11, 1.35, .52, .55, .75).mesh('strel_grande', me))
     _malha('strel_baixa', lambda: G.estrelitzia(8, 1.1, 9, 7, 1.0, .30, .35, .1).mesh('strel_baixa', me))
     fr = _mat('arb', '#2c4a1e', '#48692a', .22, brilho=.25)
@@ -219,8 +220,8 @@ def vegetacao(ano, col, perto=1.0):
         _planta(f'areca{i % 3}', col, x, y, i * 1.7, {2003: .55, 2011: .85, 2026: 1.15}[ano], .1)
     # planta-símbolo do canteiro
     if ano == 2003:
-        for x, y, r, s in ((3.0, -8.3, .4, 1.0), (4.5, -7.6, 2.1, .9), (5.6, -6.4, 4.0, .8)):
-            _planta('strel_nova', col, x, y, r, s, z=.34)
+        for x, y, r, s in ((2.7, -8.5, .4, .95), (4.1, -7.7, 2.2, 1.05), (5.4, -7.0, 4.2, .88)):
+            _planta('strel_media', col, x, y, r, s, z=.34)
     elif ano == 2011:
         for x, y, r, s in ((2.7, -8.5, .4, 1.0), (4.1, -7.7, 2.2, 1.12), (5.4, -7.0, 4.2, .92)):
             _planta('strel_grande', col, x, y, r, s, z=.34)
@@ -421,18 +422,18 @@ def carros(ano, col):
         add('kombi', '#e3e0d3', col, zc(-1.0, -12.0, .05), r(178), .35, 0, 'ferro')
         add('gol', '#7e2a22', col, zc(27, -20.3, .05), r(181), .35, 0, 'ferro')
     elif ano == 1998:
-        add('parati', '#c9ccce', col, zc(-12.5, -12.9, .02), r(181), .12, .3)
+        add('parati', '#aeb2b5', col, zc(-12.5, -12.9, .02), r(181), .12, .65)
         add('gol', '#d7d8d6', col, zc(-2.6, -12.9, .02), r(180), .2, 0)
         add('kombi', '#e6e5df', col, zc(31, -15.3, .02), r(180), .2, 0, 'ferro')
         add('fusca', '#b9a26b', col, zc(-44, -20.7, .02), r(0), .3, 0, 'ferro')
     elif ano == 2003:
         for i, x in enumerate((-7.45, -4.95, -2.45)):
-            add('parati', '#c6c9cc', col, zc(x, -8.6 + .12 * i), r(97 + i), .03, .45, faixa=True)
-        add('picape', '#6a6b6a', col, zc(.35, -8.75), r(86), .08, .4, 'liga')
+            add('parati', '#a9adb1', col, zc(x, -8.6 + .12 * i), r(97 + i), .03, .75, faixa=True)
+        add('picape', '#4c4d4d', col, zc(.35, -8.75), r(86), .08, .6, 'liga')
     elif ano == 2011:
-        add('206', '#c6c9cb', col, zc(-3.95, -8.4), r(93), .08, .4, 'liga')
-        add('fiesta', '#cdd0d1', col, zc(-.75, -8.7), r(91), .08, .4)
-        add('fit', '#202327', col, zc(8.35, -15.3, .02), r(12), .05, .4, 'liga')
+        add('206', '#a9acae', col, zc(-3.95, -8.4), r(93), .08, .7, 'liga')
+        add('fiesta', '#b1b4b5', col, zc(-.75, -8.7), r(91), .08, .7)
+        add('fit', '#202327', col, zc(8.35, -15.3, .02), r(12), .05, .5, 'liga')
         add('kombi', '#e2e1db', col, zc(16.2, 12.0, .02), r(94), .2, 0, 'ferro')
     elif ano == 2026:
         add('uno', '#8b8676', col, zc(-5.0, -8.3), r(96), .55, .15, 'ferro')

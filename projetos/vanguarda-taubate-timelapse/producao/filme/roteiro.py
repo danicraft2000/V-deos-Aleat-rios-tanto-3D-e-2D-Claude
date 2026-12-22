@@ -500,6 +500,7 @@ class Torre(Tomada):
             self._satelite(x, i)
         x = Q.acaba(Q.enquadra(x, .5, cy, 1.0 + .06 * suave(t)), i, 2026)
         o = janela(i, 160, 256, 20, 12)
+        T.penumbra(x, max(janela(i, 64, 152, 16, 16), o), .40)
         T.texto(x, 'A sede parou.', 118, 890, 'jost-300', 54, op=janela(i, 64, 152, 16, 16), esp=.5)
         T.texto(x, 'A torre continua no ar.', 118, 890, 'jost-300', 54, op=o, esp=.5)
         T.fio(x, 122, 918, 316, passo(i, 168, 198), 4, o)

@@ -90,8 +90,24 @@ def fio(img, x, y, larg, prog=1.0, esp=3, op=1.0):
     cola(img, m, x, y, arco(int(larg))[:n + 1] if n + 1 <= int(larg) else np.vstack([arco(int(larg)), arco(int(larg))[-1:]])[:n + 1], op)
 
 
+@functools.lru_cache(4)
+def _penumbra(h=620, w=1250, cx=250, cy=375):
+    """escurecido suave atrás do letreiro, para ler bem sobre telhado, parede branca ou janela acesa."""
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    borda = np.clip(y / 160, 0, 1) * np.clip((w - x) / 260, 0, 1)
+    q = np.exp(-(np.maximum(0, x - cx) / 330) ** 2 - ((y - cy) / 210) ** 2) * borda * borda * (3 - 2 * borda)
+    return q[..., None]
+
+
+def penumbra(img, op=1.0, forca=.46):
+    if op > .003:
+        m = _penumbra()
+        img[H - m.shape[0]:, :m.shape[1]] *= 1 - forca * op * m
+
+
 def ano(img, valor, legenda='', op=1.0, op_leg=None, prog=1.0, x=118, y=930, sub=''):
     """bloco do canto: ano grande + fio + legenda."""
+    penumbra(img, op)
     texto(img, str(int(valor)), x, y, 'barlow-condensed-300', 176, op=op, sombra=.5, fixa=80)
     fio(img, x + 4, y + 26, 316, prog, 4, op)
     ol = op if op_leg is None else op_leg

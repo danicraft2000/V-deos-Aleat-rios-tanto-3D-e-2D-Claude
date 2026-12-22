@@ -168,8 +168,19 @@ def janelas_acesas():
             o.lightgroup = 'casas'
 
 
+def feita(etapa):
+    """etapa pronta de uma tentativa interrompida: mesma cena e mesmos sóis (não precisa refazer)."""
+    arqs = {'dados': ('pos.npy', 'idx.npy'), 'direto': ('direto.npy', 'direto.json'), 'rebote': ('rebote_bruto.npy', 'rebote.json')}.get(etapa)
+    fs = [os.path.join(saida, a) for a in arqs or ()]
+    if not fs or not all(map(os.path.exists, fs)) or min(map(os.path.getmtime, fs)) < os.path.getmtime(cena):
+        return False
+    return etapa == 'dados' or [tuple(q) for q in json.load(open(fs[1]))] == lista(op['sois' if etapa == 'direto' else 'rebotes'])
+
+
 for etapa in etapas.split(','):
-    if etapa == 'dados':
+    if feita(etapa):
+        diz(etapa, 'já estava pronta')
+    elif etapa == 'dados':
         prepara(1, 0)
         s.render.resolution_percentage = 200
         s.cycles.filter_width = .01
@@ -204,7 +215,7 @@ for etapa in etapas.split(','):
         json.dump(L, open(os.path.join(saida, 'direto.json'), 'w'))
         diz('direto', len(L))
     elif etapa == 'rebote':
-        prepara(int(op.get('spp_rebote', 6)), 2)
+        prepara(int(op.get('spp_rebote', 4)), 2)
         mundo_preto()
         L = lista(op['rebotes'])
         o = E.sol(*L[0], 1.0, (1, 1, 1), .6, 'sol')
