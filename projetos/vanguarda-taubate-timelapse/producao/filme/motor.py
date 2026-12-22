@@ -263,6 +263,9 @@ class Fundo:
         s = dir_local(az, el)
         if nuv is not None:
             N = Ceu.nuvens(self.D, self.masc, s, passos=passos, sem=sem, **nuv)
+            q = np.ascontiguousarray(N[..., :3])                      # tira o pontilhado sem borrar o contorno: mais forte nas nuvens próximas
+            m3, m5 = cv2.medianBlur(q, 3), cv2.medianBlur(q, 5)
+            N[..., :3] = m3 + (m5 - m3) * np.clip((self.el - 11) / 12, 0, 1)[..., None].astype(np.float32)
             N = cv2.GaussianBlur(N, (0, 0), .75)
             sc = sol_alto(el, 2300.0, tb) * ganho_nuv
             sci = sol_alto(el, 8500.0, tb) * ganho_nuv

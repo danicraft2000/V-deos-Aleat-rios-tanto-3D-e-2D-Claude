@@ -2,8 +2,8 @@
 
 uso: python renderiza.py [processos] [tomada ...]      # continua de onde parou; quadros prontos não são refeitos
      python renderiza.py monta                         # só junta quadros + trilha em ../build/*.mp4
-     python renderiza.py adianta [placa ...]           # enquanto as placas renderizam: faz as tomadas que já têm todas as placas
-                                                       # (as placas citadas ainda vão mudar, então as tomadas delas esperam)
+     python renderiza.py adianta                       # enquanto as placas renderizam: faz as tomadas que já têm todas as placas
+                                                       # (se existir ../build/aprovadas.txt, só as tomadas listadas ali)
 """
 import os
 import subprocess
@@ -60,14 +60,15 @@ def livre():
     return int(next(q for q in open('/proc/meminfo') if q.startswith('MemAvailable')).split()[1]) // 1024
 
 
-def adianta(fora):
+def adianta():
     """uma tomada por vez, em prioridade baixa; larga e tenta depois se a memória ficar curta."""
-    tot, espera = sum(c.n for _, c in R.FILME), {}
+    tot, espera, lista = sum(c.n for _, c in R.FILME), {}, os.path.join(BUILD, 'aprovadas.txt')
     while True:
         falta = [(q, c) for q, c in R.FILME if prontos(q) < c.n]
         if not falta:
             break
-        pode = [q for q, _ in falta if not set(R.PLACAS_DE[q]) & fora and all(os.path.exists(os.path.join(BUILD, 'placas', a, 'pronta')) for a in R.PLACAS_DE[q]) and espera.get(q, 0) < time.time()]
+        aprovadas = open(lista).read().split() if os.path.exists(lista) else [q for q, _ in falta]
+        pode = [q for q, _ in falta if q in aprovadas and all(os.path.exists(os.path.join(BUILD, 'placas', a, 'pronta')) for a in R.PLACAS_DE[q]) and espera.get(q, 0) < time.time()]
         if not pode or livre() < 2600:
             time.sleep(10)
             continue
@@ -108,7 +109,7 @@ def monta():
     subprocess.run(['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-framerate', '24', '-i', os.path.join(seq, '%05d.jpg'), '-i', som, '-map', '0:v', '-map', '1:a',
                     '-vf', 'scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p',
                     '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-tune', 'film', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-                    '-af', f'volume={-14 - lufs:.2f}dB', '-ar', '48000', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', SAIDA], check=True)      # -14 LUFS, o volume do YouTube
+                    '-af', f'volume={-14 - lufs:.2f}dB,alimiter=limit=.88:attack=4:release=60:level=false', '-ar', '48000', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', SAIDA], check=True)      # -14 LUFS, o volume do YouTube
     print('VIDEO', SAIDA, k, 'quadros', f'{os.path.getsize(SAIDA) / 1e6:.0f} MB, trilha de {lufs} para -14 LUFS')
 
 
@@ -117,7 +118,7 @@ if __name__ == '__main__':
     if a and a[0] == 'monta':
         monta()
     elif a and a[0] == 'adianta':
-        adianta(set(a[1:]))
+        adianta()
     else:
         n = int(a.pop(0)) if a and a[0].isdigit() else os.cpu_count()
         if rende(n, a) and not a:

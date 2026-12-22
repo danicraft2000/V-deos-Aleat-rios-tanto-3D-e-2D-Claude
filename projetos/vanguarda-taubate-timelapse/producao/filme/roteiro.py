@@ -556,7 +556,7 @@ class Fim(Tomada):
         self.P = Q.Palco('T2026', cidade=False, esc_ceu=.6)
 
     def quadro(self, i):
-        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, None, tb=2.2, baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0), vies=.35, estrelas=1.0, giro_ceu=80.0)
+        x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, None, tb=2.2, baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0, poste=1 - passo(i, 0, 22)), vies=.35, estrelas=1.0, giro_ceu=80.0)      # o poste apaga: só a torre fica
         x = Q.acaba(Q.enquadra(x, .5, .28, 1.06), i, 2026) * (1 - .62 * passo(i, 0, 26))
         o = janela(i, 6, 124, 18, 18)
         T.centro(x, [('ALTO DE SÃO PEDRO', 'barlow-condensed-300', 96, 420, 11, 1), ('1980 · 1988 · 1998 · 2003 · 2011 · 2026', 'jost-300', 34, 478, 3, .95)], o)

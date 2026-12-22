@@ -130,7 +130,7 @@ def rede(ano, col):
                     rr = .15 + .015 * np.sin(an * 2.3)
                     f.cabo(c + dx * (rr * np.cos(an))[:, None] + np.array([0, 0, 1]) * (rr * np.sin(an))[:, None] + rng.normal(0, .004, (40, 3)), .009, 4, 0)
     if ano >= 1998:                         # ramais: do poste até a parede de uma construção que existe naquele ano
-        for k0, dest in ((2, [((-6, -3.6, 4.6) if ano < 2003 else (-3.66, -3.1, 4.75), 1), ((3.0, -3.6, 5.4), 2), ((-10, -25.5), 1), ((-24, -26), 1)]),
+        for k0, dest in ((2, [((-3.66, -3.1, 4.75), 1), ((3.0, -3.6, 5.4), 2), ((-10, -25.5), 1), ((-24, -26), 1)]),
                          (3, [((12, -26), 1)])):
             z1, h1, _ = feito[A[k0]]
             for d, k in dest:

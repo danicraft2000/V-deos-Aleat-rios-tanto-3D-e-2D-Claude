@@ -4,6 +4,7 @@ import math
 import os
 import numpy as np
 import cv2
+from scipy.interpolate import PchipInterpolator
 from . import motor as M, ceu as Ceu, noite as N, trans as X, titulos as T
 from .placa import Placa
 from .plano import DATAS
@@ -48,9 +49,29 @@ class Palco:
         v = np.maximum.reduce([np.isin(p.idx, (8, 15)).astype(np.float32) * np.clip(1.6 - p.dist / 220, .25, 1) for p in self.P.values()])
         self.veg = cv2.GaussianBlur(v, (0, 0), 1.5)
         self.lamp = {int(k): np.array(v) for k, v in json.load(open(os.path.join(DADOS, 'lampadas.json'))).items()}
+        self.vidro = {n: self._vidros(n) for n in nomes}
         h, w = self.cam.H, self.cam.W
         self.gx, self.gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
         self.D4 = self.cam.raios(w // 4, h // 4)
+
+    def _vidros(self, n):
+        """vidro das luminárias visto de baixo: (recorte, máscara, centro, raio em pixels) de cada uma."""
+        P, cam, s = self.P[n], self.cam, []
+        L = self.lamp.get(self.ano[n])
+        if L is None:
+            return s
+        x, y, z = cam.proj(L)
+        for q, a, b, c in zip(L, x, y, z):
+            if c < 2 or c > 170 or q[2] < cam.pos[2]:
+                continue
+            r = int(cam.f * .55 / c) + 5
+            ys, xs = slice(max(0, int(b) - r), max(0, int(b) + r)), slice(max(0, int(a) - r), max(0, int(a) + r))
+            d = P.pos[ys, xs] - q
+            m = ((P.idx[ys, xs] == 9) & (np.hypot(d[..., 0], d[..., 1]) < .25) & (np.abs(d[..., 2] - .04) < .09)).astype(np.float32)
+            if m.sum() >= 2:
+                yy, xx = np.nonzero(m)
+                s.append((ys, xs, cv2.GaussianBlur(m, (0, 0), .7)[..., None], (xs.start + xx.mean() + .5, ys.start + yy.mean() + .5), math.sqrt(m.sum() / math.pi)))
+        return s
 
     def balanca(self, L, a, i, amp):
         """folhas nunca param: deslocamento aleatório a cada quadro, só na vegetação."""
@@ -122,14 +143,23 @@ class Palco:
         S, Tg, disco = F.desenha(az, el, nuv, tb=tb, lst=lst, estrelas=0, poluicao=pol, sem=i, passos=passos, ganho_nuv=ganho_nuv)
         if estrelas > 0 and el < -6:
             k = float(np.clip((-6.5 - el) / 7.5, 0, 1)) ** 1.4 * estrelas / ev
-            e = F.est.desenha(cam.proj_dir, cam.W, cam.H, lst + giro_ceu) * 2.3
-            mw = F.est.via_lactea(F.D, lst + giro_ceu) * .22
+            e = F.est.desenha(cam.proj_dir, cam.W, cam.H, lst + giro_ceu) * 2.3 + F.est.fracas(cam.proj_dir, cam.W, cam.H, lst + giro_ceu) * 2.6
+            mw = F.est.via_lactea(F.D, lst + giro_ceu) * .17
             mw = cv2.resize(mw.astype(np.float32) * np.clip(F.el / 14, 0, 1)[..., None].astype(np.float32), (cam.W, cam.H), interpolation=cv2.INTER_LINEAR)
             S += (e + mw) * k * Tg[..., None] ** 2
         I = np.empty_like(L)
         M._compoe(L + ex / ev, a, S, I)
         if nev:
             I = self._neblina(I, a, dist, nev, az, el, tb, cob, pol, noi, anoB, ev, i)
+        if noi > 0 and lampadas:
+            n = self.nomes[-1] if masc is not None and masc.mean() > .5 else A
+            f = noi * luz * (1.0 if not apaga else apaga.get('poste', 1.0)) / ev
+            cor = np.array(N.LED if self.ano[n] >= 2026 else N.SOD if self.ano[n] >= 1998 else N.MERC, np.float32)
+            for ys, xs, m, (x, y), r in self.vidro[n] if f > 0 else ():
+                I[ys, xs] += m * (.25 + .75 * cor) * 16 * f
+                for s, p in ((1.6, .30), (5.0, .085), (14.0, .020)):          # clarão em volta do vidro
+                    M.ponto(I, x, y, cor * p * f * 2 * math.pi * (r * s + 1.5) ** 2, r * s + 1.5)
+                M.estrela(I, x, y, cor * .55 * f, comp=20 + 5.0 * r, pontas=8, ang=.32, esp=.75 + r * .015)
         if bal > 0 and noi > 0 and anoB >= 1988 and topo > 0:
             v = topo if np.isscalar(topo) else 1.0
             I += N.luz_balizas(cam, P, bal * noi * .020 * v, nev=1.0 if nev else 0.0) / ev * 1.0
@@ -202,6 +232,17 @@ PELICULA = {   # (sombras rgb, altas rgb, saturação, contraste)
 }
 
 
+# curva final (entrada -> saída): pretos um pouco mais fundos e brancos perto do máximo, sem estourar
+_CURVA = PchipInterpolator([0, .10, .30, .55, .80, .92, 1], [0, .085, .285, .575, .885, .972, 1])(np.linspace(0, 1, 4097)).astype(np.float32)
+
+
+def curva(x):
+    """contraste final, parte por canal e parte só na luminância para a cor não saturar demais."""
+    y = np.clip(x @ np.array([.2126, .7152, .0722], np.float32), 0, 1)
+    r = _CURVA[(y * 4096).astype(np.int32)] / np.maximum(y, 1e-3)
+    return .6 * _CURVA[(x * 4096).astype(np.int32)] + .4 * x * r[..., None]
+
+
 def acaba(x, i, ano=2003, anoB=None, mix=0.0, grao=.010, vinheta=.20):
     """cor de época, vinheta e grão."""
     global _graos
@@ -209,6 +250,7 @@ def acaba(x, i, ano=2003, anoB=None, mix=0.0, grao=.010, vinheta=.20):
     lo, hi = (np.array(a[k]) * (1 - mix) + np.array(b[k]) * mix for k in (0, 1))
     sat, con = (a[k] * (1 - mix) + b[k] * mix for k in (2, 3))
     x = np.clip(x + .32 * (x - cv2.GaussianBlur(x, (0, 0), .9)), 0, 1)              # nitidez leve
+    x = curva(x)
     y = x @ np.array([.2126, .7152, .0722], np.float32)
     x = y[..., None] + (x - y[..., None]) * sat
     x = (x - .42) * con + .42

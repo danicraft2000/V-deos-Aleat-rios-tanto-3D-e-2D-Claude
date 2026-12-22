@@ -72,6 +72,7 @@ class Estrelas:
     def __init__(self, pasta):
         d = np.load(os.path.join(pasta, 'estrelas.npz'))
         self.ra, self.de, self.mag, self.cor, self.mw = d['ra'], d['de'], d['mag'], d['cor'], d['mw'].astype(np.float32)
+        self.po = poeira_de_estrelas()
 
     @staticmethod
     def _horiz(ra, de, lst, lat=-23.0361):
@@ -103,6 +104,25 @@ class Estrelas:
                 np.add.at(im, (np.clip(yi + dy, 0, H - 1), np.clip(xi + dx, 0, W - 1)), (c * w[:, None]).astype(np.float32))
         return im
 
+    def fracas(self, proj, W, H, lst):
+        """as estrelas que dão o grão fino da Via Láctea (abaixo do limite do catálogo)."""
+        from .atmosfera import dir_local
+        ra, de, f, cor = self.po
+        az, el = self._horiz(ra, de, lst)
+        a = np.where(el > 1)[0]
+        x, y, v = proj(dir_local(az[a], el[a]))
+        v &= (x > 1) & (y > 1) & (x < W - 2) & (y < H - 2)
+        a, x, y = a[v], x[v] - .5, y[v] - .5
+        c = cor[a] * (f[a] * np.exp(-.16 / np.maximum(np.sin(np.radians(el[a])), .05)))[:, None]
+        xi, yi = np.floor(x).astype(int), np.floor(y).astype(int)
+        u, w = x - xi, y - yi
+        im = np.zeros((H * W, 3), np.float32)
+        for dy, dx, k in ((0, 0, (1 - u) * (1 - w)), (0, 1, u * (1 - w)), (1, 0, (1 - u) * w), (1, 1, u * w)):
+            j = (yi + dy) * W + xi + dx
+            for q in range(3):
+                im[:, q] += np.bincount(j, c[:, q] * k, H * W).astype(np.float32)
+        return im.reshape(H, W, 3)
+
     def via_lactea(self, dirs, lst):
         """cor da Via Láctea por direção (…,3). dirs no referencial local."""
         import cv2
@@ -130,7 +150,7 @@ class Estrelas:
 def textura_galactica(W=6144, H=1366, semente=8):
     """Via Láctea procedural em (longitude, latitude) galácticas: disco, bulbo, nuvens de estrelas, faixa de poeira e nebulosas nas posições reais."""
     import cv2
-    f = os.path.join(BUILD, 'lut', f'galaxia3_{W}.npy')
+    f = os.path.join(BUILD, 'lut', f'galaxia4_{W}.npy')
     if os.path.exists(f):
         return np.load(f).astype(np.float32)
     r = np.random.default_rng(semente)
@@ -155,7 +175,7 @@ def textura_galactica(W=6144, H=1366, semente=8):
     sg = 3.3 + 5.8 * G(0, 22)
     n1, n2 = fbm(9, 7), fbm(3.2, 6)
     n3 = fbm(1.1, 5)
-    v = B * (.78 * np.exp(-(b + .6) ** 2 / (2 * sg ** 2)) + .22 * np.exp(-np.abs(b) / (1.35 * sg))) * np.exp(.24 * n1 + .22 * n2 + .16 * n3)
+    v = B * (.78 * np.exp(-(b + .6) ** 2 / (2 * sg ** 2)) + .22 * np.exp(-np.abs(b) / (1.35 * sg))) * np.exp(.15 * n1 + .13 * n2 + .11 * n3)
     # poeira: a Grande Fenda, do Cisne ao Centauro, mais filamentos
     bd = .9 * np.sin(np.radians(ll * 2.1 + 20)) + .9 * fbm(42, 3) + .55 * n1
     wd = 1.7 + 2.3 * G(20, 26) + 1.0 * G(-40, 30)
@@ -164,16 +184,40 @@ def textura_galactica(W=6144, H=1366, semente=8):
     fil = np.clip(1.15 - np.abs(fbm(11, 8, .6)) * 1.9, 0, None) ** 1.6
     tau += 1.1 * fil * np.exp(-np.abs(b - 3 * G(8, 40)) / 6.5) * (.35 + G(10, 60))
     v = v * np.exp(-tau)
-    v *= np.exp(.34 * r.normal(size=v.shape).astype(np.float32))           # estrelas que o olho não separa
+    v *= np.exp(.12 * r.normal(size=v.shape).astype(np.float32))           # estrelas que o olho não separa
     q = np.clip(G(0, 30) * np.exp(-(b / 11) ** 2) + .25 * tau, 0, 1)[..., None]
     C = v[..., None] * (np.array([.86, .93, 1.10], np.float32) * (1 - q) + np.array([1.12, .90, .68], np.float32) * q)
-    for lo, la, s, a in ((6.0, -1.2, .55, 1.1), (7.0, -.25, .22, .7), (15.1, -.7, .3, .9), (17.0, .8, .35, .6), (85.2, -.6, .8, .16), (78, 2, 1.6, .10), (287.6, -.7, .9, 1.4), (353, .7, .45, .6), (351.2, .7, .4, .6), (206.3, -2.1, .8, .5), (209, -19.4, .6, 1.0)):
+    for lo, la, s, a in ((6.0, -1.2, .26, .62), (7.0, -.25, .10, .42), (15.1, -.7, .15, .5), (17.0, .8, .18, .36), (85.2, -.6, .5, .12), (78, 2, 1.0, .07), (287.6, -.7, .5, .95), (353, .7, .22, .36), (351.2, .7, .20, .36), (206.3, -2.1, .4, .3), (209, -19.4, .3, .8)):
         dl = (l - lo + 180) % 360 - 180
         C += (a * np.exp(-((dl * np.cos(np.radians(la))) ** 2 + (b - la) ** 2) / (2 * s * s)) * np.exp(.5 * n2))[..., None] * np.array([1.0, .30, .42], np.float32)
     C = np.concatenate([C, C[:, :2]], 1).astype(np.float32)
     os.makedirs(os.path.dirname(f), exist_ok=True)
     np.save(f, C.astype(np.float16))
     return C
+
+
+def poeira_de_estrelas(n=230000, semente=4):
+    """estrelas fracas inventadas: posição sorteada pelo brilho da galáxia, brilho e cor sorteados."""
+    f = os.path.join(BUILD, 'lut', f'poeira_{n}.npz')
+    if os.path.exists(f):
+        d = np.load(f)
+        return d['ra'], d['de'], d['f'], d['cor']
+    T = textura_galactica()[:, :-2].mean(-1)
+    h, w = T.shape
+    r = np.random.default_rng(semente)
+    b = np.linspace(-40, 40, h)
+    p = (np.minimum(T, np.percentile(T, 99.7)) + .035) * np.cos(np.radians(b))[:, None]
+    c = np.cumsum(p.ravel())
+    k = np.searchsorted(c, r.random(n) * c[-1])
+    l, b = np.radians((k % w + r.random(n)) / w * 360), np.radians((k // w + r.random(n)) / (h - 1) * 80 - 40)
+    G = np.array([[-.0548755604, -.8734370902, -.4838350155], [.4941094279, -.4448296300, .7469822445], [-.8676661490, -.1980763734, .4559837762]])
+    q = np.stack([np.cos(b) * np.cos(l), np.cos(b) * np.sin(l), np.sin(b)], -1) @ G
+    t_ = r.random((n, 1))
+    cor = np.where(t_ < .5, np.array([1.0, .93, .82]), np.where(t_ < .75, np.array([1.0, .80, .58]), np.array([.80, .90, 1.15])))
+    d = dict(ra=(np.degrees(np.arctan2(q[:, 1], q[:, 0])) % 360).astype(np.float32), de=np.degrees(np.arcsin(np.clip(q[:, 2], -1, 1))).astype(np.float32),
+             f=(.030 * r.pareto(2.1, n) + .020).clip(0, .22).astype(np.float32), cor=cor.astype(np.float32))
+    np.savez(f, **d)
+    return d['ra'], d['de'], d['f'], d['cor']
 
 
 def prepara_estrelas(json_estrelas, json_mw, saida):
