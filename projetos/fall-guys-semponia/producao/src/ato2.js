@@ -511,7 +511,7 @@ const cLobby = {
     [4.0, 'pop', 0.8, 0.25],
     [4.4, 'pop', 0.9, 0.5],
   ],
-  vozes: [[2.55, 'narrador_chances']],
+  vozes: [[2.68, 'narrador_chances']],
   f(g, c, t, T) {
     if (t < 0.8) {
       // de cara no chão

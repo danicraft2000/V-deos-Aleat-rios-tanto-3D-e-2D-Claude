@@ -14,6 +14,6 @@ AF="loudnorm=$ALVO:measured_I=$(v input_i):measured_TP=$(v input_tp):measured_LR
 ffmpeg -v error -y -i build/video.mp4 -i build/mix.wav -map 0:v -map 1:a -c:v copy \
   -af "$AF" -c:a aac -b:a 256k -ar 48000 -movflags +faststart -shortest \
   -metadata title="Fall Guys: A Semponia da Temporada, o Filme (trailer de fã)" "$NOME.mp4"
-ffmpeg -v error -y -i "$NOME.mp4" -vf "scale=1280:720:flags=lanczos" -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p \
+ffmpeg -v error -y -i "$NOME.mp4" -vf "scale=1280:720:flags=lanczos" -c:v libx264 -preset medium -crf 25 -pix_fmt yuv420p \
   -c:a aac -b:a 160k -movflags +faststart "${NOME}_leve.mp4"
 ls -lh "$NOME.mp4" "${NOME}_leve.mp4" | awk '{print $5, $9}'
