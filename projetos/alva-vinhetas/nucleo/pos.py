@@ -96,11 +96,22 @@ def luzes_ao_longe(im, neblina, luzes, cam, t=0.0):
     d, k = -q[:, 2], lente / 36 * w                            # k: distância focal em pixels
     X, Y = w / 2 + q[:, 0] / d * k, h / 2 - q[:, 1] / d * k
     ponto = P[:, 7] / d * k
-    R = np.hypot(np.hypot(lente * .0005 / fstop * np.abs(d - foco) / (d * foco) * k, ponto), .9)
+    R = np.hypot(np.hypot(luzes.get('desfoque', 1) * lente * .0005 / fstop * np.abs(d - foco) / (d * foco) * k, ponto), .9)
     F = P[:, 6] * ponto ** 2 * luzes['oval'] / R ** 2          # a mesma luz, espalhada pela área do disco
     F = F * (1 + 40 * np.exp(-np.maximum(t - P[:, 8], 0) / .07) * ((P[:, 8] >= 0) & (t >= P[:, 8])))
+    F = F * np.where(P[:, 9] >= 0, np.clip((P[:, 9] - t) / .12, 0, 1), 1)
+    n = np.arange(len(P))
+    F = F * (1 + luzes.get('cintila', 0) * np.sin(t * (7 + 9 * np.modf(n * .618)[0]) + n * 2.4))
+    if neblina is not None:
+        neblina = _recorte(neblina, im)
+        if luzes.get('nevoa'):                                 # o que passa na frente do centro da luz a esconde
+            a, b = luzes['nevoa'][:2]
+            xi, yi = np.clip(X, 0, w - 1).astype(int), np.clip(Y, 0, h - 1).astype(int)
+            F = F * np.clip((neblina[yi, xi] - np.clip((d - a) / b, 0, 1) + .10) / .06, 0, 1)
     soma = np.zeros((h, w, 3), np.float32)
     for x, y, r, f, c in zip(X, Y, R, F, P[:, 3:6]):
+        if f < 1e-4:
+            continue
         x0, x1, y0, y1 = int(max(0, x - r - 2)), int(min(w, x + r + 3)), int(max(0, y - r - 2)), int(min(h, y + r + 3))
         if x0 >= x1 or y0 >= y1:
             continue
@@ -113,7 +124,7 @@ def luzes_ao_longe(im, neblina, luzes, cam, t=0.0):
         soma[y0:y1, x0:x1] += disco[..., None] * c * f
     if neblina is not None:
         a, b = luzes['atras']
-        soma *= np.clip((_recorte(neblina, im) - a) / (b - a), 0, 1)[..., None]
+        soma *= np.clip((neblina - a) / (b - a), 0, 1)[..., None]
     return im + soma
 
 

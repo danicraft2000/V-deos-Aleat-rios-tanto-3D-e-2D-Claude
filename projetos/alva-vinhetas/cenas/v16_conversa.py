@@ -123,5 +123,6 @@ def montar():
                     lente=mix(62, 45, k), f=mix(2.6, 3.4, k), giro=mix(3, 0, k))
     c.camera(cam, .10)
     c.calmos = [(3.2, 4.8)]
+    c.spp, c.ciclos = 16, dict(adaptive_threshold=.30)       # a grade fina do microfone, fora de foco, pede mais amostras
     c.pos.update(bloom=.07, risco=.03, exposicao=.05)
     return c

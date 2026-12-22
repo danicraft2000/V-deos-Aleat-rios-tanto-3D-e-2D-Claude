@@ -8,8 +8,19 @@ TOQUE = 3.35                                             # instante em que a cen
 PONTO = Vector((1.62, -1.95, 0))
 
 
-def ceu(im, x, y, z):
-    """Estrelas pintadas no próprio céu, para também aparecerem no espelho d'água."""
+def astros():
+    """Direção, brilho e cor de cada estrela."""
+    r = np.random.default_rng(201)
+    d = r.normal(0, 1, (18000, 3))
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    d = d[d[:, 2] > .012][:9000]
+    b = (r.pareto(1.55, len(d)).clip(0, 26) * .16 + .05) * np.clip(d[:, 2] * 9, .15, 1)
+    tom = np.stack([1 - .25 * (r.random(len(d)) < .4), np.full(len(d), .88), .75 + .35 * r.random(len(d))], -1)
+    return d, b, tom
+
+
+def ceu(im, x, y, z, estrelas=True):
+    """Estrelas pintadas no próprio céu, para também aparecerem no espelho d'água. Para a câmera elas são discos de lente."""
     import cv2
     r = np.random.default_rng(200)
     H, W = im.shape[:2]
@@ -18,15 +29,11 @@ def ceu(im, x, y, z):
     det = cv2.GaussianBlur(r.standard_normal((H, W)).astype(np.float32), (0, 0), 8)
     nuv = np.clip(.55 + .30 * nuv / nuv.std() + .16 * det / det.std(), 0, 1.4)
     im = im + (faixa * nuv * np.clip(z * 6, 0, 1))[..., None] * np.array((.030, .034, .046), np.float32)
-    n = 9000
-    d = r.normal(0, 1, (n * 2, 3))
-    d /= np.linalg.norm(d, axis=1)[:, None]
-    d = d[d[:, 2] > .012][:n]
+    if not estrelas:
+        return im
+    d, b, tom = astros()
     v = np.arctan2(d[:, 1], d[:, 0])
     j, i = ((.5 - np.arcsin(d[:, 2]) / np.pi) * H).astype(int).clip(1, H - 2), ((.5 - v / (2 * np.pi)) * W).astype(int) % W
-    b = r.pareto(1.55, len(d)).clip(0, 26) * .16 + .05
-    b *= np.clip(d[:, 2] * 9, .15, 1)
-    tom = np.stack([1 - .25 * (r.random(len(d)) < .4), np.full(len(d), .88), .75 + .35 * r.random(len(d))], -1)
     est = np.zeros_like(im)
     np.add.at(est, (j, i), (b[:, None] * tom * 5).astype(np.float32))
     return im + cv2.GaussianBlur(est, (0, 0), .62)
@@ -35,7 +42,10 @@ def ceu(im, x, y, z):
 def montar():
     c = Cena(7.0, 20)
     c.mundo_degrade([(-1, (.001, .002, .003)), (-.004, (.030, .058, .072)), (.02, (.055, .080, .088)), (.10, (.020, .046, .062)), (.35, (.005, .014, .024)), (1, (.0015, .005, .011))], 1.0,
-                    pintar=ceu, larg=4096)
+                    pintar=ceu, pintar_camera=lambda *a: ceu(*a, estrelas=False), larg=4096)
+    d, b, tom = astros()
+    q = (d[:, 1] > .5) & (d[:, 2] < .6)                      # só as que ficam na frente da câmera
+    c.luzes_ao_longe(d[q] * 1000, tom[q], 5.6 * b[q], 1.0, (.55, .95), desfoque=.18, cintila=.22)
     # água: espelho com ondas que nascem do toque
     ag, n, p = mt.novo('agua', True)
     v = n.coord()
@@ -100,6 +110,7 @@ def montar():
                     foco=vmix((0, -.2, .8), (.3, -.5, .6), k), lente=45, f=mix(3.6, 5.0, k))
     c.camera(cam, .07)
     c.calmos = [(0, 1.1), (5.0, 7.0)]
+    c.usa_neblina = (20, 300, 'LINEAR')                      # só para saber onde o céu aparece
     c.ciclos = dict(transmission_bounces=4)
     c.pos.update(bloom=.08, risco=.04, sai=1.3, vinheta=.36, exposicao=.22)
     return c

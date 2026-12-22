@@ -89,8 +89,9 @@ Os vídeos entregues foram renderizados só com processador, em 1440×612 e com 
 ampliados para 1080p. Nos trechos calmos, um quadro sim e um não é criado a partir dos vizinhos. É o que o comando 4K
 acima elimina.
 
-Em qualquer versão, as luzes pequenas e muito desfocadas do fundo (a torcida da Arena e o pisca-pisca distante das Boas
-Festas) não passam pelo render: o acabamento calcula para cada uma o disco que a lente da cena formaria.
+Em qualquer versão, as luzes pequenas e muito desfocadas do fundo (a torcida da Arena, as janelas distantes da Madrugada,
+o pisca-pisca das Boas Festas e as estrelas do Encerramento) não passam pelo render: o acabamento calcula para cada uma o
+disco que a lente da cena formaria.
 
 ## Como mudar
 

@@ -229,17 +229,18 @@ class Cena:
         return cam
 
     # ---- luzes
-    def luzes_ao_longe(self, pos, cor_, forca, raio, atras, clarao=None, balanco=0):
+    def luzes_ao_longe(self, pos, cor_, forca, raio, atras, clarao=None, apaga=None, **mais):
         """Pontos de luz pequenos e muito fora de foco. Eles não entram no render, que precisaria de amostras demais:
         o acabamento desenha para cada um o disco exato que esta lente faria.
 
         atras: neblina de quem tapa as luzes e neblina do fundo; entre as duas, a luz aparece aos poucos.
-        clarao: instante (s) em que cada ponto dispara um flash, ou -1.
-        balanco: quanto cada ponto oscila para os lados, como um celular na mão."""
+        clarao, apaga: instante (s) em que cada ponto dispara um flash ou se apaga, ou -1.
+        mais: balanco (quanto oscila para os lados, como um celular na mão), cintila (0 a 1, como estrela),
+        desfoque (1 = o desta lente) e nevoa (início e alcance da neblina da cena: a luz some se algo mais perto a cobre)."""
         n = len(pos)
-        col = [np.asarray(pos, float), np.broadcast_to(np.asarray(cor_, float), (n, 3)), np.broadcast_to(np.asarray(forca, float), n)[:, None],
-               np.broadcast_to(np.asarray(raio, float), n)[:, None], np.broadcast_to(np.asarray(-1 if clarao is None else clarao, float), n)[:, None]]
-        self.luzinhas = dict(pontos=np.round(np.concatenate(col, 1), 4).tolist(), atras=list(atras), oval=1.35, balanco=balanco)
+        col = [np.asarray(pos, float), np.broadcast_to(np.asarray(cor_, float), (n, 3))]
+        col += [np.broadcast_to(np.asarray(-1 if v is None else v, float), n)[:, None] for v in (forca, raio, clarao, apaga)]
+        self.luzinhas = dict(pontos=np.round(np.concatenate(col, 1), 4).tolist(), atras=list(atras), oval=1.35, **mais)
 
     def _luz(self, tipo, pos, alvo, energia, cor_, nome):
         l = bpy.data.lights.new(nome or tipo.lower(), tipo)
@@ -303,9 +304,10 @@ class Cena:
         n.liga(f, n('OutputWorld').inputs[0])
         return w
 
-    def mundo_degrade(self, paradas, forca=1.0, estrelas=0.0, nuvens=0.0, cor_nuvem=None, pintar=None, larg=1536, semente=0):
+    def mundo_degrade(self, paradas, forca=1.0, estrelas=0.0, nuvens=0.0, cor_nuvem=None, pintar=None, larg=1536, semente=0, pintar_camera=None):
         """Céu pintado em uma imagem panorâmica. paradas: [(altura de -1 a 1, cor linear), ...] do nadir ao zênite.
-        pintar(img, x, y, z) recebe as direções e pode mudar a imagem (sol, softbox, montanhas...)."""
+        pintar(img, x, y, z) recebe as direções e pode mudar a imagem (sol, softbox, montanhas...).
+        pintar_camera: outra pintura, só para o que a câmera vê direto (a primeira fica na luz e nos reflexos)."""
         import cv2
         from .letras import imagem
         from .texturas import GERADORES
@@ -324,23 +326,28 @@ class Cena:
             m = (m * m * (3 - 2 * m) * np.clip(z / .10, 0, 1) * nuvens)[..., None]
             c = np.array((cor_nuvem or (1, .55, .35))[:3], np.float32)
             im = im * (1 - m) + c * m * (.35 + .65 * np.clip(1 - z * 1.3, 0, 1))[..., None]
+        base = im
         if pintar:
-            im = pintar(im, x, y, z)
+            im = pintar(base, x, y, z)
         w, n = self._mundo()
         d = n('TexCoord').outputs['Generated']
         e = n('TexEnvironment', Vector=d)
         e.image = imagem('ceu', im)
-        c = e.outputs[0]
+        c = ce = e.outputs[0]
+        if pintar_camera:
+            e2 = n('TexEnvironment', Vector=d)
+            e2.image = imagem('ceu_camera', pintar_camera(base, x, y, z))
+            ce = e2.outputs[0]
         if estrelas:                                                     # estrelas nítidas, só para a câmera
             zz = n('SeparateXYZ', Vector=d).outputs['Z']
             v = n('TexVoronoi', Vector=d, Scale=170.0, _feature='F1')
             s = n.faixa(v.outputs['Distance'], .075, .0)
             br = n.conta('POWER', n('SeparateColor', Color=v.outputs['Color']).outputs[0], 7.0)
             s = n.conta('MULTIPLY', n.conta('MULTIPLY', s, br), n.faixa(zz, .02, .35))
-            ce = n.mistura(1.0, c, n.cinza(n.conta('MULTIPLY', s, estrelas)), 'ADD')
+            ce = n.mistura(1.0, ce, n.cinza(n.conta('MULTIPLY', s, estrelas)), 'ADD')
         f = n('Background', Color=c, Strength=forca)
         self.no_mundo = f
-        if estrelas:
+        if estrelas or pintar_camera:
             g = n('Background', Color=ce, Strength=forca)
             self.no_mundo2 = g
             m = n('MixShader', Fac=n('LightPath').outputs['Is Camera Ray'])

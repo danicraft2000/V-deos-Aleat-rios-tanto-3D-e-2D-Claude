@@ -7,8 +7,10 @@ PROGRAMA = 'MADRUGADA'
 QUENTE = [(0, (1, .56, .22)), (.45, (1, .70, .38)), (.72, (1, .84, .60)), (.86, (.72, .86, 1)), (1, (.38, .74, .86))]
 
 
-def fachada(c, nome, parede, dx, dz, acesas, forca, vao=(.20, .80, .24, .76), rug=.55, metal=0.0):
-    """Prédio com janelas por posição no mundo; cada janela sorteia se está acesa, a cor e o brilho."""
+def fachada(c, nome, parede, dx, dz, acesas, forca, vao=(.20, .80, .24, .76), rug=.55, metal=0.0, lente=None):
+    """Prédio com janelas por posição no mundo; cada janela sorteia se está acesa, a cor e o brilho.
+
+    lente(t) -> (distância do foco, abertura): onde o desfoque fica maior que a janela, a fachada mostra o brilho médio."""
     m, n, p = mt.novo(nome)
     g = n('NewGeometry')
     s, nn = n('SeparateXYZ', Vector=g.outputs['Position']), n('SeparateXYZ', Vector=g.outputs['Normal'])
@@ -17,19 +19,35 @@ def fachada(c, nome, parede, dx, dz, acesas, forca, vao=(.20, .80, .24, .76), ru
     a = n.conta('MULTIPLY', n.misturaf(lado, s.outputs[0], s.outputs[1]), dx)
     b = n.conta('MULTIPLY', s.outputs[2], dz)
     fa, fb = n.conta('FRACT', a), n.conta('FRACT', b)
-    dentro = n.conta('MULTIPLY', n.conta('COMPARE', fa, (vao[0] + vao[1]) / 2, (vao[1] - vao[0]) / 2), n.conta('COMPARE', fb, (vao[2] + vao[3]) / 2, (vao[3] - vao[2]) / 2))
+    ia, ib = n.conta('COMPARE', fa, (vao[0] + vao[1]) / 2, (vao[1] - vao[0]) / 2), n.conta('COMPARE', fb, (vao[2] + vao[3]) / 2, (vao[3] - vao[2]) / 2)
+    ve = None
+    if lente:
+        fo, ab = n('Value'), n('Value')
+        for no, i in ((fo, 0), (ab, 1)):
+            c.animar_valor(m.node_tree, f'nodes["{no.name}"].outputs[0].default_value', lambda t, i=i: lente(t)[i])
+        d = n('CameraData').outputs['View Z Depth']
+        borrao = n.conta('ADD', n.conta('MULTIPLY', n.conta('ABSOLUTE', n.conta('SUBTRACT', d, fo)), ab), n.conta('MULTIPLY', d, .0004))      # raio do desfoque, em unidades da cena
+        frente = n.conta('ABSOLUTE', n.vconta('DOT_PRODUCT', g.outputs['Incoming'], g.outputs['Normal']))
+        va = n.faixa(n.conta('DIVIDE', frente, n.conta('MULTIPLY', borrao, dx)), .6, 1.7)
+        vb = n.faixa(n.conta('DIVIDE', 1.0, n.conta('MULTIPLY', borrao, dz)), .6, 1.7)
+        ia, ib, ve = n.misturaf(va, vao[1] - vao[0], ia), n.misturaf(vb, vao[3] - vao[2], ib), n.conta('MULTIPLY', va, vb)
+    dentro = n.conta('MULTIPLY', ia, ib)
     fundo = n.conta('FLOOR', n.conta('MULTIPLY', n.misturaf(lado, s.outputs[1], s.outputs[0]), 3.7))
     r = n('TexWhiteNoise', _noise_dimensions='3D', Vector=n('CombineXYZ', X=n.conta('FLOOR', a), Y=n.conta('FLOOR', b), Z=n.conta('ADD', fundo, n.conta('MULTIPLY', lado, 57.0))))
     lim = n('Value')
     c.animar_valor(m.node_tree, f'nodes["{lim.name}"].outputs[0].default_value', acesas)
     acesa = n.faixa(n.conta('SUBTRACT', lim.outputs[0], r.outputs[0]), 0, .02)
     cc = n('SeparateColor', Color=r.outputs[1])
-    e = n.conta('MULTIPLY', n.conta('MULTIPLY', dentro, pe), n.conta('MULTIPLY', acesa, n.conta('ADD', .35, n.conta('MULTIPLY', cc.outputs[1], 1.1))))
+    luz, tom = n.conta('MULTIPLY', acesa, n.conta('ADD', .35, n.conta('MULTIPLY', cc.outputs[1], 1.1))), n.rampa(cc.outputs[0], QUENTE)
+    if lente:
+        onda = n.faixa(n('TexNoise', Vector=g.outputs['Position'], Scale=5.5, Detail=0.0).outputs[0], .25, .75, .25, 1.55)
+        luz, tom = n.misturaf(ve, n.conta('MULTIPLY', n.conta('MULTIPLY', lim.outputs[0], .9), onda), luz), n.mistura(ve, (1, .70, .42, 1), tom)
+    e = n.conta('MULTIPLY', n.conta('MULTIPLY', dentro, pe), luz)
     vidro_ = n.conta('MULTIPLY', dentro, pe)
     n.poe(p.inputs['Base Color'], n.mistura(vidro_, n.mistura(n.conta('MULTIPLY', n.tex('medio', g.outputs['Position'], .8), .6), parede, tuple(x * .5 for x in parede[:3]) + (1,)), (.010, .016, .022, 1)))
     n.poe(p.inputs['Roughness'], n.misturaf(vidro_, rug, .10))
     p.inputs['Metallic'].default_value = metal
-    n.poe(p.inputs['Emission Color'], n.rampa(cc.outputs[0], QUENTE))
+    n.poe(p.inputs['Emission Color'], tom)
     n.poe(p.inputs['Emission Strength'], n.conta('MULTIPLY', e, forca))
     m.cycles.emission_sampling = 'NONE'                          # luz decorativa: não entra no sorteio de lâmpadas
     return m
@@ -41,10 +59,20 @@ def montar():
                     estrelas=2.6, nuvens=.35, cor_nuvem=(.075, .065, .075), semente=3)
     r = np.random.default_rng(17)
     apaga = lambda a, b: lambda t: mix(a, b, passo(t, .2, 4.2))
-    mats = [fachada(c, 'predio0', (.090, .078, .068, 1), 22, 24, apaga(.62, .21), 2.9),
-            fachada(c, 'predio1', (.045, .056, .066, 1), 17, 21, apaga(.50, .16), 2.3, (.10, .92, .30, .78), .30, .3),
-            fachada(c, 'predio2', (.125, .098, .078, 1), 27, 27, apaga(.56, .18), 3.0, (.26, .74, .28, .72)),
-            fachada(c, 'predio3', (.060, .044, .038, 1), 19, 26, apaga(.44, .13), 2.7)]
+
+    def cam(u):
+        k = passo(u, .1, 3.5)
+        return dict(pos=caminho([(0, (-3.6, -8.4, 5.6)), (3.5, (.0, -7.35, 1.80)), (5, (.05, -6.95, 1.68))], u), alvo=vmix((-.5, .9, .10), (0, 0, .74), k),
+                    foco=vmix((-.6, .2, .2), (0, -.2, .8), k), lente=mix(40, 45, k), f=mix(3.0, 3.8, k), giro=mix(5, 0, k))
+
+    def lente(u):
+        q = cam(u)
+        fo = (Vector(q['foco']) - Vector(q['pos'])).length
+        return fo, q['lente'] * .005 / q['f'] / fo
+    mats = [fachada(c, 'predio0', (.090, .078, .068, 1), 22, 24, apaga(.62, .21), 2.9, lente=lente),
+            fachada(c, 'predio1', (.045, .056, .066, 1), 17, 21, apaga(.50, .16), 2.3, (.10, .92, .30, .78), .30, .3, lente=lente),
+            fachada(c, 'predio2', (.125, .098, .078, 1), 27, 27, apaga(.56, .18), 3.0, (.26, .74, .28, .72), lente=lente),
+            fachada(c, 'predio3', (.060, .044, .038, 1), 19, 26, apaga(.44, .13), 2.7, lente=lente)]
     prot = [caixa(c, (1, 1, 1), m, 0, nome='predio') for m in mats]
     pos, esc, idx = [], [], []
     PX, PY, RUA = .74, .70, .17
@@ -67,6 +95,14 @@ def montar():
                     idx.append(r.integers(0, 4))
     pos, esc, idx = np.array(pos), np.array(esc), np.array(idx)
     Instancias(c, prot, pos, esc=esc, idx=idx, nome='cidade')
+    # janelas soltas e balizadores da cidade distante, como discos de lente; dois terços se apagam ao longo da vinheta
+    lg = np.random.default_rng(71)
+    alvo_ = lg.choice(np.flatnonzero(pos[:, 1] > 2.2), 1500)
+    ux, uz = lg.uniform(-.46, .46, 1500), lg.uniform(.35, .97, 1500)
+    jan = np.stack([pos[alvo_, 0] + ux * esc[alvo_, 0], pos[alvo_, 1] - esc[alvo_, 1] / 2 - .004, uz * esc[alvo_, 2]], -1)
+    tons = np.array([q[1] for q in QUENTE])[lg.choice(5, 1500, p=[.34, .30, .20, .10, .06])]
+    NEVOA = (7.35, 9.5, 'LINEAR')
+    c.luzes_ao_longe(jan, tons, 15 * lg.lognormal(0, .7, 1500), .0137, (.10, .40), apaga=np.where(lg.random(1500) < .64, lg.uniform(.4, 4.4, 1500), -1), nevoa=NEVOA[:2])
     # caixas d'água, casas de máquinas e luzes de topo
     q = r.random(len(pos)) < .62
     cin = mt.simples('laje', (.060, .056, .052, 1), .8)
@@ -136,14 +172,9 @@ def montar():
     lua.intensidade(lambda u: mix(7, 1, passo(u, .8, 3.0)) + lampejo(u, 3.2, 1.2))
     c.sol((.45, -.55, -.60), .55, 2, (.55, .74, 1))
     c.area((-4.2, -5.5, 3.6), (0, 0, .8), 62, 3.0, (.66, .80, 1))
-
-    def cam(u):
-        k = passo(u, .1, 3.5)
-        return dict(pos=caminho([(0, (-3.6, -8.4, 5.6)), (3.5, (.0, -7.35, 1.80)), (5, (.05, -6.95, 1.68))], u), alvo=vmix((-.5, .9, .10), (0, 0, .74), k),
-                    foco=vmix((-.6, .2, .2), (0, -.2, .8), k), lente=mix(40, 45, k), f=mix(3.0, 3.8, k), giro=mix(5, 0, k))
     c.camera(cam, .07)
     c.calmos = [(3.8, 5.0)]
-    c.usa_neblina = (7.35, 9.5, 'LINEAR')
+    c.usa_neblina = NEVOA
     c.ciclos = dict(max_bounces=4)
     c.pos.update(bloom=.10, risco=.02, exposicao=.30, vinheta=.36, neblina=((.034, .052, .080), .90, .13))
     return c
