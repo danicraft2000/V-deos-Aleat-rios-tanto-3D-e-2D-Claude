@@ -110,7 +110,7 @@ def monta():
     lufs = float(r[r.rindex('I:') + 2:].split()[0])
     subprocess.run(['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-framerate', '24', '-i', os.path.join(seq, '%05d.jpg'), '-i', som, '-map', '0:v', '-map', '1:a',
                     '-vf', 'scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p',
-                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-tune', 'film', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
+                    '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-maxrate', '26M', '-bufsize', '52M', '-tune', 'film', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
                     '-af', f'volume={-14 - lufs:.2f}dB,alimiter=limit=.88:attack=4:release=60:level=false', '-ar', '48000', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', SAIDA], check=True)      # -14 LUFS, o volume do YouTube
     print('VIDEO', SAIDA, k, 'quadros', f'{os.path.getsize(SAIDA) / 1e6:.0f} MB, trilha de {lufs} para -14 LUFS')
 
