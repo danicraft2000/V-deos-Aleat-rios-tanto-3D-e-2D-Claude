@@ -1,0 +1,5 @@
+# fontes comerciais: cada um usa a sua cópia
+fontes/*.ttf
+fontes/*.otf
+saida/
+__pycache__/
