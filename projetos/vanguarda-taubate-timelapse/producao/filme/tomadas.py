@@ -217,6 +217,7 @@ class Palco:
             mw = F.est.via_lactea(F.D, lst + giro_ceu) * .17
             mw = cv2.resize(mw.astype(np.float32) * np.clip(F.el / 14, 0, 1)[..., None].astype(np.float32), (cam.W, cam.H), interpolation=cv2.INTER_LINEAR)
             S += (e + mw) * k * Tg[..., None] ** 2
+        a = np.minimum(a * 1.013, 1)                                              # parede com 99,8% de opacidade é parede: o resto deixaria o disco do sol aparecer através dela
         I = np.empty_like(L)
         M._compoe(L + ex / ev, a, S, I)
         if nev:
