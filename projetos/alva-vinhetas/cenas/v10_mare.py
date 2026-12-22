@@ -56,9 +56,11 @@ def montar():
     p.inputs['Thin Film IOR'].default_value = 1.42
     p.inputs['Coat Weight'].default_value, p.inputs['Coat Roughness'].default_value = .8, .04
     n.poe(p.inputs['Normal'], n.relevo(g, .09, .03))
-    t = Titulo(c, PROGRAMA, nac, mt.esmalte('casco', (.010, .055, .068, 1), .18), mt.esmalte('marfim', (.84, .76, .62, 1), .22), chanfro=.034)
+    casco = mt.esmalte('casco', (.010, .055, .068, 1), .18)
+    t = Titulo(c, PROGRAMA, nac, casco, mt.esmalte('marfim', (.84, .76, .62, 1), .22), chanfro=.034)
     boia = lambda t: (.022 * math.sin(1.9 * t + .4) + .010 * math.sin(3.7 * t), math.radians(1.3) * math.sin(1.5 * t), math.radians(.9) * math.sin(1.75 * t + 1))
-    Z0 = -.055
+    Z0 = .025
+    caixa(c, (t.largura + .14, .48, .34), casco, .018, 3, (0, 0, -.33)).parent = t.raiz      # o casco continua debaixo d'água
     c.animar(t.raiz, lambda u: dict(loc=(0, 0, Z0 + boia(u)[0]), rot=(boia(u)[1], boia(u)[2], 0)))
     r = .185
     q = Vector((t._xv + FB.vale_do_v(r).x, 0, t.alt_base + FB.vale_do_v(r).y))
@@ -84,22 +86,28 @@ def montar():
     s = Centelha(c, r, 44)
     s.animar(salta)
     s.intensidade(lambda t: mix(.4, 1.1, passo(t, .5, 1.2)) + lampejo(t, TP, 1.4))
-    # respingo
-    N = 420
+    # respingo: uma coroa de gotas finas e poucas grandes, esticadas pelo movimento como em uma foto
+    N = 1700
     rg = c.rng
-    an, vv = rg.uniform(0, 6.28, N), rg.uniform(.5, 2.4, N)
-    vz = rg.uniform(1.4, 4.6, N)
+    coroa = rg.random(N) < .55
+    an = rg.uniform(0, 6.28, N)
+    vv = np.where(coroa, rg.uniform(1.1, 2.3, N), rg.exponential(.45, N))
+    vz = np.where(coroa, rg.uniform(1.2, 2.9, N), rg.uniform(1.4, 4.9, N))
     t0 = TS + .10 + rg.uniform(0, .10, N)
-    tam = rg.exponential(.012, N) + .006
+    tam = np.minimum(rg.exponential(.0042, N) + .0020, .026)
     sai = Vector((2.72, 1.45, 0))
-    ins = Instancias(c, [esfera(c, 1, mt.vidro('agua', (1, 1, 1, 1), 0, 1.33), seg=10, nome='gota')], np.zeros((N, 3)), esc=tam)
+    vx, vy = np.cos(an) * vv * .62 - .35, np.sin(an) * vv * .62
+    ins = Instancias(c, [esfera(c, 1, mt.vidro('agua', (1, 1, 1, 1), 0, 1.33), seg=10, nome='gota')], np.zeros((N, 3)), np.zeros((N, 3)), np.ones((N, 3)))
 
     def esguicho(t):
         u = np.clip(t - t0, 0, None)
-        x = sai.x + np.cos(an) * vv * u * .55 - .5 * u
-        y = sai.y + np.sin(an) * vv * u * .55
-        z = .05 + vz * u - 4.4 * u * u
-        ins.poe(np.stack([x, y, np.where((t > t0) & (z > -.05), z, -5)], -1), esc=tam)
+        w = vz - 8.8 * u
+        z = .04 + vz * u - 4.4 * u * u
+        rapidez = np.sqrt(vx ** 2 + vy ** 2 + w ** 2)
+        rot = np.stack([np.arccos(np.clip(w / rapidez, -1, 1)), np.zeros(N), np.arctan2(vx, -vy)], -1)
+        esc = np.stack([tam, tam, tam + rapidez / 96], -1)
+        lon = .10 * np.stack([np.cos(an), np.sin(an)], -1)
+        ins.poe(np.stack([sai.x + lon[:, 0] + vx * u, sai.y + lon[:, 1] + vy * u, np.where((t > t0) & (z > -.05), z, -5)], -1), rot, esc)
     c.por_quadro.append(esguicho)
     c.area((-4.8, -5.6, 2.6), (0, 0, .7), 470, 3.2, (1, .76, .54))
     c.area((4.6, -4.4, 2.6), (0, 0, .7), 130, 2.4, (.50, .78, 1))
@@ -108,7 +116,7 @@ def montar():
         k = passo(t, .6, 3.0)
         b = .035 * math.sin(1.7 * t + 1)
         return dict(pos=caminho([(0, (.9, -3.4, .42)), (1.0, (.8, -3.9, .50)), (3.0, (.0, -6.9, .98)), (5, (0, -6.5, .94))], t) + Vector((0, 0, b)),
-                    alvo=vmix((2.0, 1.4, .42), (0, 0, .80), k), foco=vmix((2.6, 1.5, .2), (0, -.2, .8), k), lente=mix(42, 44, k), f=mix(4.5, 7.0, k),
+                    alvo=vmix((2.0, 1.4, .42), (0, 0, .85), k), foco=vmix((2.6, 1.5, .2), (0, -.2, .8), k), lente=mix(42, 44, k), f=mix(4.5, 7.0, k),
                     giro=mix(-2.5, 0, k) + .7 * math.sin(1.3 * t))
     c.camera(cam, .16)
     c.calmos = [(0, .7), (3.25, 5.0)]
