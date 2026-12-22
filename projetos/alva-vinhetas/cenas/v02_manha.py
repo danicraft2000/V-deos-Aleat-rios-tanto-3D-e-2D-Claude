@@ -56,7 +56,7 @@ def montar():
     plano(c, 40, mt.madeira('mesa', (.46, .25, .115), (.13, .055, .024), .55, .34, .35, plana=True))
     porc = mt.porcelana()
     azul = mt.esmalte('azul', PETROLEO, .16)
-    t = Titulo(c, PROGRAMA, porc, azul, mt.latao(.18), chanfro=.045)
+    t = Titulo(c, PROGRAMA, porc, azul, mt.esmalte('marfim', (.88, .80, .66, 1), .20), chanfro=.045)
     # xícara, pires e café
     k = torno(c, [(0, .06), (.36, .06), (.40, 0), (.44, 0), (.46, .05), (.62, .20), (.76, .47), (.825, .80), (.845, 1.0), (.83, 1.025),
                   (.80, 1.0), (.775, .80), (.715, .50), (.57, .25), (.40, .13), (0, .11)], porc, pos=XIC, nome='xicara')

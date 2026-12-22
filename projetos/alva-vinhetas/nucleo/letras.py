@@ -119,6 +119,12 @@ class Fonte:
         return Vector((xe + r, ya + r / math.tan(teta / 2) * 1.0 + 0.002))
 
 
+def _reto(s):
+    d = Vector(s[3]) - Vector(s[0])
+    fora = lambda q: abs(d.x * (q[1] - s[0][1]) - d.y * (q[0] - s[0][0]))
+    return max(fora(s[1]), fora(s[2])) < 1e-5 * max(d.length, 1e-9)
+
+
 def _malha(cont, prof, chanfro, seg=3, res=10, desloc=0.0):
     """Contornos -> malha com frente, lados e chanfro, já em pé e virada para -Y."""
     cu = bpy.data.curves.new('g', 'CURVE')
@@ -135,6 +141,11 @@ def _malha(cont, prof, chanfro, seg=3, res=10, desloc=0.0):
             b.co = (*s[0], 0)
             b.handle_right = (*s[1], 0)
             b.handle_left = (*c[i - 1][2], 0)
+            # trecho reto não ganha pontos no meio: perto da quina eles dobrariam o chanfro sobre ele mesmo
+            if _reto(s):
+                b.handle_right_type = 'VECTOR'
+            if _reto(c[i - 1]):
+                b.handle_left_type = 'VECTOR'
         sp.use_cyclic_u, sp.resolution_u = True, res
     o = bpy.data.objects.new('g', cu)
     bpy.context.scene.collection.objects.link(o)
