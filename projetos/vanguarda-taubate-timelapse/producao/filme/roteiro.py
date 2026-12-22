@@ -335,6 +335,9 @@ class Obra(Tomada):
             t[k] = .10 + .2 * r[k]
             t[I == ID['rua']] = .5
             t[I == ID['carros']] = .15
+            for a, b in ((ID['postes'], .02), (ID['fios'], .03)):      # antes da demolição: na frente da placa acesa, o fio que falta chegar brilharia
+                k = I == a
+                t[k] = b + .05 * np.clip((x[k] + 60) / 140, 0, 1)
 
         def sai(I, P, r, t):
             x, y, z = P.T
@@ -342,13 +345,16 @@ class Obra(Tomada):
             t[k] = .06 + .26 * (1 - np.clip(z[k] / 7, 0, 1)) + .05 * np.clip((x[k] + 18) / 24, 0, 1)
             t[I == ID['carros']] = .03
             t[I == ID['veg']] = .08 + .1 * X.tufo(P[I == ID['veg']])
-        muda = lambda I, P, r: (.12 + .5 * X.ruido(P[:, 0], P[:, 1], 8, 3), np.full(len(I), .08))
+        def muda(I, P, r):                                       # o chão suja aos poucos, no passo da luz em volta; mais rápido, viraria um remendo de sol no meio da sombra
+            k = I == ID['rua']
+            return np.where(k, .5, .12 + .5 * X.ruido(P[:, 0], P[:, 1], 8, 3)), np.where(k, .9, .08)
         return mapa('A98_bloco', A, B, X.r_entra(1998, 2003, esp), X.r_sai(sai), muda)
 
     def _m1(self, A, B):
         def muda(I, P, r):                                       # reboco sobe pela parede da esquerda para a direita
             t = .10 + .55 * np.clip((P[:, 0] + 19) / 26, 0, 1) + .20 * np.clip(P[:, 2] / 4, 0, 1) + .10 * X.ruido(P[:, 0] + P[:, 1], P[:, 2] * 1.6, 1.1, 2)
-            return t, np.full(len(I), .012)
+            k = I == ID['rua']
+            return np.where(k, .5, t), np.where(k, .9, .012)
         return mapa('bloco_reboco', A, B, X.r_entra(2003, 2003), X.r_sai(), muda)
 
     def _m2(self, A, B):
@@ -384,17 +390,19 @@ class Obra(Tomada):
         k = 0 if p < self.lim[1] else 1 if p < self.lim[2] else 2
         self._par(k)
         q = (p - self.lim[k]) / (self.lim[k + 1] - self.lim[k])
-        return self.P.quadro(i, self.hora(i), 'ago', 2003, self.dias.nuvens(i, .06, .48, 23, 8, (.8, -.6)), masc=aplica(self.m, q), sel='ago', ar=17000, passos=80, baliza=N.pisca(i, 8), vies=self.clareia(i))[0]
+        luz = 1 - passo(i, 17, 27) if k == 0 else passo(i, self.fim_obra - 6, self.fim_obra + 2)      # o prédio velho apaga na primeira noite da obra; o novo só acende depois de pronto
+        return self.P.quadro(i, self.hora(i), 'ago', 2003, self.dias.nuvens(i, .06, .48, 23, 8, (.8, -.6)), masc=aplica(self.m, q), sel='ago', ar=17000, passos=80, baliza=N.pisca(i, 8), vies=self.clareia(i),
+                             apaga=dict(sede=luz, torre=luz))[0]
 
     def quadro(self, i):
         x, p, t = self.funde(i), float(np.clip((i - 4) / (self.fim_obra - 4), 0, 1)), i / self.n
         x = Q.acaba(Q.enquadra(x, .5 - .035 * suave(t), .5 + .045 * suave(t), 1.0 + .14 * suave(t)), i, 1998, 2003, p)
         o = janela(i, 5, self.n, 10, 8)
         dia = int(np.clip(round(1 + 149 * p), 1, 150))
-        f = passo(i, self.fim_obra, self.fim_obra + 12)
+        sai, f = 1 - passo(i, self.fim_obra, self.fim_obra + 7), passo(i, self.fim_obra + 7, self.fim_obra + 17)      # uma legenda sai antes de a outra entrar
         T.ano(x, 2003, '', o, None, dia / 150)
-        T.texto(x, '150 dias de obra', 120, 1006, 'jost-400', 32, op=o * (1 - f), esp=.6)
-        T.texto(x, f'dia {dia}', 120, 1046, 'jost-500', 28, op=o * (1 - f), esp=.6)
+        T.texto(x, '150 dias de obra', 120, 1006, 'jost-400', 32, op=o * sai, esp=.6)
+        T.texto(x, f'dia {dia}', 120, 1046, 'jost-500', 28, op=o * sai, esp=.6)
         T.texto(x, '21 de agosto de 2003', 120, 1006, 'jost-500', 32, op=o * f, esp=.6)
         return x
 
@@ -493,21 +501,27 @@ class Abandono(Tomada):
 
     def monta(self):
         self.P = Q.Palco('B2011', 'B2026')
+        self.P.troca_lampadas()
         A, B = (self.P.P[k] for k in ('B2011', 'B2026'))
 
         def esp(I, P, r, t):
             t[I == ID['veg']] = .22 + .55 * X.tufo(P[I == ID['veg']], 2.2)
             t[I == ID['carros']] = .85
             t[I == ID['obra']] = .7
-            t[np.isin(I, (ID['sede'], ID['muros'], ID['fios'], ID['postes']))] = .55
+            t[np.isin(I, (ID['sede'], ID['muros']))] = .55
+            for a, b in ((ID['postes'], .08), (ID['fios'], .10)):      # os cabos novos vêm antes de a touceira sair, senão sobram riscos de folha no céu
+                k = I == a
+                t[k] = b + .10 * np.clip((P[k, 0] + 40) / 80, 0, 1)
 
         def sai(I, P, r, t):
             t[I == ID['carros']] = .04 + .08 * r[I == ID['carros']]
-            t[I == ID['veg']] = .30 + .45 * X.tufo(P[I == ID['veg']], 2.2)
+            k = I == ID['veg']
+            z = np.clip((P[k, 2] - .8) / 5.5, 0, 1)                # a touceira grande sai de cima para baixo; por tufos sorteados, sobrariam folhas soltas no ar
+            t[k] = np.where(z > 0, .60 - .26 * z + .03 * X.tufo(P[k], 1.1), .30 + .45 * X.tufo(P[k], 2.2))
 
         def muda(I, P, r):
             q = P[:, 0] + P[:, 1]
-            return .25 + .55 * (.5 * X.ruido(q, P[:, 2] * .3, .7, 3) + .5 * X.ruido(q, P[:, 2] * .5, 3.0, 5)), np.full(len(I), .30)
+            return .10 + .34 * (.5 * X.ruido(q, P[:, 2] * .3, .7, 3) + .5 * X.ruido(q, P[:, 2] * .5, 3.0, 5)), np.full(len(I), .24)      # a sujeira vem antes de as plantas saírem: depois, a silhueta delas ficaria no muro
         self.m = mapa('B11_26', A, B, X.r_entra(2011, 2026, esp), X.r_sai(sai), muda)
 
     def _x(self, i):
@@ -516,7 +530,7 @@ class Abandono(Tomada):
         f = passo(i, 84, 152)
         nev = dict(ro=.0035 * f, H=30, z0=-3, vx=i * 2.2, vy=i * .9, evo=i * .006, contraste=.75) if f > .01 else None
         nv['cob'] = nv['cob'] * (1 - f) + .60 * f
-        return self.P.quadro(i, self.hora(i), 'ver', 2020, nv, masc=aplica(self.m, p), ar=17000 - 5000 * f, passos=80, sel='ver', nev=nev, baliza=N.pisca(i, 8), luz=1.0, apaga=dict(sede=0, torre=0), vies=self.clareia(i))[0]
+        return self.P.quadro(i, self.hora(i), 'ver', 2020, nv, masc=aplica(self.m, p), ar=17000 - 5000 * f, passos=80, sel='ver', nev=nev, baliza=N.pisca(i, 8), luz=1.0, apaga=dict(sede=0, torre=0), vies=self.clareia(i), novas=i >= 40)[0]
 
     def quadro(self, i):
         x, p, t = self.funde(i), float(np.clip((i - 4) / 124, 0, 1)), i / self.n

@@ -95,7 +95,9 @@ def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, 
     _reduz(T, tipo, h, w, t, suj)
     # superfícies que só mudaram de material
     I1, P1 = PB.idx, PB.pos
-    alt = (suj == 0) & (I1 != 0) & (np.abs(PA.albedo - PB.albedo).max(-1) > .035)
+    fio = (IA == ID['fios']) | (IB == ID['fios'])
+    fio = fio.reshape(h, 2, w, 2).any((1, 3))
+    alt = (suj == 0) & (I1 != 0) & ~fio & (np.abs(PA.albedo - PB.albedo).max(-1) > .035)
     alt = nd.binary_opening(alt, iterations=1)
     mud = np.zeros((h, w), bool)
     if muda is not None and alt.any():
@@ -154,6 +156,15 @@ def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, 
             q = q * q * (3 - 2 * q)
             t[k] = quando[c[k]] * (1 - q) + t[k] * q
             s[k] = np.minimum(s[k], .05) * (1 - q) + s[k] * q
+    # o pixel de um fio é metade fio, metade o que está atrás dele: na frente de construção nunca troca depois dela, senão sobra um tracejado da outra época.
+    # contra céu e folhas não vale: elas mudam aos pedaços e o fio se partiria
+    if fio.any():
+        _, (iy, ix) = nd.distance_transform_edt(fio, return_indices=True)
+        iy, ix = iy[fio], ix[fio]
+        tv, sv, igual, viz = t[iy, ix], s[iy, ix], suj[fio] == 0, (suj[iy, ix] > 0) | mud[iy, ix]
+        viz &= np.isin(PA.idx[iy, ix], (2, 3, 4, 5, 6, 16)) | np.isin(I1[iy, ix], (2, 3, 4, 5, 6, 16))
+        s[fio] = np.where(igual, sv, s[fio])
+        t[fio] = np.where(igual, tv, np.where(viz, np.minimum(t[fio], tv), t[fio]))
     return t, np.maximum(s, 1e-3)
 
 

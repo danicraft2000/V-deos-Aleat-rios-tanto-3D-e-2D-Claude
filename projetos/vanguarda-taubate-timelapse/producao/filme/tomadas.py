@@ -46,6 +46,7 @@ class Palco:
                 k = np.where((p.idx == 6) & (z > 2.6) & (z < 4.9) & (y < -3.2), .26, 1.0).astype(np.float32)
                 p.G[p.grupos.index('sede')] *= cv2.GaussianBlur(k, (0, 0), .7)[..., None]
         self.empresta = self._empresta() if len(nomes) > 1 else {}
+        self.troca = None
         self.traf = N.Trafego(self.cam, p0, trafego, amarelo=0 if max(self.ano.values()) >= 2026 else 1) if trafego else None
         v = np.maximum.reduce([np.isin(p.idx, (8, 15)).astype(np.float32) * np.clip(1.6 - p.dist / 220, .25, 1) for p in self.P.values()])
         self.veg = cv2.GaussianBlur(v, (0, 0), 1.5)
@@ -56,6 +57,25 @@ class Palco:
         self.D6 = self.cam.raios(w // 6, h // 6)
         self.hora, self._sm = None, {}                              # hora(i): relógio da tomada, para a sombra das nuvens olhar os quadros vizinhos
 
+    def _lampada(self, n):
+        a = self.ano[n]
+        return np.array(N.LED if a >= 2026 else N.SOD if a >= 1998 else N.MERC, np.float32)
+
+    def _mesma(self, A, B):
+        """onde a superfície é a mesma nas duas épocas (0 a 1), e a razão entre as cores dela."""
+        chao = np.isin(A.idx, (7, 8)) & np.isin(B.idx, (7, 8))      # capim alto e o chão atrás dele: mesma luz, mesmo a alguns metros um do outro
+        mesma = np.clip(1.5 - np.abs(A.dist - B.dist) / (.3 + .015 * A.dist + 5.0 * chao), 0, 1) * A.alfa * B.alfa
+        return mesma[..., None], np.clip(np.maximum(A.albedo, .02) / np.maximum(B.albedo, .02), .25, 4)
+
+    def troca_lampadas(self):
+        """luz dos postes de cada época vista na outra, para a rua inteira trocar de lâmpada de um dia para o outro.
+        Sem isso, a cor da noite mudaria aos pedaços, junto com a sujeira de cada parede."""
+        A, B = (self.P[n] for n in self.nomes[:2])
+        a, b = (P.G[P.grupos.index('poste')] for P in (A, B))
+        ca, cb = (self._lampada(n) for n in self.nomes[:2])
+        m, cor = self._mesma(A, B)
+        self.troca = (b * cor * m + a * np.clip(cb / ca, .2, 5) * (1 - m)).astype(np.float32), (a / cor * m + b * np.clip(ca / cb, .2, 5) * (1 - m)).astype(np.float32)
+
     def _empresta(self):
         """luzes da noite que só a época nova tem, levadas à época antiga onde a superfície é a mesma.
         Sem isso, na troca, cada tufo de mato e pedaço de muro acenderia no instante em que o material dele muda."""
@@ -63,10 +83,8 @@ class Palco:
         falta = [g for g in B.grupos if g in NOITE[self.ano[self.nomes[1]]] and g not in A.grupos and not g.startswith(('baliza', 'casas'))]
         if not falta:
             return {}
-        chao = np.isin(A.idx, (7, 8)) & np.isin(B.idx, (7, 8))      # capim alto e o chão atrás dele: mesma luz, mesmo a alguns metros um do outro
-        mesma = np.clip(1.5 - np.abs(A.dist - B.dist) / (.3 + .015 * A.dist + 5.0 * chao), 0, 1) * A.alfa * B.alfa
-        cor = np.clip(np.maximum(A.albedo, .02) / np.maximum(B.albedo, .02), .25, 4) * mesma[..., None]
-        return {g: (B.G[B.grupos.index(g)] * cor).astype(np.float32) for g in falta}
+        m, cor = self._mesma(A, B)
+        return {g: (B.G[B.grupos.index(g)] * cor * m).astype(np.float32) for g in falta}
 
     def _vidros(self, n):
         """vidro das luminárias visto de baixo: (recorte, máscara, centro, raio em pixels) de cada uma."""
@@ -124,7 +142,7 @@ class Palco:
         return cv2.remap(L, self.gx + q[0], self.gy + q[1], **k), cv2.remap(a, self.gx + q[0], self.gy + q[1], **k)
 
     def quadro(self, i, h, data='ago', ano=2003, nuv=None, tb=2.0, cob=None, luz=1.0, apaga=None, masc=None, sel=None, baliza=None, topo=1.0, vies=0.0,
-               ar=17000.0, nev=None, vento=.8, ganho_nuv=1.0, escuro=False, brilho=.055, estrelas=1.0, sol=None, passos=100, acende=(-.8, -4.2), forca_sol=1.0, trafego=1.0, luar=0.0, giro_ceu=0.0, lamp=None):
+               ar=17000.0, nev=None, vento=.8, ganho_nuv=1.0, escuro=False, brilho=.055, estrelas=1.0, sol=None, passos=100, acende=(-.8, -4.2), forca_sol=1.0, trafego=1.0, luar=0.0, giro_ceu=0.0, lamp=None, novas=None):
         """compõe um quadro HDR revelado (placa inteira, espaço de tela)."""
         cam, F = self.cam, self.fundo
         m, d = DATAS[data]
@@ -147,7 +165,7 @@ class Palco:
         pol = AMAREL * 1.5e-5 * POLUI[anoB] * float(np.clip((-el) / 7, 0, 1)) + (np.array([.55, .85, 1.55]) * 7.5e-5 * noi * lamp if lamp > 0 else 0)
         sh, shm = self._sombra(A, i, (ano, m, d), az, el, nuv)
         bal = baliza if baliza is not None else N.pisca(i)
-        Ls, nts = [], []
+        Ls, nts, poste = [], [], []
         for n, _ in pas:
             P = self.P[n]
             nt = None
@@ -157,7 +175,14 @@ class Palco:
                     if k in nt:
                         nt[k] = np.array([NOITE[self.ano[n]][k]] * 3) * bal * max(noi, .0)
             nts.append(nt)
+            if self.troca and nt:
+                poste.append(nt['poste'])
+                if len(poste) - 1 == (0 if novas else 1):
+                    nt = dict(nt, poste=nt['poste'] * 0)
             Ls.append(P.desonda(M.ilumina(P, az, el, tb, cob, nt, sh, shm, sel, pol, forca_sol, luar)))
+        if self.troca and nts[0] and nts[-1]:                                     # as duas épocas sob as mesmas lâmpadas: as antigas (0) ou as novas (1)
+            k = 0 if novas else 1
+            Ls[k] += self.troca[k] * poste[1 - k].astype(np.float32)
         for g, E in self.empresta.items() if nts[-1] else ():
             Ls[0] += E * nts[-1][g].astype(np.float32)
         P = self.P[A]
@@ -197,10 +222,14 @@ class Palco:
         if nev:
             I = self._neblina(I, a, dist, nev, az, el, tb, cob, pol, noi, anoB, ev, i, masc)
         if noi > 0 and lampadas:
-            n = self.nomes[-1] if masc is not None and masc.mean() > .5 else A
+            n = self.nomes[-1] if masc is not None and (masc.mean() > .5 if novas is None else novas) else A
             f = noi * luz * (1.0 if not apaga else apaga.get('poste', 1.0)) / ev
-            cor = np.array(N.LED if self.ano[n] >= 2026 else N.SOD if self.ano[n] >= 1998 else N.MERC, np.float32)
+            cor = self._lampada(n)
+            f0 = f
             for ys, xs, m, (x, y), r in self.vidro[n] if f > 0 else ():
+                if novas is not None:                                             # a lâmpada só aparece onde a época dela já está na tela
+                    v = float(masc[min(int(y), cam.H - 1), min(int(x), cam.W - 1)])
+                    f = f0 * (v if novas else 1 - v)
                 I[ys, xs] += m * (.25 + .75 * cor) * 16 * f
                 for s, p in ((1.6, .30), (5.0, .085), (14.0, .020)):          # clarão em volta do vidro
                     M.ponto(I, x, y, cor * p * f * 2 * math.pi * (r * s + 1.5) ** 2, r * s + 1.5)
