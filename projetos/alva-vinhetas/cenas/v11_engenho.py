@@ -89,10 +89,19 @@ def montar():
         torno(c, [(r * 1.02, 0), (r * 1.55, 0), (r * 1.62, .012), (r * 1.5, .030), (r * 1.15, .026), (r * 1.0, .010)], rosa, 40, (x, y, z), 'chaton', suaviza=2)
         torno(c, [(0, .004), (r * .28, .004), (r * .34, .022), (r * .75, .034), (r * 1.02, .014), (r * 1.02, -.02)], rubi, 40, (x, y, z), 'rubi', suaviza=3)
 
+    fenda = mt.simples('fenda', (.006, .007, .012, 1), .5)
+
     def parafuso(x, y, z, r=.10, a=.5):
-        torno(c, [(0, .05), (r * .86, .05), (r, .036), (r, 0)], azul, 40, (x, y, z), 'parafuso', suaviza=1)
-        o = caixa(c, (r * 1.9, r * .20, .012), mt.simples('fenda', (.004, .004, .006, 1), .6), 0, pos=(x, y, z + .044))
-        o.rotation_euler = (0, 0, a)
+        """Cabeça chata com fenda de verdade: duas meias-luas de aço azulado sobre um fundo escuro."""
+        al = math.asin(.13)
+        for lado in (a, a + math.pi):
+            me = _malha([poligono([(r * math.cos(u + lado), r * math.sin(u + lado)) for u in np.linspace(al, math.pi - al, 30)])], .05, .007, 3)
+            me.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
+            me.materials.append(azul)
+            o = c.ligar(me, 'parafuso')
+            _normais(o)
+            o.location = (x, y, z + .025)
+        torno(c, [(0, .018), (r * .96, .018), (r * .96, 0)], fenda, 40, (x, y, z), 'fundo', suaviza=0)
     for q, r in rodas:
         torno(c, [(0, .16), (.030, .16), (.045, .14), (.045, -.12)], aco, 24, (q.x, q.y, q.z), 'eixo', suaviza=1)
         joia(q.x, q.y, q.z + .055, .06)
