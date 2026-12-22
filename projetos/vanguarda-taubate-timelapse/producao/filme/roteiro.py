@@ -676,6 +676,20 @@ def cede_memoria():
         pass
 
 
+def reserva(f):
+    """marca o quadro como em andamento, para duas filas não fazerem o mesmo; marca com mais de 3 minutos é de um processo que caiu."""
+    try:
+        open(f, 'x').close()
+    except FileExistsError:
+        try:
+            if time.time() - os.path.getmtime(f) < 180:
+                return False
+            os.utime(f)
+        except FileNotFoundError:                                  # o outro acabou de entregar
+            return False
+    return True
+
+
 if __name__ == '__main__':
     import numba
     cede_memoria()
@@ -712,7 +726,7 @@ if __name__ == '__main__':
         t0 = time.time()
         for i in range(ini, fim):
             f = os.path.join(d, f'{i:05d}.jpg')
-            if os.path.exists(f) and os.environ.get('REFAZ') != '1':
+            if os.path.exists(f) and os.environ.get('REFAZ') != '1' or not reserva(f + '.tmp.jpg'):
                 continue
             x = s.quadro(i)
             cv2.imwrite(f + '.tmp.jpg', (x[..., ::-1] * 255 + .5).clip(0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 97, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
