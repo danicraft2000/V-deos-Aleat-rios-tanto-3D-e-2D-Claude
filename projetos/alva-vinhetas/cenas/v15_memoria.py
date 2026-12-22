@@ -72,21 +72,23 @@ def montar():
     u = n.conta('ADD', n.conta('DIVIDE', s.outputs[0], LX), .5)
     v = n.conta('ADD', n.conta('DIVIDE', s.outputs[1], LZ), .5)
     T = valor(lambda t: t)
-    # ligar: ponto -> linha -> quadro
-    abre = lambda a, b: lambda t: mix(.010, 1, passo(t, a, b))
-    u1 = n.conta('ADD', n.conta('DIVIDE', n.conta('SUBTRACT', u, .5), valor(abre(.34, .52))), .5)
-    v1 = n.conta('ADD', n.conta('DIVIDE', n.conta('SUBTRACT', v, .5), valor(abre(.50, .74))), .5)
-    dentro = n.conta('MULTIPLY', n.conta('LESS_THAN', n.conta('ABSOLUTE', n.conta('SUBTRACT', u1, .5)), .5), n.conta('LESS_THAN', n.conta('ABSOLUTE', n.conta('SUBTRACT', v1, .5)), .5))
+    # ligar: ponto -> linha -> quadro. Cresce em proporção (e não em linha reta) porque a câmera está colada no vidro
+    abre = lambda ini, a, b: lambda t: math.exp(math.log(ini) * (1 - passo(t, a, b)))
+    du = n.conta('DIVIDE', n.conta('SUBTRACT', u, .5), valor(abre(.006, .12, .70)))
+    dv = n.conta('DIVIDE', n.conta('SUBTRACT', v, .5), valor(abre(.008, .36, .92)))
+    feixe = n.conta('EXPONENT', n.conta('MULTIPLY', n.conta('ADD', n.conta('MULTIPLY', du, du), n.conta('MULTIPLY', dv, dv)), -6.0))
+    dentro = n.misturaf(valor(lambda t: passo(t, .62, .95)), feixe, 1.0)
     # sintonia: a imagem rola, treme e estabiliza
     rola = valor(lambda t: 2.0 * (1 - freia((t - .5) / 1.55, 2.6)))
     treme = valor(lambda t: .16 * (1 - passo(t, .7, 2.2)) + .05 * math.exp(-((t - 1.85) / .10) ** 2) + .0022)
     onda = n.tex('medio', n('CombineXYZ', X=n.conta('ADD', n.conta('MULTIPLY', v, 3.1), n.conta('MULTIPLY', T, 2.3)), Y=n.conta('MULTIPLY', T, 5.1)), .30, 'FLAT')
-    u2 = n.conta('ADD', u1, n.conta('MULTIPLY', n.conta('SUBTRACT', onda, .5), treme))
-    v3 = n.conta('FRACT', n.conta('ADD', v1, rola))
+    u2 = n.conta('ADD', u, n.conta('MULTIPLY', n.conta('SUBTRACT', onda, .5), treme))
+    v3 = n.conta('FRACT', n.conta('ADD', v, rola))
     q = n('TexImage', Vector=n('CombineXYZ', X=u2, Y=v3), _extension='EXTEND')
     q.image = imagem('sinal', im)
     chuva = n('TexWhiteNoise', _noise_dimensions='3D', Vector=n('CombineXYZ', X=n.conta('FLOOR', n.conta('MULTIPLY', u, 330.0)), Y=n.conta('FLOOR', n.conta('MULTIPLY', v, 240.0)), Z=n.conta('FLOOR', n.conta('MULTIPLY', T, 24.0))))
     foto = n.mistura(valor(lambda t: mix(.62, .030, passo(t, .70, 1.75)) + .30 * math.exp(-((t - 1.85) / .08) ** 2)), q.outputs[0], n.cinza(n.conta('MULTIPLY', n.conta('POWER', chuva.outputs[0], 2.2), .50)))
+    foto = n.mistura(valor(lambda t: passo(t, .44, .68)), (.42, .42, .44, 1), foto)               # antes do sinal, só o feixe branco
     # máscara do tubo: trios de fósforo (de perto) e linhas de varredura
     tri = np.zeros((16, 24, 3), np.float32)
     for k in range(3):
@@ -100,7 +102,7 @@ def montar():
     foto = n.mistura(1.0, foto, n.mistura(perto, (1, 1, 1, 1), n.mistura(1.0, f.outputs[0], (3.0, 3.0, 3.0, 1), 'MULTIPLY')), 'MULTIPLY')
     linhas = n.conta('MULTIPLY', n.conta('ADD', n.conta('COSINE', n.conta('MULTIPLY', v, 2 * math.pi * 160)), 1.0), .5)
     varre = n.conta('SUBTRACT', 1.0, n.conta('MULTIPLY', linhas, valor(lambda t: mix(.0, .34, passo(t, 1.0, 2.6)))))
-    clarao = valor(lambda t: mix(1.05, 1.60, passo(t, 1.2, 2.7)) * (1 + (5.0 if .10 < t < .5 else 0) + 3.2 * math.exp(-max(0, t - .52) / .16) + lampejo(t, 1.85, .8, .18)) * (1 if t > .10 else 0) * (1 + .02 * math.sin(t * 150)))
+    clarao = valor(lambda t: mix(1.05, 1.60, passo(t, 1.2, 2.7)) * (1 + 8 * (1 - passo(t, .22, .62)) + 3.2 * math.exp(-max(0, t - .52) / .16) + lampejo(t, 1.85, .8, .18)) * (1 if t > .10 else 0) * (1 + .02 * math.sin(t * 150)))
     em = n('Emission', Color=foto, Strength=n.conta('MULTIPLY', n.conta('MULTIPLY', dentro, varre), clarao))
     ad = n('AddShader')
     n.liga(em, ad.inputs[0])
