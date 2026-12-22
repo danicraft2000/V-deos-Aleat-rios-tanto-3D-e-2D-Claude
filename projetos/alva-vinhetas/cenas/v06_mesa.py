@@ -2,12 +2,41 @@
 import cv2
 
 from nucleo.base import *
-from nucleo.letras import mascara
+from nucleo.letras import imagem, mascara
 from nucleo.pecas import *
 from nucleo import materiais as mt
 
 PROGRAMA = 'MESA'
 LX, LY = 4.6, 2.5
+
+
+def cortina(c, faixa_letras, y):
+    """Farinha fina no ar. Cada altura mostra o pó que vai tocar a mesa dali a q segundos: o desenho cai com a aceleração certa."""
+    m = bpy.data.materials.new('cortina')
+    n = mt.Nos(m.node_tree)
+    m.node_tree.nodes.clear()
+    s = n('SeparateXYZ', Vector=n('NewGeometry').outputs['Position'])
+    T = n('Value')
+    c.animar_valor(m.node_tree, f'nodes["{T.name}"].outputs[0].default_value', lambda t: t)
+    q = n.conta('DIVIDE', n.conta('SUBTRACT', n.conta('SQRT', n.conta('ADD', 4.84, n.conta('MULTIPLY', n.conta('MAXIMUM', s.outputs[2], 0.0), 6.0))), 2.2), 3.0)
+    toca = n.conta('ADD', T, q)
+    u = n.conta('SUBTRACT', toca, n.conta('ADD', .02 + .875, n.conta('MULTIPLY', s.outputs[0], 1.75 / LX)))
+    passa = n.conta('MULTIPLY', n.faixa(u, -.08, .10), n.faixa(u, .55, .25))
+    fio = n('TexNoise', Vector=n('CombineXYZ', X=n.conta('MULTIPLY', s.outputs[0], 62.0), Y=n.conta('MULTIPLY', toca, 11.0), Z=y * 40), Scale=1.0, Detail=2.0).outputs[0]
+    tufo = n('TexNoise', Vector=n('CombineXYZ', X=n.conta('MULTIPLY', s.outputs[0], 7.0), Y=n.conta('MULTIPLY', toca, 5.0), Z=y * 23), Scale=1.0, Detail=1.0).outputs[0]
+    letra = n('TexImage', Vector=n('CombineXYZ', X=n.conta('ADD', n.conta('DIVIDE', s.outputs[0], LX), .5), Y=.5), _extension='CLIP')
+    letra.image = imagem('cortina', np.repeat(faixa_letras[None], 4, 0))
+    a = n.conta('MULTIPLY', n.conta('MULTIPLY', passa, letra.outputs[0]), n.conta('MULTIPLY', n.faixa(fio, .34, .78), n.faixa(tufo, .25, .70, .20, .85)))
+    po = n('MixShader', Fac=.5)
+    n.liga(n('BsdfDiffuse', Color=(.88, .84, .76, 1)), po.inputs[1])
+    n.liga(n('BsdfTranslucent', Color=(.88, .84, .76, 1)), po.inputs[2])
+    mx = n('MixShader', Fac=a)
+    n.liga(n('BsdfTransparent'), mx.inputs[1])
+    n.liga(po, mx.inputs[2])
+    n.liga(mx, n('OutputMaterial').inputs[0])
+    o = placa(c, LX, 1.7, m, (0, y, .86), nome='cortina')
+    o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+    return o
 
 
 def montar():
@@ -74,7 +103,7 @@ def montar():
     bm.to_mesh(me)
     bm.free()
     me.materials.append(far)
-    N1, N2 = 5200, 3400
+    N1, N2 = 5200, 5200
     p1 = np.stack([c.rng.normal(0, 1.45, N1), c.rng.normal(0, .80, N1), np.full(N1, .002)], -1)
     ang = c.rng.uniform(0, 2 * np.pi, N1)
     rr = np.abs(c.rng.normal(0, .5, N1)) ** 1.4
@@ -86,7 +115,7 @@ def montar():
     k = c.rng.integers(0, len(ys), N2)
     alvo = np.stack([xx[xs_[k]] + c.rng.normal(0, .035, N2), yy[ys[k]] + c.rng.normal(0, .035, N2)], -1)
     t2 = .02 + (alvo[:, 0] + LX / 2) / LX * 1.75 + c.rng.uniform(-.05, .5, N2)
-    e2 = c.rng.uniform(.0040, .0085, N2)
+    e2 = np.minimum(c.rng.exponential(.0007, N2) + .0010, .0042)
     ins = Instancias(c, [c.ligar(me, 'grao')], np.concatenate([p1, np.zeros((N2, 3))]), np.concatenate([c.rng.uniform(0, 6.28, (N1, 3)), np.zeros((N2, 3))]), np.concatenate([e1, e2]))
 
     def cai(t):
@@ -94,9 +123,16 @@ def montar():
         z = np.where((q > 0) & (q < .55), 2.2 * q + 1.5 * q * q, -.5)
         pos = np.concatenate([p1, np.c_[alvo + np.c_[.10 * q, .05 * q], z + .03]])
         s1 = np.where(t > t1, e1, 0)
-        s2 = np.stack([e2, e2, e2 * 6.5], -1)
+        s2 = np.stack([e2, e2, e2 + .0104 * (2.2 + 3 * np.clip(q, 0, .55))], -1)       # o risco que o grão faz com o obturador aberto
         ins.poe(pos, esc=np.concatenate([np.repeat(s1[:, None], 3, 1), s2]))
     c.por_quadro.append(cai)
+    blocos = [q for q in np.array_split(np.flatnonzero(m.max(1) > .5), 9) if m[q].mean() > .01]       # folhas de pó, uma atrás da outra, só em cima das letras
+    folhas = [cortina(c, cv2.GaussianBlur(m[q].mean(0)[None], (0, 0), .030 / LX * W).ravel(), float(yy[q].mean())) for q in blocos]
+
+    def recolhe(t):
+        for o in folhas:
+            o.hide_render = t > 2.4
+    c.por_quadro.append(recolhe)
     # a mesa de quem cozinha
     cob = mt.cobre(.17)
     ox, oy = 2.42, 1.30
