@@ -93,7 +93,7 @@ class Palco:
                 for k in ('baliza', 'baliza2'):
                     if k in nt:
                         nt[k] = np.array([NOITE[self.ano[n]][k]] * 3) * bal * max(noi, .0)
-            Ls.append(M.ilumina(P, az, el, tb, cob, nt, sh, shm, sel, pol, forca_sol, luar))
+            Ls.append(P.desonda(M.ilumina(P, az, el, tb, cob, nt, sh, shm, sel, pol, forca_sol, luar)))
         P = self.P[A]
         if masc is None:
             L, a, dist = Ls[0], P.alfa, P.dist

@@ -91,18 +91,18 @@ def fio(img, x, y, larg, prog=1.0, esp=3, op=1.0):
 
 
 @functools.lru_cache(4)
-def _penumbra(h=620, w=1250, cx=250, cy=375):
-    """escurecido suave atrás do letreiro, para ler bem sobre telhado, parede branca ou janela acesa."""
-    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    borda = np.clip(y / 160, 0, 1) * np.clip((w - x) / 260, 0, 1)
-    q = np.exp(-(np.maximum(0, x - cx) / 330) ** 2 - ((y - cy) / 210) ** 2) * borda * borda * (3 - 2 * borda)
-    return q[..., None]
+def _penumbra(alt=560):
+    """escurecido que cresce até o canto de baixo, como vinheta de lente: o letreiro lê bem até sobre parede branca."""
+    y, x = np.mgrid[0:alt, 0:W].astype(np.float32)
+    v = np.clip(y / (alt - 1), 0, 1)
+    q = np.clip((x - 330) / 1250, 0, 1)
+    return (v * v * (3 - 2 * v) * (1 - .80 * q * q * (3 - 2 * q)))[..., None]
 
 
-def penumbra(img, op=1.0, forca=.46):
+def penumbra(img, op=1.0, forca=.50):
     if op > .003:
         m = _penumbra()
-        img[H - m.shape[0]:, :m.shape[1]] *= 1 - forca * op * m
+        img[H - m.shape[0]:] *= 1 - forca * op * m
 
 
 def ano(img, valor, legenda='', op=1.0, op_leg=None, prog=1.0, x=118, y=930, sub=''):

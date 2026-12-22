@@ -137,7 +137,7 @@ class Cresce(Tomada):
             t[k] = .9
 
         def sai(I, P, r, t):
-            t[I == ID['bosque']] = .12 + .6 * r[I == ID['bosque']]
+            t[I == ID['bosque']] = .12 + .6 * X.tufo(P[I == ID['bosque']], 9.0, .1)
         muda = lambda I, P, r: (.12 + .76 * X.ruido(P[:, 0], P[:, 1], 90, 3) * .6 + .3 * X.ruido(P[:, 0], P[:, 1], 14, 4), np.full(len(I), .10))
         self.m = mapa('W80_88', A, B, X.r_entra(1980, 1988, esp), X.r_sai(sai), muda)
 
@@ -289,7 +289,7 @@ class Obra(Tomada):
             k = np.isin(I, (ID['sede'], ID['muros']))
             t[k] = .06 + .26 * (1 - np.clip(z[k] / 7, 0, 1)) + .05 * np.clip((x[k] + 18) / 24, 0, 1)
             t[I == ID['carros']] = .03
-            t[I == ID['veg']] = .08 + .1 * r[I == ID['veg']]
+            t[I == ID['veg']] = .08 + .1 * X.tufo(P[I == ID['veg']])
         muda = lambda I, P, r: (.12 + .5 * X.ruido(P[:, 0], P[:, 1], 8, 3), np.full(len(I), .08))
         return mapa('A98_bloco', A, B, X.r_entra(1998, 2003, esp), X.r_sai(sai), muda)
 
@@ -309,7 +309,7 @@ class Obra(Tomada):
             t[k] = .60 + .26 * np.clip(z[k] / 3.6, 0, 1)
             t[I == ID['portao']] = .40 + .06 * r[I == ID['portao']]
             t[np.isin(I, (ID['sede'], ID['base']))] = .20 + .2 * r[np.isin(I, (ID['sede'], ID['base']))]
-            t[I == ID['veg']] = .74 + .16 * r[I == ID['veg']]
+            t[I == ID['veg']] = .74 + .16 * X.tufo(P[I == ID['veg']])
             t[I == ID['carros']] = .93 + .06 * np.clip((x[I == ID['carros']] + 9) / 12, 0, 1)
 
         def sai(I, P, r, t):
@@ -372,7 +372,7 @@ class ArcoIris(Tomada):
         A, B = (self.P.P[k] for k in ('G2003', 'G2011'))
 
         def esp(I, P, r, t):
-            t[I == ID['veg']] = .2 + .6 * r[I == ID['veg']]
+            t[I == ID['veg']] = .15 + .65 * X.tufo(P[I == ID['veg']], 1.4, .45)
 
         def muda(I, P, r):
             t = .30 + .4 * X.ruido(P[:, 0] + P[:, 1], P[:, 2], 1.6, 3)
@@ -438,14 +438,14 @@ class Abandono(Tomada):
         A, B = (self.P.P[k] for k in ('B2011', 'B2026'))
 
         def esp(I, P, r, t):
-            t[I == ID['veg']] = .25 + .5 * r[I == ID['veg']]
+            t[I == ID['veg']] = .22 + .55 * X.tufo(P[I == ID['veg']], 2.2)
             t[I == ID['carros']] = .85
             t[I == ID['obra']] = .7
             t[np.isin(I, (ID['sede'], ID['muros'], ID['fios'], ID['postes']))] = .55
 
         def sai(I, P, r, t):
             t[I == ID['carros']] = .04 + .08 * r[I == ID['carros']]
-            t[I == ID['veg']] = .30 + .45 * r[I == ID['veg']]
+            t[I == ID['veg']] = .30 + .45 * X.tufo(P[I == ID['veg']], 2.2)
 
         def muda(I, P, r):
             q = P[:, 0] + P[:, 1]
@@ -568,6 +568,11 @@ class Fim(Tomada):
 
 FILME = [('01_abertura', Abertura), ('02_cresce', Cresce), ('03_1988', A1988), ('04_asfalto', Asfalto), ('05_placa', Placa98), ('06_noite98', Noite98), ('07_obra', Obra), ('08_inaugura', Inaugura),
          ('09_arcoiris', ArcoIris), ('10_2011', B2011), ('11_despedida', Despedida), ('12_abandono', Abandono), ('13_neblina', Neblina), ('14_torre', Torre), ('15_recapitula', Recapitula), ('16_fim', Fim)]
+
+# placas que cada tomada usa
+PLACAS_DE = {'01_abertura': ('W1980',), '02_cresce': ('W1980', 'W1988'), '03_1988': ('A1988',), '04_asfalto': ('A1988', 'A1998'), '05_placa': ('P1998',), '06_noite98': ('A1998',),
+             '07_obra': ('A1998', 'A2003bloco', 'A2003reboco', 'A2003'), '08_inaugura': ('B2003',), '09_arcoiris': ('G2003', 'G2011'), '10_2011': ('B2011',), '11_despedida': ('A2011',),
+             '12_abandono': ('B2011', 'B2026'), '13_neblina': ('A2026',), '14_torre': ('T2026',), '15_recapitula': Recapitula.NS, '16_fim': ('T2026',)}
 
 
 def inicio(nome):

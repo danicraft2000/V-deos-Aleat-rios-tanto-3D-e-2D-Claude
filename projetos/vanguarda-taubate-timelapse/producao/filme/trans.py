@@ -35,23 +35,25 @@ def sorteio(I, masc, s=0):
 
 @nb.njit(parallel=True, cache=True)
 def _reduz(T, tipo, h, w, t, suj):
-    """de 2x para 1x com margem de meio pixel: surgindo vale o primeiro instante; saindo, o último."""
+    """de 2x para 1x com margem de um pixel. Pixel de borda mistura dois objetos: só troca quando o último deles
+    chegou (ou assim que o primeiro saiu), para nunca aparecer o contorno de algo que não está em cena."""
     H, W = T.shape
     for y in nb.prange(h):
         for x in range(w):
-            mn, mx, tem_n, tem_s = 9.0, -9.0, False, False
-            sn = 0.0
-            for j in range(max(0, 2 * y - 1), min(H, 2 * y + 3)):
-                for i in range(max(0, 2 * x - 1), min(W, 2 * x + 3)):
+            mx, mn, cn, cs = -9.0, 9.0, 0, 0
+            for j in range(max(0, 2 * y - 2), min(H, 2 * y + 4)):
+                for i in range(max(0, 2 * x - 2), min(W, 2 * x + 4)):
                     k = tipo[j, i]
-                    if k == 1 and T[j, i] < mn:
-                        mn, tem_n = T[j, i], True
-                    elif k == 2 and T[j, i] > mx:
-                        mx, tem_s = T[j, i], True
-            if tem_n:
-                t[y, x], suj[y, x] = mn, 1
-            elif tem_s:
+                    if k == 1:
+                        cn += 1
+                        mx = max(mx, T[j, i])
+                    elif k == 2:
+                        cs += 1
+                        mn = min(mn, T[j, i])
+            if cn and cn >= cs:
                 t[y, x], suj[y, x] = mx, 1
+            elif cs:
+                t[y, x], suj[y, x] = mn, 1
 
 
 def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, suave=.03):
@@ -80,6 +82,13 @@ def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, 
         rs = sorteio(np.where(some, IA, -1), some, 2)
         T[some] = (sai or (lambda I, P, r: np.full(len(I), .5)))(IA[some], QA[some], rs[some])
         tipo[some] = 2
+    # fios mais finos que um pixel: as amostras acertam só pedaços, então emenda as falhas para o fio surgir inteiro
+    for I, q in ((IB, 1), (IA, 2)):
+        f = (I == ID['fios']) & (tipo == q)
+        if f.any():
+            g = nd.binary_closing(f, np.ones((5, 25), bool)) & ~f & (tipo == 0)
+            _, (iy, ix) = nd.distance_transform_edt(~f, return_indices=True)
+            T[g], tipo[g] = T[iy[g], ix[g]], q
     h, w = PB.H, PB.W
     t, s = np.full((h, w), luz[0], np.float32), np.full((h, w), luz[1], np.float32)
     suj = np.zeros((h, w), np.uint8)
@@ -116,6 +125,12 @@ def mascara(t, s, p, out):
 
 
 # ------------------------------------------------------------------ regras por obra
+def tufo(P, esc=3.2, sobe=.30):
+    """0..1 para folhagem: plantas vizinhas mudam juntas e crescem do chão para cima (sem folhas soltas no ar)."""
+    n = .65 * ruido(P[:, 0], P[:, 1], esc, 9) + .35 * ruido(P[:, 0], P[:, 1], esc * .4, 10)
+    return np.clip(n * (1 - sobe) + sobe * np.clip(P[:, 2] / 7.0, 0, 1), 0, 1)
+
+
 def r_casas(ya, yb, a=.03, b=.97):
     """instante de cada casa pelo ano de construção, com desencontro por casa e crescendo do chão ao telhado."""
     def f(I, P, r):
@@ -135,7 +150,7 @@ def r_entra(ya, yb, especial=None, casas=(.03, .95)):
         t[k] = fc(I[k], P[k], r[k])
         for q, (a, b) in ((ID['veg'], (.10, .80)), (ID['bosque'], (.10, .85))):
             k = I == q
-            t[k] = a + (b - a) * r[k] + .006 * np.clip(z[k], 0, 12)
+            t[k] = a + (b - a) * tufo(P[k])
         k = I == ID['postes']
         t[k] = .22 + .30 * np.clip((x[k] + 60) / 140, 0, 1) + .012 * np.clip(z[k], 0, 10) / 10
         k = I == ID['fios']

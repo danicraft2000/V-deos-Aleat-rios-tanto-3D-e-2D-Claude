@@ -127,6 +127,53 @@ class Placa:
         f = os.path.join(self.p, 'emissao.npy')
         self.emissao = np.load(f).astype(np.float32) if os.path.exists(f) else None
         self.H, self.W = self.alfa.shape
+        self.telhas = self._telhas()
+
+    def _telhas(self, longe=70.0, sigma=7.0):
+        """águas de telhado de fibrocimento distantes: a ondulação fica menor que 3 pixels e vira serrilhado em arcos (moiré)."""
+        import cv2
+        I, P, A = self.idx, self.pos, self.albedo
+        k = ((I >= 1000) | (((I == 12) | (I == 2)) & (P[..., 2] > 1.5))) & (self.dist > longe) & (self.dist < 400)
+        k[[0, -1]] = k[:, [0, -1]] = False
+        y, x = np.where(k)
+        if not len(y):
+            return []
+        n = np.cross(P[y, x + 1] - P[y, x - 1], P[y + 1, x] - P[y - 1, x]).astype(np.float64)
+        n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+        n *= np.sign(n[:, 2:3] + 1e-9)
+        a = A[y, x]
+        ok = (n[:, 2] > .80) & (n[:, 2] < .9999) & (a.max(1) - a.min(1) < .22 * (a.max(1) + 1e-6))
+        y, x, n = y[ok], x[ok], n[ok]
+        L = []
+        for q in np.unique(I[y, x]):
+            j = I[y, x] == q
+            h = n[j, :2] - np.median(n[j, :2], 0)
+            if j.sum() < 150:
+                continue
+            u = np.linalg.svd(np.cov(n[j, :2].T))[0][:, 0]
+            t = n[j, :2] @ u
+            lados = [np.ones(len(t), bool)] if t.std() < .06 else [t > (t.min() + t.max()) / 2, t <= (t.min() + t.max()) / 2]
+            for d in lados:
+                yy, xx = y[j][d], x[j][d]
+                if len(yy) < 120:
+                    continue
+                r = int(sigma * 3)
+                y0, y1, x0, x1 = max(0, yy.min() - r), min(self.H, yy.max() + r + 1), max(0, xx.min() - r), min(self.W, xx.max() + r + 1)
+                m = np.zeros((y1 - y0, x1 - x0), np.float32)
+                m[yy - y0, xx - x0] = 1
+                m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+                w = cv2.GaussianBlur(m, (0, 0), sigma)
+                L.append((slice(y0, y1), slice(x0, x1), m[..., None], (m / np.maximum(w, 1e-3))[..., None], np.maximum(A[y0:y1, x0:x1], .02), sigma))
+        return L
+
+    def desonda(self, L):
+        """alisa só a luz dentro de cada água do telhado; a cor e a sujeira ficam como estão."""
+        import cv2
+        for ys, xs, m, inv, a, s in self.telhas:
+            q = L[ys, xs]
+            e = cv2.GaussianBlur(q / a * m, (0, 0), s) * inv
+            L[ys, xs] = q * (1 - m) + e * a * m
+        return L
 
     def _l(self, n):
         return np.load(os.path.join(self.p, n + '.npy')).astype(np.float32)
