@@ -19,10 +19,10 @@ como a palavra ALVA. A terceira nota soa no instante em que a centelha toca o V 
 
 | Nº | Vinheta | Duração | Cena | Trilha |
 |---:|---------|--------:|------|--------|
-| 1 | Abertura | 7,5 s | dunas de cobre ao amanhecer | orquestra que cresce até um acorde maior |
+| 1 | Abertura | 7,5 s | letras de cobre nas dunas, o sol nascendo | orquestra que cresce até um acorde maior |
 | 2 | Manhã | 5 s | letras de porcelana e café fumegando na janela | violão, contrabaixo e vibrafone |
 | 3 | Notícia | 5 s | tipos de chumbo que se mexem em onda | cordas em pulso rápido e metais |
-| 4 | Arena | 4,5 s | pista de atletismo, refletores ligando | batida de arquibancada e guitarras |
+| 4 | Arena | 4,5 s | pista de atletismo à noite, refletores ligando | batida de arquibancada e guitarras |
 | 5 | Tempo | 4,8 s | nome escrito com o dedo no vidro molhado | chuva, piano elétrico e harpa |
 | 6 | Mesa | 4,8 s | nome desenhado com farinha peneirada | clarinete, sanfona e pizzicato |
 | 7 | Sessão | 4,8 s | letreiro de cinema acendendo lâmpada por lâmpada | cordas e cadência de cinema |
