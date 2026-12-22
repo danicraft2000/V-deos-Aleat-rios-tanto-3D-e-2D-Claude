@@ -282,6 +282,60 @@ class Instancias:
         me.update_tag()
 
 
+# ------------------------------------------------------------------ água no ar
+def _agua_no_ar(cor_, reflexo):
+    """Gota em movimento: um risco meio transparente, tanto mais ralo quanto mais longo, aceso pela luz que vem de trás."""
+    m = bpy.data.materials.new('respingo')
+    n = mt.Nos(m.node_tree)
+    m.node_tree.nodes.clear()
+    gota = n('MixShader', Fac=reflexo)
+    n.liga(n('BsdfGlass', Roughness=0.0, IOR=1.33), gota.inputs[1])
+    n.liga(n('Emission', Color=(*cor_, 1), Strength=n.atributo('luz')), gota.inputs[2])
+    mx = n('MixShader', Fac=n.atributo('opaco'))
+    n.liga(n('BsdfTransparent'), mx.inputs[1])
+    n.liga(gota, mx.inputs[2])
+    n.liga(mx, n('OutputMaterial').inputs[0])
+    return m
+
+
+def respingo(cena, centro, quando, coroa, coluna=(0, (0, 0), (0, 0)), n=9500, raio=(.19, .11), gota=1.0, deriva=0.0, cor_=(1, .66, .42), luz=.70, reflexo=.55):
+    """Água que salta: sobe em fios que se rompem em gotas, finas na base e maiores na ponta.
+
+    coroa (abre para os lados) e coluna (sobe reta): (quantos fios, velocidade para os lados, velocidade para cima)."""
+    rg = cena.rng
+    junta = lambda k: np.concatenate([rg.uniform(*coluna[k], coluna[0]), rg.uniform(*coroa[k], coroa[0])])
+    f = coluna[0] + coroa[0]
+    fa, fl, fz = rg.uniform(0, 2 * np.pi, f), junta(1), junta(2)
+    i = rg.integers(0, f, n)
+    s = rg.beta(2.0, 1.25, n)                                       # lugar no fio: 0 na base, 1 na ponta
+    s[:3 * f], i[:3 * f] = rg.uniform(.93, 1.0, 3 * f), np.tile(np.arange(f), 3)
+    an = fa[i] + rg.normal(0, .08, n)
+    lado = fl[i] * s + np.abs(rg.normal(0, .06, n))
+    vz = fz[i] * (.22 + .78 * s) + rg.normal(0, .12, n) * fz.mean() / 2.9
+    tam = np.minimum((rg.exponential(.0012, n) + .0007) * (.7 + .9 * s ** 3), .007)
+    tam[:3 * f] = rg.uniform(.003, .0085, 3 * f)
+    tam *= gota
+    t0 = quando + (1 - s) * .08 + rg.uniform(0, .03, n)
+    arr = np.clip(.0022 / tam, .10, 2.6)                            # o ar segura a gota miúda, a grande segue
+    vx, vy = np.cos(an) * lado + deriva * s, np.sin(an) * lado
+    r0 = np.where(i < coluna[0], raio[1], raio[0])
+    ins = Instancias(cena, [esfera(cena, 1, _agua_no_ar(cor_, reflexo), seg=10, nome='gota')], np.zeros((n, 3)), extras=dict(opaco=np.ones(n), luz=luz * rg.lognormal(0, .95, n) * np.clip(.004 / tam, .35, 1.3)), nome='respingo')
+    ins.obj.visible_shadow = False
+
+    def salta(t):
+        u = np.clip(t - t0, 0, None)
+        e = np.exp(-arr * u)
+        anda = (1 - e) / arr
+        z = .02 + vz * anda - 8.8 * (u - anda) / arr
+        w, hx, hy = vz * e - 8.8 * anda, vx * e, vy * e
+        risco = np.sqrt(hx ** 2 + hy ** 2 + w ** 2) / 96            # meio caminho andado com o obturador aberto
+        rot = np.stack([np.arccos(np.clip(w / (96 * risco + 1e-6), -1, 1)), np.zeros(n), np.arctan2(hx, -hy)], -1)
+        x, y = centro[0] + np.cos(an) * r0 + vx * anda, centro[1] + np.sin(an) * r0 + vy * anda
+        ins.poe(np.stack([x, y, np.where((t > t0) & (z > -.05), z, -5)], -1), rot, np.stack([tam, tam, tam + risco], -1), opaco=tam / (tam + .55 * risco))
+    cena.por_quadro.append(salta)
+    return ins
+
+
 # ------------------------------------------------------------------ a centelha
 def _casca():
     """Vidro soprado bem fino: não desvia a imagem do núcleo, só acrescenta os reflexos do ambiente."""

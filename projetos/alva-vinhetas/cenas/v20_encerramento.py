@@ -92,17 +92,7 @@ def montar():
         return PONTO + Vector((.10 * w, 0, r * .9 - .74 * (1 - math.exp(-1.15 * w)) + .05 * math.exp(-2.4 * w) * math.sin(9 * w)))
     s.animar(adeus)
     s.intensidade(lambda u: (1 + lampejo(u, TS, .8) + lampejo(u, TOQUE, 1.2, .3)) * (1 - passo(u, 3.9, 6.1)))
-    N = 170
-    g = c.rng
-    an, vv, vz = g.uniform(0, 6.28, N), g.uniform(.25, 1.1, N), g.uniform(.8, 2.6, N)
-    t0, tam = TOQUE + g.uniform(0, .05, N), g.exponential(.007, N) + .005
-    gota = Instancias(c, [esfera(c, 1, mt.vidro('gota', (1, 1, 1, 1), 0, 1.33), seg=10)], np.zeros((N, 3)), esc=tam)
-
-    def respinga(u):
-        w = np.clip(u - t0, 0, None)
-        z = .02 + vz * w - 4.4 * w * w
-        gota.poe(np.stack([PONTO.x + np.cos(an) * (.12 + vv * w * .6), PONTO.y + np.sin(an) * (.12 + vv * w * .6), np.where((u > t0) & (z > 0), z, -5)], -1), esc=tam)
-    c.por_quadro.append(respinga)
+    respingo(c, PONTO, TOQUE + .02, coroa=(90, (.20, .95), (.6, 2.4)), n=5200, raio=(.17, .1), gota=.68, cor_=(1, .60, .30), luz=.75)
 
     def cam(u):
         k = passo(u, .8, 6.6)

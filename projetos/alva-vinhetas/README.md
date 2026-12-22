@@ -108,7 +108,7 @@ disco que a lente da cena formaria.
 | `nucleo/base.py` | cena, câmera, luz, tempo e configuração do Cycles |
 | `nucleo/letras.py` | lê a fonte, troca o V e o A especiais e monta as letras em 3D |
 | `nucleo/materiais.py` | metais, madeira, vidro, papel, pedra, porcelana |
-| `nucleo/pecas.py` | formas, a centelha, o título e o voo até o V |
+| `nucleo/pecas.py` | formas, a centelha, o respingo de água, o título e o voo até o V |
 | `nucleo/texturas.py` | texturas e relevos gerados por conta |
 | `nucleo/pos.py` | acabamento de filme: cor, brilho de lente, halo, raios, neblina, luzes desfocadas e grão |
 | `nucleo/som.py` | instrumentos, efeitos sonoros, reverberação e masterização |
