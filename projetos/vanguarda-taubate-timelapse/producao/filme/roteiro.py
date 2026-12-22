@@ -556,10 +556,10 @@ class Torre(Tomada):
         t = i / self.n
         x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, dict(cob=.06 - .40 * passo(i, 58, 112), cirro=.55 * (1 - passo(i, 80, 150)), **sopra(i, 210, .05, 120, .05), evo=.004 * i), tb=2.2, ar=15000, luar=self.LUAR * passo(i, 70, 130),
                                nev=dict(ro=.0022, H=12, z0=-3, vx=i * 1.2, vy=i * .4, evo=i * .004, contraste=.9, esc=260, halo=.6), baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0), vies=.35 * passo(i, 110, 190), estrelas=1.0, giro_ceu=80.0)
-        cy = .735 - .455 * suave((i - 40) / 175)
+        cy = .7187 - .4387 * suave((i - 36) / 184)                 # parte da borda de baixo da placa, já parada
         if i > 150:
             self._satelite(x, i)
-        x = Q.acaba(Q.enquadra(x, .5, cy, 1.0 + .06 * suave(t)), i, 2026)
+        x = Q.acaba(Q.enquadra(x, .5, cy, 1.0 + .06 * suave(t), borda=40), i, 2026)
         o = janela(i, 160, 256, 20, 12)
         T.penumbra(x, max(janela(i, 64, 152, 16, 16), o), .40)
         T.texto(x, 'A sede parou.', 118, 890, 'jost-300', 54, op=janela(i, 64, 152, 16, 16), esp=.5)
@@ -621,7 +621,7 @@ class Fim(Tomada):
 
     def quadro(self, i):
         x, inf = self.P.quadro(i, self.hora(i), 'inv', 2026, None, tb=2.2, luar=Torre.LUAR, baliza=N.pisca(i, 32, .36), apaga=dict(sede=0, torre=0, poste=1 - passo(i, 0, 22)), vies=.35, estrelas=1.0, giro_ceu=80.0)      # o poste apaga: só a torre fica
-        x = Q.acaba(Q.enquadra(x, .5, .28, 1.06), i, 2026) * (1 - .62 * passo(i, 0, 26))
+        x = Q.acaba(Q.enquadra(x, .5, .28, 1.06, borda=40), i, 2026) * (1 - .62 * passo(i, 0, 26))
         o = janela(i, 6, 124, 18, 18)
         T.centro(x, [('ALTO DE SÃO PEDRO', 'barlow-condensed-300', 96, 420, 11, 1), ('1980 · 1988 · 1998 · 2003 · 2011 · 2026', 'jost-300', 34, 478, 3, .95)], o)
         T.fio(x, T.W / 2 - 260, 512, 520, passo(i, 10, 44), 4, o)

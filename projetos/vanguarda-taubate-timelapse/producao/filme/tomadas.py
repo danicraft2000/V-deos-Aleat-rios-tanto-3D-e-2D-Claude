@@ -259,12 +259,13 @@ class Palco:
 _graos = None
 
 
-def enquadra(x, cx=.5, cy=.5, zoom=1.0, w=1920, h=1080):
-    """recorta/aproxima a placa: zoom 1 = largura inteira."""
+def enquadra(x, cx=.5, cy=.5, zoom=1.0, w=1920, h=1080, borda=4):
+    """recorta/aproxima a placa: zoom 1 = largura inteira.
+    Perto do fim da placa a câmera desacelera (borda = quão tarde) em vez de parar de repente."""
     H, W = x.shape[:2]
     e = max(w / W * zoom, h / H)
-    mx, my = w / (2 * W * e), h / (2 * H * e)                      # nunca passa da borda da placa
-    cx, cy = float(np.clip(cx, mx, 1 - mx)), float(np.clip(cy, my, 1 - my))
+    folga = lambda c, m: float(.5 + (c - .5) / (1 + (abs(c - .5) / max(.5 - m, 1e-6)) ** borda) ** (1 / borda))
+    cx, cy = folga(cx, w / (2 * W * e)), folga(cy, h / (2 * H * e))
     M_ = np.float32([[e, 0, w / 2 - cx * W * e], [0, e, h / 2 - cy * H * e]])
     if e < .80:
         x = cv2.GaussianBlur(x, (0, 0), .35 / e)
