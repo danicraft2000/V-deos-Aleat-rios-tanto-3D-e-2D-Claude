@@ -109,6 +109,7 @@ Mistura a cor medida no vídeo com um metal da mesma cor, que reflete a sala e a
 ## 9. Render e entrega
 
 - Cycles, tela sRGB padrão, OpenImageDenoise.
+- Testado no Blender 4.5.18 LTS e no 5.3.1, com a mesma imagem.
 - Mestre em 3840 × 2160. O Full HD e o 720p saem dele por redução.
 - 182 quadros são únicos. Os quadros 183 a 219 repetem o 182, como no original, e 220 e 221 são pretos.
 

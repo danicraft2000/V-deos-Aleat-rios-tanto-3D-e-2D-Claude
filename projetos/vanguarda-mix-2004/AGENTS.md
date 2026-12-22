@@ -55,7 +55,7 @@ python3 scripts/vm_entrega.py quadros
 
 Dá para usar o módulo `bpy` no lugar do Blender: `python scripts/vm_render.py --blend blend/vanguarda_mix_2004.blend --saida quadros`.
 
-A cena foi montada e testada no Blender 4.5.18 LTS. Os scripts têm caminhos para a API do 5.x, mas isso ainda não foi testado.
+Testado no Blender 4.5.18 LTS e no 5.3.1, abrindo o `.blend` e montando do zero. A imagem é a mesma nos dois. O arquivo do repositório foi salvo no 4.5, que é o mais antigo que abre.
 
 ## Editou um script? Remonte o `.blend`
 
@@ -66,7 +66,7 @@ O `.blend` é gerado por `vm_cena.py`. Uma mudança feita só no `.blend` se per
 1. **Letra I, quadros 7 a 18.** É a pose menos precisa.
 2. **Laterais do 16:9 entre os quadros 50 e 70.** Os reflexos ali são estimados.
 3. **Brilhos em estrela** (quadros 21 a 28, 36 a 42, 54 a 70). Estão nos mapas de reflexo, mais suaves que no vídeo.
-4. **Teste no Blender 5.x** e render por GPU.
+4. **Render por placa de vídeo.** Tudo aqui foi feito no processador. Falta uma opção em `vm_render.py` para usar a GPU.
 
 ## Cuidados
 
