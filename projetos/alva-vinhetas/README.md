@@ -89,6 +89,9 @@ Os vídeos entregues foram renderizados só com processador, em 1440×612 e com 
 ampliados para 1080p. Nos trechos calmos, um quadro sim e um não é criado a partir dos vizinhos. É o que o comando 4K
 acima elimina.
 
+Em qualquer versão, as luzes pequenas e muito desfocadas do fundo (a torcida da Arena e o pisca-pisca distante das Boas
+Festas) não passam pelo render: o acabamento calcula para cada uma o disco que a lente da cena formaria.
+
 ## Como mudar
 
 - **Nome da emissora e assinatura:** `marca.json`. As cenas foram desenhadas para quatro letras com um V, porque é nele que a centelha pousa.
@@ -106,6 +109,6 @@ acima elimina.
 | `nucleo/materiais.py` | metais, madeira, vidro, papel, pedra, porcelana |
 | `nucleo/pecas.py` | formas, a centelha, o título e o voo até o V |
 | `nucleo/texturas.py` | texturas e relevos gerados por conta |
-| `nucleo/pos.py` | acabamento de filme: cor, brilho de lente, halo, raios, neblina e grão |
+| `nucleo/pos.py` | acabamento de filme: cor, brilho de lente, halo, raios, neblina, luzes desfocadas e grão |
 | `nucleo/som.py` | instrumentos, efeitos sonoros, reverberação e masterização |
 | `render.py`, `trilha.py`, `montar.py` | as três etapas: imagem, som e vídeo |

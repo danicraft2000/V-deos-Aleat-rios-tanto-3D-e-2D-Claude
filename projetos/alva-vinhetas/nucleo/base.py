@@ -148,6 +148,7 @@ class Cena:
         self.por_quadro = []        # funções f(t) chamadas antes de cada quadro
         self.centelha = None
         self.usa_neblina = False
+        self.luzinhas = None        # luzes distantes desenhadas no acabamento (ver luzes_ao_longe)
         self.calmos = []            # trechos [(início, fim)] em que basta renderizar um quadro sim, um não
         # ajustes padrão do pós (cada cena muda o que quiser)
         self.pos = dict(exposicao=0.0, bloom=.05, halo=.03, risco=.02, vinheta=.30, contraste=1.24,
@@ -194,6 +195,8 @@ class Cena:
         dado.dof.use_dof = True
         dado.dof.aperture_blades = pas
         dado.dof.aperture_ratio = oval       # bokeh levemente oval, de lente anamórfica
+        if self.luzinhas:
+            self.luzinhas['oval'] = oval
         cam.rotation_mode = 'QUATERNION'
         locs, quats, focos, lentes, fs = [], [], [], [], []
         ant = None
@@ -226,6 +229,18 @@ class Cena:
         return cam
 
     # ---- luzes
+    def luzes_ao_longe(self, pos, cor_, forca, raio, atras, clarao=None, balanco=0):
+        """Pontos de luz pequenos e muito fora de foco. Eles não entram no render, que precisaria de amostras demais:
+        o acabamento desenha para cada um o disco exato que esta lente faria.
+
+        atras: neblina de quem tapa as luzes e neblina do fundo; entre as duas, a luz aparece aos poucos.
+        clarao: instante (s) em que cada ponto dispara um flash, ou -1.
+        balanco: quanto cada ponto oscila para os lados, como um celular na mão."""
+        n = len(pos)
+        col = [np.asarray(pos, float), np.broadcast_to(np.asarray(cor_, float), (n, 3)), np.broadcast_to(np.asarray(forca, float), n)[:, None],
+               np.broadcast_to(np.asarray(raio, float), n)[:, None], np.broadcast_to(np.asarray(-1 if clarao is None else clarao, float), n)[:, None]]
+        self.luzinhas = dict(pontos=np.round(np.concatenate(col, 1), 4).tolist(), atras=list(atras), oval=1.35, balanco=balanco)
+
     def _luz(self, tipo, pos, alvo, energia, cor_, nome):
         l = bpy.data.lights.new(nome or tipo.lower(), tipo)
         l.energy, l.color = energia, tuple(cor_)[:3]
@@ -413,11 +428,12 @@ class Cena:
             fn(f / FPS)
         self.sc.render.filepath = arquivo
         bpy.ops.render.render(write_still=True)
-        dados = {}
+        d = self.cam.data
+        M = self.cam.matrix_world.normalized().inverted()
+        dados = dict(camera=[round(v, 6) for linha in M[:3] for v in linha] + [round(d.lens, 4), round(d.dof.focus_distance, 5), round(d.dof.aperture_fstop, 5)])
         if self.centelha:
             p = self.centelha.raiz.matrix_world.translation
             uv = world_to_camera_view(self.sc, self.cam, p)
-            d = self.cam.data
             dados['centelha'] = [uv.x, 1 - uv.y, uv.z, self.centelha.raio * d.lens / (36 * max(uv.z, .05)),
                                  self.centelha.luz.data.energy / self.centelha.energia]
         return dados

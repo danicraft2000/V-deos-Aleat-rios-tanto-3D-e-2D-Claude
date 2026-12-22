@@ -153,8 +153,12 @@ def montar():
     b = [mt.brilho(f'fundo{i}', cc, f) for i, (cc, f) in enumerate((((1, .60, .26), 20), ((1, .80, .55), 16), ((1, .22, .10), 15), ((.35, .75, .85), 9)))]
     for m in b:
         m.cycles.emission_sampling = 'NONE'
-    fx = r.uniform(-7.5, 7.5, NB)
-    ins = Instancias(c, [esfera(c, .020, m, seg=8) for m in b], np.stack([fx, r.uniform(4.0, 9.5, NB), r.uniform(-1.4, 4.0, NB)], -1), idx=r.choice(4, NB, p=[.52, .24, .15, .09]), esc=r.uniform(.7, 1.2, NB), nome='bokeh')
+    lf = np.stack([r.uniform(-7.5, 7.5, NB), r.uniform(4.0, 9.5, NB), r.uniform(-1.4, 4.0, NB)], -1)
+    tom, tam = r.choice(4, NB, p=[.52, .24, .15, .09]), r.uniform(.7, 1.2, NB)
+    ins = Instancias(c, [esfera(c, .020, m, seg=8) for m in b], lf, idx=tom, esc=tam, nome='bokeh')
+    ins.obj.visible_camera = False                       # nos reflexos são esferas; na lente, discos feitos no acabamento
+    c.luzes_ao_longe(lf, np.array([(1, .60, .26), (1, .80, .55), (1, .22, .10), (.35, .75, .85)])[tom], np.array([20, 16, 15, 9])[tom] * .95 * r.lognormal(0, .55, NB), .020 * tam, (.05, .95))
+    c.usa_neblina = (8, 4, 'LINEAR')
     # o que as letras espelham fica atrás da câmera: uma sala acesa, em faixas macias, e outras luzinhas
     sala = bpy.data.materials.new('sala')
     n = mt.Nos(sala.node_tree)

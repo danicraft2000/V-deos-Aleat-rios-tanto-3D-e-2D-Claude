@@ -90,14 +90,12 @@ def montar():
         fx.location = (x, y - .3, z + .4)
         fx.rotation_euler = (Vector((-x * .12, 3, -1)) - Vector(fx.location)).to_track_quat('-Z', 'Y').to_euler()
         fx.visible_shadow = fx.visible_diffuse = fx.visible_glossy = False
-    # arquibancada com luzes de celular
-    N = 560
-    a = c.rng.uniform(-1, 1, N)
-    f = c.rng.uniform(0, 1, N)
-    cel = mt.brilho('celular', (.80, .90, 1), 10)
-    cel.cycles.emission_sampling = 'NONE'
-    q = placa(c, .105, .105, cel)
-    Instancias(c, [q], np.stack([a * 34, 40 + f * 12 + 9 * (1 - np.abs(a)), 1.2 + f * 5.2], -1), esc=c.rng.uniform(.4, 1.3, N) * (c.rng.random(N) > .35))
+    # arquibancada: luzes de celular e alguns flashes, tudo muito fora de foco
+    N = 330
+    a, f = c.rng.uniform(-1, 1, N), c.rng.uniform(0, 1, N)
+    frio = c.rng.random((N, 1))
+    c.luzes_ao_longe(np.stack([a * 34, 41 + f * 12, .9 + f * 4.6], -1), frio * (.72, .86, 1) + (1 - frio) * (1, .80, .58), 34 * c.rng.lognormal(0, .75, N), .045, (.20, .60),
+                     np.where(c.rng.random(N) < .06, c.rng.uniform(.1, 4.3, N), -1), balanco=.10)
     malha(c, [(-60, 40, .0), (60, 40, .0), (60, 60, 7), (-60, 60, 7)], [(0, 1, 2, 3)], mt.simples('arquib', (.012, .017, .021, 1), .9), 'arquibancada')
     frente = c.area((-4.0, -5.6, 3.6), (0, 0, .7), 0, 1.9, (1, .86, .70))                       # refletor do lado de cá: acende junto com os outros
     c.animar_valor(frente.data, 'energy', lambda t: mix(70, 270, passo(t, .3, 1.5)))

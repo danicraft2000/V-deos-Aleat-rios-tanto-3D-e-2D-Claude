@@ -65,6 +65,58 @@ def _raios(brilho, centro, forca):
     return cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR) * forca
 
 
+def _recorte(neblina, im, r=8, eps=1e-3):
+    """Tira o ruído do passe de neblina seguindo as bordas da imagem (filtro guiado pelas três cores).
+
+    Assim o recorte fica nítido onde o objeto está em foco e macio onde ele está desfocado."""
+    m = lambda x: cv2.blur(x, (2 * r + 1,) * 2, borderType=cv2.BORDER_REFLECT)
+    g = np.log2(1 + 8 * np.clip(im, 0, 90))
+    mg, mn = m(g), m(neblina)
+    b = m(g * neblina[..., None]) - mg * mn[..., None]
+    A = np.empty(neblina.shape + (3, 3), np.float32)
+    for i in range(3):
+        for j in range(i, 3):
+            A[..., i, j] = A[..., j, i] = m(g[..., i] * g[..., j]) - mg[..., i] * mg[..., j] + eps * (i == j)
+    a = np.linalg.solve(A, b[..., None])[..., 0]
+    return (m(a) * g).sum(-1) + m(mn - (a * mg).sum(-1))
+
+
+def luzes_ao_longe(im, neblina, luzes, cam, t=0.0):
+    """Soma os pontos de luz distantes, cada um com o disco de desfoque que a lente faria naquele quadro.
+
+    cam: matriz do mundo para a câmera (12 números), lente em mm, distância do foco e abertura.
+    """
+    h, w = im.shape[:2]
+    P, M = np.asarray(luzes['pontos'], np.float32), np.asarray(cam[:12], np.float32).reshape(3, 4)
+    lente, foco, fstop = cam[12:15]
+    pos_ = P[:, :3].copy()
+    pos_[:, 0] += luzes.get('balanco', 0) * np.sin(t * (2.2 + 1.7 * np.modf(np.arange(len(P)) * .618)[0]) + np.arange(len(P)) * 2.4)
+    q = pos_ @ M[:, :3].T + M[:, 3]
+    P, q = P[q[:, 2] < -.05], q[q[:, 2] < -.05]
+    d, k = -q[:, 2], lente / 36 * w                            # k: distância focal em pixels
+    X, Y = w / 2 + q[:, 0] / d * k, h / 2 - q[:, 1] / d * k
+    ponto = P[:, 7] / d * k
+    R = np.hypot(np.hypot(lente * .0005 / fstop * np.abs(d - foco) / (d * foco) * k, ponto), .9)
+    F = P[:, 6] * ponto ** 2 * luzes['oval'] / R ** 2          # a mesma luz, espalhada pela área do disco
+    F = F * (1 + 40 * np.exp(-np.maximum(t - P[:, 8], 0) / .07) * ((P[:, 8] >= 0) & (t >= P[:, 8])))
+    soma = np.zeros((h, w, 3), np.float32)
+    for x, y, r, f, c in zip(X, Y, R, F, P[:, 3:6]):
+        x0, x1, y0, y1 = int(max(0, x - r - 2)), int(min(w, x + r + 3)), int(max(0, y - r - 2)), int(min(h, y + r + 3))
+        if x0 >= x1 or y0 >= y1:
+            continue
+        dy, dx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        dx, dy = (dx + .5 - x) * luzes['oval'], dy + .5 - y
+        rho = np.hypot(dx, dy)
+        disco = np.clip((r - rho) / 2.0 + .5, 0, 1) * (.78 + .47 * np.minimum(rho / r, 1) ** 4)      # borda um pouco mais clara
+        sx, sy = .30 * r * (x / w - .5) * 2, .30 * r * (y - h / 2) / w * 2                            # longe do centro a lente corta o disco
+        disco *= np.clip((r * 1.04 - np.hypot(dx + sx, dy + sy)) / 1.6 + .5, 0, 1)
+        soma[y0:y1, x0:x1] += disco[..., None] * c * f
+    if neblina is not None:
+        a, b = luzes['atras']
+        soma *= np.clip((_recorte(neblina, im) - a) / (b - a), 0, 1)[..., None]
+    return im + soma
+
+
 def acabar(im, p, t=0.0, dur=1.0, quadro=0, neblina=None, centelha=None, saida=(1920, 1080)):
     """Imagem linear -> quadro final em 8 bits (RGB)."""
     h, w = im.shape[:2]

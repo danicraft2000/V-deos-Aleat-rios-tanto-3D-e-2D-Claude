@@ -84,10 +84,10 @@ class Quadros:
         return soma / peso
 
     def quadro(self, f):
-        """Devolve (imagem linear, neblina, dados da centelha)."""
+        """Devolve (imagem linear, neblina, dados da centelha), já com as luzes distantes, se a cena tiver."""
         q = self.d['quadros']
         if str(f) in q:
-            im, ce = self.limpo(f), q[str(f)].get('centelha')
+            im, ce, cam = self.limpo(f), q[str(f)].get('centelha'), q[str(f)].get('camera')
         else:
             a = max(x for x in self.feitos if x < f)
             b = min(x for x in self.feitos if x > f)
@@ -95,8 +95,13 @@ class Quadros:
             im = .5 * (self.leva(self.limpo(a), .25 * (ba - ab)) + self.leva(self.limpo(b), .25 * (ab - ba)))
             ca, cb = q[str(a)].get('centelha'), q[str(b)].get('centelha')
             ce = [(x + y) / 2 for x, y in zip(ca, cb)] if ca and cb else None
+            ka, kb = q[str(a)].get('camera'), q[str(b)].get('camera')
+            cam = [(x + y) / 2 for x, y in zip(ka, kb)] if ka and kb else None
         lin = np.maximum((np.exp2(im[..., :3]) - 1) / 8, 0)
-        return lin, im[..., 3] if im.shape[2] > 3 else None, ce
+        nb = im[..., 3] if im.shape[2] > 3 else None
+        if self.d.get('luzes') and cam:
+            lin = pos.luzes_ao_longe(lin, nb, self.d['luzes'], cam, f / 24)
+        return lin, nb, ce
 
 
 def montar(num, saida, so=None):

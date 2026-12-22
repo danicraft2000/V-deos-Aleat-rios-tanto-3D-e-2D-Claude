@@ -93,6 +93,8 @@ def main():
                 with quieto():
                     d = c.renderizar_quadro(f, exr)
                 im, nb = pos.ler(exr)
+                if c.luzinhas:
+                    im = pos.luzes_ao_longe(im, nb, c.luzinhas, d['camera'], f / 24)
                 r = pos.acabar(im, c.pos, f / 24, c.dur, f, nb, d.get('centelha'), res)
                 cv2.imwrite(exr[:-4] + '.jpg', r[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 93])
                 os.remove(exr)
@@ -103,7 +105,7 @@ def main():
         arq_dados = os.path.join(pasta, 'dados.json')
         dados = json.load(open(arq_dados)) if os.path.exists(arq_dados) else {}
         fora = set() if a.todos else pulados(c)
-        dados.update(pos=c.pos, dur=c.dur, n=c.n, programa=mod.PROGRAMA, pulados=sorted(fora), quadros=dados.get('quadros', {}))
+        dados.update(pos=c.pos, dur=c.dur, n=c.n, programa=mod.PROGRAMA, pulados=sorted(fora), luzes=c.luzinhas, quadros=dados.get('quadros', {}))
         falta = [f for f in range(c.n) if f not in fora and (str(f) not in dados['quadros'] or not os.path.exists(os.path.join(pasta, f'{f:04d}.exr')))]
         for i, f in enumerate(falta):
             with quieto():
