@@ -14,7 +14,7 @@ Atualizado em 22/12/2026.
 | Metal em 0,5 nas letras MIX | pronto |
 | Render mestre em 4K, 182 quadros | pronto e conferido |
 | Vídeos 4K, Full HD e 720p com áudio | prontos, em `entregas/` |
-| Comparações com o original | vídeos prontos; medição quadro a quadro em andamento |
+| Comparações com o original | prontas; os números estão em `comparacoes/` |
 | Trilha e efeitos definitivos | com o profissional humano; o áudio atual é só referência |
 
 ## Como continuar

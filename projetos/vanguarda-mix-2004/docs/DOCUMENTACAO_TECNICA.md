@@ -114,16 +114,40 @@ Mistura a cor medida no vídeo com um metal da mesma cor, que reflete a sala e a
 
 ## 9. Render e entrega
 
-- Cycles, tela sRGB padrão, OpenImageDenoise.
-- Testado no Blender 4.5.18 LTS e no 5.3.1, com a mesma imagem.
-- Mestre em 3840 × 2160. O Full HD e o 720p saem dele por redução.
+- Cycles, 8 amostras por pixel, tela sRGB padrão, OpenImageDenoise.
+- Mestre em 3840 × 2160, em PNG. O Full HD e o 720p saem dele por redução.
 - 182 quadros são únicos. Os quadros 183 a 219 repetem o 182, como no original, e 220 e 221 são pretos.
+- Tempo: cerca de 2 horas em um processador de 4 núcleos, sem placa de vídeo. O trecho com letras grandes na tela (quadros 49 a 72) leva cerca de 45% a mais por quadro.
+- Os PNG somam 1,1 GB e não ficam no repositório. Para gerar de novo, use os comandos do `AGENTS.md`.
+- Testado no Blender 4.5.18 LTS e no 5.3.1, com a mesma imagem.
 
-## 10. Áudio
+| Vídeo em `entregas/` | Tamanho | Peso |
+|---|---|---|
+| `vanguarda_mix_2004_4K.mp4` | 3840 × 2160 | 31,7 MB |
+| `vanguarda_mix_2004_FullHD.mp4` | 1920 × 1080 | 10,8 MB |
+| `vanguarda_mix_2004_previa_720p.mp4` | 1280 × 720 | 6,0 MB |
+
+Todos têm 221 quadros a 30 por segundo, 7,367 s, em H.264 (CRF 16, BT.709). O áudio é copiado sem recompressão e, decodificado, é idêntico ao do `mix.mp4`.
+
+## 10. Fidelidade medida
+
+Medida no visual de 2004 (`cromado = 0`, `metal_mix = 0`), nos quadros 1 a 219, contra o `mix.mp4`. Os números de cada quadro estão em `comparacoes/metricas.csv`.
+
+| Medida | Média | O que mede |
+|---|---|---|
+| `dif_letras_mediana` | 2,8 de 255 | Cor e reflexo no miolo das letras |
+| `dif_corrigida` | 5,9 de 255 | Imagem toda, já descontado o preto lavado da captura (`dif_media` é a mesma conta sem o desconto: 10,0) |
+| `ssim` | 0,861 | Semelhança de estrutura; 1 seria igual |
+| `correlacao` | 0,974 | Distribuição de claros e escuros; 1 seria igual |
+| `borda_mediana_px` | 2,0 pixels em 960 × 720 | Distância entre contornos, contando também os dos reflexos (`borda_ate_4px`: 76% ficam a até 4 pixels) |
+
+A maior parte da diferença que sobra está nas linhas de contorno: o original é uma captura borrada e comprimida, e a recriação tem chanfros nítidos. O trecho mais difícil vai do quadro 49 ao 72, com as letras mais perto da câmera. O pior quadro é o 57 (`ssim` 0,78), onde o flash ilumina uma área maior do N do que no original.
+
+## 11. Áudio
 
 `audio/trilha_original_sincronia.m4a` é a trilha original sem recompressão, só para sincronia. A trilha definitiva será feita por um profissional humano, sem geração musical por IA.
 
-## 11. Hipóteses e limites conhecidos
+## 12. Hipóteses e limites conhecidos
 
 - **Quadros 1 a 22:** 4 a 10% dos pontos da prata mostram reflexos coloridos que nenhuma letra explica. Deve haver um objeto fora do quadro na cena original. Esses reflexos foram mantidos dentro dos mapas.
 - **Laterais do 16:9:** o vídeo não mostra o que as letras refletem ali. O valor vem das direções vizinhas e é uma estimativa.

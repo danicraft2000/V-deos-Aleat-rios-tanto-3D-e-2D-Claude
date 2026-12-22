@@ -2,6 +2,10 @@
 
 ## 22/12/2026
 
+### Entrega
+- Vídeos finais em 4K, Full HD e 720p, com a trilha original como referência de sincronia.
+- Fidelidade medida quadro a quadro no visual de 2004 (`comparacoes/metricas.csv`).
+
 ### Pedidos do cliente depois do briefing
 - VANGUARDA passou de prata cinza para cromado claro, com sala e janelas refletidas.
 - MIX ganhou metal em 0,5, mantendo a troca de cores do original.

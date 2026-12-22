@@ -14,6 +14,7 @@ import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 K = 1175.215893705505 / 1159.0; CX, CY = 491.95563603013096, 360.3636230757515; N = 221
+PRETO = np.float32([7.2, 11.7, 7.0])      # o preto da captura nao e zero (B, G, R); os campos corrigidos descontam isso
 
 
 def abrir(fonte):
@@ -50,8 +51,9 @@ def ssim(a, b):
 def medir(o, r):
     """o, r: 960x720 BGR, no mesmo enquadramento"""
     m = np.s_[12:708, 28:948]; o, r = o[m], r[m]; o2, r2 = (cv2.GaussianBlur(x, (0, 0), 2.) for x in (o, r)); go, gr = (cv2.cvtColor(x, cv2.COLOR_BGR2GRAY) for x in (o2, r2)); go = np.clip((go.astype(np.float32) - 10) * 255 / 245, 0, 255)
+    d = np.abs(np.clip((o2.astype(np.float32) - PRETO) * 255 / (255 - PRETO), 0, 255) - r2).mean(2); L = cv2.erode((r.max(2) > 14).astype(np.uint8), np.ones((9, 9))) > 0      # L = miolo das letras, sem o contorno
     bo = cv2.Canny(o2, 18, 45) > 0; br = cv2.Canny(r2, 18, 45) > 0; dt = lambda e: cv2.distanceTransform((~e).astype(np.uint8), cv2.DIST_L2, 5); do, dr = dt(bo), dt(br)
-    return dict(ssim=ssim(cv2.resize(go, (460, 348), interpolation=cv2.INTER_AREA), cv2.resize(gr.astype(np.float32), (460, 348), interpolation=cv2.INTER_AREA)), dif_media=float(np.abs(o2.astype(np.float32) - r2).mean()), correlacao=float(np.corrcoef(go.ravel(), gr.ravel())[0, 1]) if go.std() > 1 and gr.std() > 1 else float('nan'),
+    return dict(ssim=ssim(cv2.resize(go, (460, 348), interpolation=cv2.INTER_AREA), cv2.resize(gr.astype(np.float32), (460, 348), interpolation=cv2.INTER_AREA)), dif_media=float(np.abs(o2.astype(np.float32) - r2).mean()), dif_corrigida=float(d.mean()), dif_letras_mediana=float(np.median(d[L])) if L.any() else float('nan'), correlacao=float(np.corrcoef(go.ravel(), gr.ravel())[0, 1]) if go.std() > 1 and gr.std() > 1 else float('nan'),
                 borda_ate_4px=float((do[br] <= 4).mean()) if br.any() else float('nan'), borda_mediana_px=float(np.median(do[br])) if br.any() else float('nan'))
 
 
