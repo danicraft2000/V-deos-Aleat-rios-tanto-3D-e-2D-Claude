@@ -61,7 +61,7 @@ def avaliar(ch, f):
 
 def reduzir(cena, fim_prata=141, fim=182, tol=None):
     """gera o dicionario de chaves: camera (loc, rot), letras prateadas (giro, deslocamento) e MIX (loc, giro)"""
-    T = dict(cam_loc=.003, cam_rot=.06, giro=.35, desl=.004, mix_loc=.0025, mix_giro=.5); T.update(tol or {}); rel = {}; out = dict(camera={}, prata={}, mix={})
+    T = dict(cam_loc=.003, cam_rot=.06, giro=.35, desl=.004, escala=.002, mix_loc=.0025, mix_giro=.5); T.update(tol or {}); rel = {}; out = dict(camera={}, prata={}, mix={})
     def curva(nome, y, t, f1, zero=True):
         f = np.arange(1, f1 + 1); y = np.asarray(y)[1:f1 + 1]
         if np.abs(y - y[-1]).max() < t * .7: ch, e = [[1., float(y[-1]), 0., 0.], [float(f1), float(y[-1]), 0., 0.]], float(np.abs(y - y[-1]).max())
@@ -75,8 +75,9 @@ def reduzir(cena, fim_prata=141, fim=182, tol=None):
         o = out['prata'][L] = dict(pivo=q['pivo'])
         for i, k in enumerate('xyz'):
             o['giro_' + k] = curva(L + '.giro_' + k, np.array(q['ang'])[:, i], T['giro'], fim_prata); o['desl_' + k] = curva(L + '.desl_' + k, np.array(q['desl'])[:, i], T['desl'], fim_prata)
+        if 'escala' in q: o['escala'] = curva(L + '.escala', q['escala'], T['escala'], fim_prata, False)          # so profundidade: ver ferramentas/ajustar_profundidade.py
     for L, q in cena['mix'].items():
-        o = out['mix'][L] = dict(final=q['final'], ordem=q.get('ordem', 'xyz'), lado=q.get('lado', 'dir'))
+        o = out['mix'][L] = dict(final=q['final'], ordem=q.get('ordem', 'xyz'), lado=q.get('lado', 'dir'), escala=q.get('escala', 1.))
         for i, k in enumerate('xyz'):
             e = q.get('ordem', 'xyz')[i]            # angulos na ordem de rotacao -> nome do eixo
             o['loc_' + k] = curva(L + '.loc_' + k, np.array(q['loc'])[:, i], T['mix_loc'], fim, False); o['giro_' + e] = curva(L + '.giro_' + e, np.array(q['ang'])[:, i], T['mix_giro'], fim)

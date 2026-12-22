@@ -1,0 +1,125 @@
+# Documentação técnica: Vanguarda Mix 2004 | Widescreen Remastered
+
+Recriação em 3D da vinheta Vanguarda Mix (Rede Vanguarda, 2004), feita em Blender Cycles e montada direto em 16:9. A referência é o arquivo `mix.mp4` (960 × 720, 30 quadros por segundo, 221 quadros, 7,37 s).
+
+## 1. Decisões que mandam no resto
+
+| Decisão | Motivo |
+|---|---|
+| A cena foi rastreada do vídeo, não animada a olho | Posição e giro das 12 letras e da câmera foram medidos nos 221 quadros |
+| Mesma altura de campo do original, laterais novas | O 16:9 mostra tudo que o 4:3 mostrava, sem esticar nem cortar |
+| Reflexos recuperados do próprio vídeo, um mapa por quadro | É o que dá às letras as cores e os brilhos certos em cada momento |
+| Duas camadas de metal: histórica e cromada | O cliente pediu VANGUARDA em cromado mais claro; a versão de 2004 continua a um controle de distância |
+| Sem desfoque de movimento | O original não tem |
+
+## 2. Controles no Blender
+
+Selecione o objeto `LOGO` e abra Propriedades > Objeto > Propriedades personalizadas.
+
+| Controle | Valor de entrega | O que faz |
+|---|---|---|
+| `cromado` | 1,0 | 0 = prata de 2004, 1 = cromado claro com sala e janelas refletidas |
+| `metal_mix` | 0,5 | 0 = cor de 2004, 0,5 = pedido do cliente, 1 = metal colorido puro |
+
+O objeto `FLASH` tem a propriedade `intensidade`, que comanda a luz e o halo dos 19 disparos.
+
+Outros ajustes ficam no topo dos scripts: `CONTRASTE`, `CLARO`, `OMBRO`, `BASE`, `JANELAS` e `CURVA` em `vm_luz.py`; `CHANFRO` em `vm_cena.py`.
+
+## 3. Tipografia
+
+- Foi enviado um único arquivo de fonte, `ITCAvantGardeStd-Bold`. O briefing fala em comparar dois pesos, mas o segundo não veio. A comparação possível foi medir o Bold contra o vídeo.
+- Medida: distância entre a borda da letra 3D e a borda no vídeo, em 3.124 pontos da pose final. Desvio médio de −0,26 milésimo do corpo da fonte, ou seja, haste 0,2% diferente do Bold. O peso é Bold.
+- V = `V.alt02` (U+E04F). A = `A.alt01` (U+E000). As outras letras usam o desenho normal.
+- A fonte é comercial e não está no repositório. `dados/contornos.json` guarda só o desenho das letras usadas.
+
+## 4. Geometria
+
+- 12 malhas separadas: V, A1, N, G, U, A2, R, D, A3 (prata) e M, I, X (coloridas). A1 é o A de VAN, A2 o de GUAR, A3 o de DA.
+- Profundidade de 0,1115 do corpo da fonte, medida no vídeo.
+- Chanfro por modificador Bevel, editável a qualquer momento.
+- Três materiais por letra: frente e verso, lateral, chanfro.
+- As curvas de origem ficam na coleção `CURVAS_FONTE`.
+
+## 5. Animação
+
+Hierarquia: `LOGO` > letras de prata e `CAMERA`; `CAMERA` > `CTRL_M`, `CTRL_I`, `CTRL_X` > letras do MIX.
+
+| Quadros | O que acontece |
+|---|---|
+| 1 a 57 | A câmera começa atrás do logotipo, com as letras espalhadas, e voa por entre elas |
+| 57 a 141 | Já na frente, a câmera recua enquanto as letras de prata giram até encaixar |
+| 141 | Letras de prata e câmera param |
+| 182 | M, I e X param de girar (cerca de 10° por quadro) |
+| 182 a 219 | Logotipo parado |
+| 220 e 221 | Preto |
+
+São 885 keyframes em curvas Bézier, ajustados sobre a medida quadro a quadro de `dados/cena_densa.json`. A diferença entre as curvas e a medida fica abaixo de 0,8° de giro em quase todos os quadros (pior caso: X, 1,2° no quadro 21).
+
+### Profundidade: o que decide quem passa na frente
+
+Uma letra duas vezes maior e duas vezes mais longe aparece igual na tela. O contorno não resolve essa dúvida, mas a hora em que uma letra cobre a outra resolve. As medidas saíram do próprio vídeo, comparando a profundidade das duas letras no mesmo pixel:
+
+| Letras | Quadros | O que o vídeo mostra | Conclusão |
+|---|---|---|---|
+| I e M | 120, 121, 122 | I escondido, cortado ao meio, livre | I 1,222 vez mais fundo em relação ao M |
+| D e I | 52, 53 | I aparece só na ponta do D | I = 1,00 |
+| D e X | 85 a 91 | X entra no D, com linha de corte visível | X = 1,02 |
+| D e A de "DA" | 62 a 71 | D cobre o A | A 1,12 vez mais fundo só nesse trecho |
+
+Com isso, o M do MIX tem 0,818 do tamanho das outras letras e fica mais perto da câmera. Quem aplica esses valores é `ferramentas/ajustar_profundidade.py`.
+
+## 6. Reflexos
+
+O vídeo mostra que as letras de 2004 usavam reflexo de verdade entre si, somado a um ambiente. O método tem três passos, todos em `ferramentas/recuperar_reflexos.py`:
+
+1. **Amostrar.** Para cada ponto visível, em cada quadro, calcular a direção que ele reflete (9,9 milhões de pontos).
+2. **Mapas.** Anotar a cor do vídeo naquela direção. Sai um panorama por quadro para a prata e dois para o MIX (frente e lateral).
+3. **Refinar.** Renderizar, comparar com o vídeo e somar ao mapa só a diferença.
+
+Erro mediano entre render e vídeo nos pontos medidos, em níveis de 0 a 255:
+
+| Superfície | Antes de refinar | Previsto depois |
+|---|---|---|
+| Prata | 7,5 | 1,2 |
+| MIX, frente | 5,3 | 1,4 |
+| MIX, lateral | 8,5 | 2,5 |
+
+A captura tem o verde 5 níveis acima em todos os tons. Esse desvio foi subtraído, e os cinzas quase sem cor viraram cinza puro.
+
+O reflexo de uma letra na outra é feito com ray tracing pelo grupo de nós `REFLEXO_ENTRE_LETRAS`, que soma o reflexo ao ambiente em vez de substituí-lo.
+
+### Cromado (pedido do cliente)
+
+`texturas/estudio_cromado.exr` é uma sala com janelas gerada por `scripts/gerar_estudio.py`. Até 1,3 ela multiplica o reflexo histórico; acima disso, nas janelas, soma luz. Dá para trocar por qualquer HDRI no nó `Estudio` do World.
+
+### Metal do MIX (pedido do cliente)
+
+Mistura a cor medida no vídeo com um metal da mesma cor, que reflete a sala e as outras letras. A troca de cores é a do original.
+
+## 7. Flash
+
+19 disparos em 74 quadros, com posição e intensidade medidas (`dados/flash.json`). É uma luz pontual real mais um halo em um plano atrás das letras.
+
+## 8. Widescreen
+
+- Distância focal equivalente: 1175,2 px para 720 linhas, o que dá cerca de 34° de campo vertical.
+- Um ponto (x, y) do render em 1280 × 720 corresponde, no original, a `x_ref = (x − 640) × 0,98620 + 491,956` e `y_ref = y + 0,364`.
+- As laterais são a continuação natural da cena: letras que o 4:3 cortava aparecem inteiras.
+
+## 9. Render e entrega
+
+- Cycles, tela sRGB padrão, OpenImageDenoise.
+- Mestre em 3840 × 2160. O Full HD e o 720p saem dele por redução.
+- 182 quadros são únicos. Os quadros 183 a 219 repetem o 182, como no original, e 220 e 221 são pretos.
+
+## 10. Áudio
+
+`audio/trilha_original_sincronia.m4a` é a trilha original sem recompressão, só para sincronia. A trilha definitiva será feita por um profissional humano, sem geração musical por IA.
+
+## 11. Hipóteses e limites conhecidos
+
+- **Quadros 1 a 22:** 4 a 10% dos pontos da prata mostram reflexos coloridos que nenhuma letra explica. Deve haver um objeto fora do quadro na cena original. Esses reflexos foram mantidos dentro dos mapas.
+- **Laterais do 16:9:** o vídeo não mostra o que as letras refletem ali. O valor vem das direções vizinhas e é uma estimativa.
+- **Letra I, quadros 7 a 18:** é a pose menos precisa, com até 8 pixels de diferença. No quadro 18, a ponta de cima aparece um pouco onde o original a esconde atrás do U.
+- **Referência:** é uma captura em baixa resolução ampliada, então a nitidez dos reflexos tem esse teto.
+- **Cromado e metal do MIX** afastam a cor do original de propósito. Para medir fidelidade, renderize com os dois controles em 0.

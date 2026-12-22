@@ -1,4 +1,4 @@
-"""Materiais: prata (metal real, PBR) e MIX (cor animada recuperada do video + verniz com reflexo real)."""
+"""Materiais: prata (metal real, PBR) e MIX (cor animada recuperada do video + metal da mesma cor)."""
 import bpy, os, math
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,7 +34,7 @@ def mapa_animado(nt, pasta, prefixo, x=0, y=0, nome=None):
 
 
 def novo(nome):
-    m = bpy.data.materials.new(nome); m.use_nodes = True; m.node_tree.nodes.clear(); return m, m.node_tree
+    m = bpy.data.materials.new(nome); m.use_nodes = True; m.node_tree.nodes.clear(); m.cycles.emission_sampling = 'NONE'; return m, m.node_tree          # as letras nao iluminam umas as outras por luz direta: so por reflexo (render bem mais rapido)
 
 
 def grupo_reflexo_somado():
@@ -67,32 +67,51 @@ def caixas_de_luz(nt, x=-900, y=500):
     return s
 
 
-def prata(nome, rug=.045, cor=(.97, .975, .985), brilho=0., forca=.30, risco=.02, acetinado=.09, difuso=.15):
-    """cromo escovado: lobulo nitido (espelho) + um pouco de lobulo aberto (acetinado) + micro-riscos"""
-    m, nt = novo(nome); r = riscos(nt); mx = no(nt, 'ShaderNodeMixShader', 550, 0, 'Acetinado'); ac = no(nt, 'ShaderNodeMapRange', 330, 330, 'Quantidade de acetinado'); ac.inputs[3].default_value = acetinado * .15; ac.inputs[4].default_value = acetinado * 1.85; nt.links.new(r, ac.inputs[0]); nt.links.new(ac.outputs[0], mx.inputs[0])
-    bp = no(nt, 'ShaderNodeBump', 0, -420, 'Relevo dos riscos'); bp.inputs['Strength'].default_value = .0015; bp.inputs['Distance'].default_value = .002; nt.links.new(r, bp.inputs['Height'])
-    for i, (nm, q, dq) in enumerate((('Metal nitido', rug, risco), ('Metal acetinado', .32, .06))):
-        p = no(nt, 'ShaderNodeBsdfPrincipled', 200, 100 - 500 * i, nm); p.inputs['Metallic'].default_value = 1; p.inputs['Base Color'].default_value = (*cor, 1); ru = no(nt, 'ShaderNodeMapRange', -200, -200 - 300 * i, 'Rugosidade ' + nm); ru.inputs[3].default_value = q - dq; ru.inputs[4].default_value = q + dq
-        nt.links.new(r, ru.inputs[0]); nt.links.new(ru.outputs[0], p.inputs['Roughness']); nt.links.new(bp.outputs[0], p.inputs['Normal']); nt.links.new(p.outputs[0], mx.inputs[1 + i])
-        if brilho: p.inputs['Emission Color'].default_value = (.95, .97, 1, 1); nt.links.new(mat(nt, 'MULTIPLY', caixas_de_luz(nt), brilho, 0, 400, 'Brilho do chanfro'), p.inputs['Emission Strength'])
-    df = no(nt, 'ShaderNodeBsdfDiffuse', 550, -250, 'Luz direta (flash)'); df.inputs[0].default_value = (difuso, difuso, difuso, 1); sm = no(nt, 'ShaderNodeAddShader', 740, 0); nt.links.new(mx.outputs[0], sm.inputs[0]); nt.links.new(df.outputs[0], sm.inputs[1])
+def prata(nome, rug=.06, cor=(.97, .975, .985), brilho=0., forca=.30, risco=.02, difuso=.15):
+    """cromo polido (PBR metalico) com micro-riscos na rugosidade. A luz direta do flash entra por um difuso que so existe enquanto o flash esta aceso (fora dele so geraria ruido)"""
+    m, nt = novo(nome); r = riscos(nt); p = no(nt, 'ShaderNodeBsdfPrincipled', 200, 100, 'Cromo'); p.inputs['Metallic'].default_value = 1; p.inputs['Base Color'].default_value = (*cor, 1); ru = no(nt, 'ShaderNodeMapRange', -200, -200, 'Rugosidade'); ru.inputs[3].default_value = rug - risco; ru.inputs[4].default_value = rug + risco; nt.links.new(r, ru.inputs[0]); nt.links.new(ru.outputs[0], p.inputs['Roughness'])
+    if brilho: p.inputs['Emission Color'].default_value = (.95, .97, 1, 1); nt.links.new(mat(nt, 'MULTIPLY', caixas_de_luz(nt), brilho, 0, 400, 'Brilho do chanfro'), p.inputs['Emission Strength'])
+    ac = no(nt, 'ShaderNodeValue', 200, -500, 'Flash aceso'); ac.outputs[0].default_value = 1.; cd = no(nt, 'ShaderNodeCombineColor', 380, -450); k = mat(nt, 'MULTIPLY', ac.outputs[0], difuso, 290, -600)
+    for i in range(3): nt.links.new(k, cd.inputs[i])
+    df = no(nt, 'ShaderNodeBsdfDiffuse', 550, -250, 'Luz direta (flash)'); nt.links.new(cd.outputs[0], df.inputs[0]); sm = no(nt, 'ShaderNodeAddShader', 740, 0); nt.links.new(p.outputs[0], sm.inputs[0]); nt.links.new(df.outputs[0], sm.inputs[1])
     saida(nt, sm.outputs[0], forca, 950); return m
 
 
-def colorido(nome, pasta, prefixo, verniz=.02, brilho=0., forca=.45, ganho=1., base=1.):
-    """cor medida no video (mapa de reflexo animado, como o slot Reflection Map do 3D da epoca) + verniz que reflete a cena de verdade"""
-    m, nt = novo(nome); tc = no(nt, 'ShaderNodeTexCoord', -900, 0); t = mapa_animado(nt, pasta, prefixo, -700, 0, 'Cor animada'); nt.links.new(tc.outputs['Reflection'], t.inputs[0])
-    hs = no(nt, 'ShaderNodeHueSaturation', -400, 0, 'Ajuste de cor'); hs.inputs['Saturation'].default_value = 1.; nt.links.new(t.outputs[0], hs.inputs['Color']); em = no(nt, 'ShaderNodeEmission', 0, 100, 'Cor'); nt.links.new(hs.outputs[0], em.inputs[0]); em.inputs[1].default_value = ganho
-    hs.inputs['Value'].default_value = base
+def _espelha(nt, normal, x, y):
+    """direcao refletida pela normal dada (o no Reflection usa sempre a normal da propria superficie)"""
+    ge = no(nt, 'ShaderNodeNewGeometry', x, y); inv = no(nt, 'ShaderNodeVectorMath', x + 180, y, operation='SCALE'); inv.inputs['Scale'].default_value = -1; nt.links.new(ge.outputs['Incoming'], inv.inputs[0]); r = no(nt, 'ShaderNodeVectorMath', x + 360, y, operation='REFLECT'); nt.links.new(inv.outputs[0], r.inputs[0]); nt.links.new(normal, r.inputs[1]); return r.outputs[0]
+
+
+def _cor_do_chanfro(nt):
+    """chanfro das letras do MIX: cor da frente com um pouco da cor da lateral, no mesmo ponto (como uma quina pintada de verdade)"""
+    ge = no(nt, 'ShaderNodeNewGeometry', -2100, 0); ei = no(nt, 'ShaderNodeVectorTransform', -2100, -250, vector_type='NORMAL', convert_from='OBJECT', convert_to='WORLD'); ei.inputs[0].default_value = (0, 0, 1); vm = lambda op, x, y: no(nt, 'ShaderNodeVectorMath', x, y, operation=op); L = nt.links.new
+    dt = vm('DOT_PRODUCT', -1900, -100); L(ge.outputs['Normal'], dt.inputs[0]); L(ei.outputs[0], dt.inputs[1]); sg = mat(nt, 'SIGN', dt.outputs['Value'], None, -1720, -50); fr = vm('SCALE', -1550, -150); L(ei.outputs[0], fr.inputs[0]); L(sg, fr.inputs['Scale'])          # normal da frente (ou do verso)
+    pj = vm('SCALE', -1720, -300); L(ei.outputs[0], pj.inputs[0]); L(dt.outputs['Value'], pj.inputs['Scale']); su = vm('SUBTRACT', -1550, -350); L(ge.outputs['Normal'], su.inputs[0]); L(pj.outputs[0], su.inputs[1]); la = vm('NORMALIZE', -1380, -350); L(su.outputs[0], la.inputs[0])          # normal da lateral
+    A = mapa_animado(nt, 'mix_frente', 'mix_frente', -700, 100, 'Cor da frente'); B = mapa_animado(nt, 'mix_lateral', 'mix_lateral', -700, -200, 'Cor da lateral'); L(_espelha(nt, fr.outputs[0], -1300, 100), A.inputs[0]); L(_espelha(nt, la.outputs[0], -1300, -200), B.inputs[0]); mi = no(nt, 'ShaderNodeMixRGB', -500, 0, 'Frente x lateral'); mi.inputs[0].default_value = .15; L(A.outputs[0], mi.inputs[1]); L(B.outputs[0], mi.inputs[2]); return mi.outputs[0]
+
+
+def _driver(alvo, caminho, ob, prop, expr='v'):
+    dr = alvo.driver_add(caminho).driver; dr.type = 'SCRIPTED'; v = dr.variables.new(); v.name = 'v'; v.targets[0].id = ob; v.targets[0].data_path = '["%s"]' % prop; dr.expression = expr
+
+
+def colorido(nome, logo, pasta, brilho=0., forca=.45, rug=.07, ganho=1.12):
+    """Letras do MIX = cor animada medida no video (mapa de reflexo, como o slot Reflection Map do 3D da epoca) misturada com METAL da mesma cor.
+    LOGO["metal_mix"] controla a mistura: 0 = so a cor de 2004, 0.5 = pedido do cliente, 1 = metal colorido puro. pasta=None: chanfro"""
+    m, nt = novo(nome); L = nt.links.new
+    if pasta: tc = no(nt, 'ShaderNodeTexCoord', -900, 0); t = mapa_animado(nt, pasta, pasta, -700, 0, 'Cor animada'); L(tc.outputs['Reflection'], t.inputs[0]); cor = t.outputs[0]
+    else: cor = _cor_do_chanfro(nt)
+    hs = no(nt, 'ShaderNodeHueSaturation', -400, 0, 'Ajuste de cor'); hs.inputs['Value'].default_value = 1. if pasta else .88; L(cor, hs.inputs['Color']); em = no(nt, 'ShaderNodeEmission', 0, 100, 'Cor de 2004'); em.inputs[1].default_value = ganho; L(hs.outputs[0], em.inputs[0])
     if brilho:
-        c = caixas_de_luz(nt); cl = no(nt, 'ShaderNodeMixRGB', -200, 200, 'Clareia borda', blend_type='MIX'); cl.inputs[2].default_value = (.92, .90, 1., 1); nt.links.new(hs.outputs[0], cl.inputs[1]); nt.links.new(mat(nt, 'MULTIPLY', c, brilho, -350, 350, 'Brilho do chanfro', True), cl.inputs[0]); nt.links.new(cl.outputs[0], em.inputs[0])
-    gl = no(nt, 'ShaderNodeBsdfGlossy', 0, -150, 'Verniz'); ru = no(nt, 'ShaderNodeMapRange', -200, -300); ru.inputs[3].default_value = .03; ru.inputs[4].default_value = .11; nt.links.new(riscos(nt), ru.inputs[0]); nt.links.new(ru.outputs[0], gl.inputs['Roughness'])
-    lw = no(nt, 'ShaderNodeLayerWeight', -200, 450); lw.inputs[0].default_value = .35; k = mat(nt, 'ADD', mat(nt, 'MULTIPLY', lw.outputs['Fresnel'], .28, 0, 450), verniz, 180, 450, 'Forca do verniz', True); mx = no(nt, 'ShaderNodeMixShader', 400, 0); nt.links.new(k, mx.inputs[0]); nt.links.new(em.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); saida(nt, mx.outputs[0], forca); return m
+        c = caixas_de_luz(nt); cl = no(nt, 'ShaderNodeMixRGB', -200, 200, 'Clareia borda', blend_type='MIX'); cl.inputs[2].default_value = (.92, .90, 1., 1); L(hs.outputs[0], cl.inputs[1]); L(mat(nt, 'MULTIPLY', c, brilho, -350, 350, 'Brilho do chanfro', True), cl.inputs[0]); L(cl.outputs[0], em.inputs[0])
+    sp = no(nt, 'ShaderNodeSeparateColor', -400, -300); L(hs.outputs[0], sp.inputs[0]); mxc = mat(nt, 'ADD', mat(nt, 'MAXIMUM', mat(nt, 'MAXIMUM', sp.outputs[0], sp.outputs[1], -230, -300), sp.outputs[2], -80, -300), .02, 60, -300); dv = no(nt, 'ShaderNodeVectorMath', 200, -250, 'Cor pura do metal', operation='DIVIDE'); L(hs.outputs[0], dv.inputs[0]); L(mxc, dv.inputs[1])          # so o matiz: quem da o claro e o escuro e o reflexo
+    p = no(nt, 'ShaderNodeBsdfPrincipled', 380, -150, 'Metal colorido'); p.inputs['Metallic'].default_value = 1; L(dv.outputs[0], p.inputs['Base Color']); ru = no(nt, 'ShaderNodeMapRange', 200, -500, 'Rugosidade'); ru.inputs[3].default_value = rug - .02; ru.inputs[4].default_value = rug + .03; L(riscos(nt), ru.inputs[0]); L(ru.outputs[0], p.inputs['Roughness'])
+    mx = no(nt, 'ShaderNodeMixShader', 680, 0, 'METAL DO MIX'); _driver(mx.inputs[0], 'default_value', logo, 'metal_mix'); L(em.outputs[0], mx.inputs[1]); L(p.outputs[0], mx.inputs[2]); saida(nt, mx.outputs[0], forca); return m
 
 
-def aplicar(objs, prata_letras):
-    P = [prata('PRATA_FRENTE'), prata('PRATA_LATERAL', .035), prata('PRATA_CHANFRO', .06, (.9, .91, .93), .30, .30, .02, .3)]
-    M = [colorido('MIX_FRENTE', 'mix_frente', 'mix_frente'), colorido('MIX_LATERAL', 'mix_lateral', 'mix_lateral'), colorido('MIX_CHANFRO', 'mix_frente', 'mix_frente', .05, .75, base=.7)]
+def aplicar(objs, prata_letras, logo, metal_mix=.5):
+    logo['metal_mix'] = float(metal_mix); logo.id_properties_ui('metal_mix').update(min=0., max=1., description='Metal das letras do MIX: 0 = so a cor de 2004, 1 = metal colorido puro')
+    P = [prata('PRATA_FRENTE'), prata('PRATA_LATERAL', .05), prata('PRATA_CHANFRO', .07, (.9, .91, .93), .30)]
+    M = [colorido('MIX_FRENTE', logo, 'mix_frente'), colorido('MIX_LATERAL', logo, 'mix_lateral'), colorido('MIX_CHANFRO', logo, None, .75)]
     for L, o in objs.items():
         for i, m in enumerate(P if L in prata_letras else M): o.data.materials[i] = m
     v = bpy.data.materials.get('_vazio')

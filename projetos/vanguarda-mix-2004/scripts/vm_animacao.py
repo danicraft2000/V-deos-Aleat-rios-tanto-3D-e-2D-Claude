@@ -55,12 +55,14 @@ def animar(objs, arq, larg=1280):
     for L, d in A['prata'].items():
         o = objs[L]; o.parent = logo; o.delta_location = d['pivo']; o.rotation_mode = 'XYZ'
         for i, e in enumerate('xyz'): aplicar_curva(o, 'location', i, d['desl_' + e], grupo='Deslocamento'); aplicar_curva(o, 'rotation_euler', i, d['giro_' + e], G, grupo='Giro')
+        if 'escala' in d:
+            for i in range(3): aplicar_curva(o, 'scale', i, d['escala'], grupo='Escala (profundidade)')
     c = A['camera']; cam = bpy.data.cameras.new('CAMERA'); co = bpy.data.objects.new('CAMERA', cam); bpy.context.scene.collection.objects.link(co); co.parent = logo; co.rotation_mode = 'XYZ'
     for i, e in enumerate('xyz'): aplicar_curva(co, 'location', i, c['loc_' + e], grupo='Posicao'); aplicar_curva(co, 'rotation_euler', i, c['rot_' + e], G, grupo='Rotacao')
     f720 = c['f'] * c['ay']                                   # distancia focal em pixels para 720 linhas -> mesmo campo VERTICAL do original
     cam.sensor_fit = 'HORIZONTAL'; cam.sensor_width = 36; cam.lens = 36 * f720 / 1280; cam.clip_start = .02; cam.clip_end = 200; ctrl = {}
     for L, d in A['mix'].items():
-        k = vazio('CTRL_' + L, co, .15, 'SPHERE'); ctrl[L] = k; o = objs[L]; o.parent = k; Rf = Matrix(d['final']); giro, fixo = (k, o) if d['lado'] == 'esq' else (o, k)
+        k = vazio('CTRL_' + L, co, .15, 'SPHERE'); k.scale = (d.get('escala', 1.),) * 3; ctrl[L] = k; o = objs[L]; o.parent = k; Rf = Matrix(d['final']); giro, fixo = (k, o) if d['lado'] == 'esq' else (o, k)
         fixo.rotation_mode = 'QUATERNION'; fixo.rotation_quaternion = Rf.to_quaternion(); giro.rotation_mode = d['ordem'].upper()
         for i, e in enumerate('xyz'): aplicar_curva(k, 'location', i, d['loc_' + e], grupo='Posicao'); aplicar_curva(giro, 'rotation_euler', i, d['giro_' + e], G, grupo='Giro')
     bpy.context.scene.camera = co; return logo, co, ctrl

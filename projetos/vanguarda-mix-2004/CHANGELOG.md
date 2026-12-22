@@ -1,0 +1,22 @@
+# Histórico de mudanças
+
+## 22/12/2026
+
+### Pedidos do cliente depois do briefing
+- VANGUARDA passou de prata cinza para cromado claro, com sala e janelas refletidas.
+- MIX ganhou metal em 0,5, mantendo a troca de cores do original.
+
+### Cena
+- 12 letras modeladas a partir da ITC Avant Garde Bold, com V e A especiais.
+- Letras e câmera rastreadas nos 221 quadros e reduzidas a 885 keyframes editáveis.
+- 19 disparos de flash com luz real e halo.
+- Mapas de reflexo recuperados do vídeo, um por quadro, e refinados pela diferença entre render e original.
+
+### Correções
+- O I atravessava o M nos quadros 100 a 137. A profundidade de M, X e do A de "DA" foi medida pelas sobreposições do vídeo e corrigida.
+- Brancos do cromado ganharam uma curva suave: as janelas refletidas mantêm detalhe em vez de virar um chapado.
+- Letra I refeita entre os quadros 1 e 44: estava girada errado.
+- Bolinhas brancas do flash no cromado removidas.
+- Desvio de verde da captura agora é subtraído. A correção antiga deixava o metal rosado.
+- Reflexos entre letras passaram a somar ao ambiente, como no original.
+- Micro-riscos apareciam demais nas faces escuras. Agora só variam a rugosidade.
