@@ -99,6 +99,32 @@ class Tomada:
         if getattr(self, 'P', None):
             self.P.hora = self.hora
 
+    def _pressa(self, i):
+        """0 a 1: quanto os dias estão voando neste quadro (1 = um dia em 24 quadros ou menos)."""
+        return passo(float(self.dias.v[int(np.clip(i, 0, self.n - 1))]), 1 / 60, 1 / 24)
+
+    def clareia(self, i):
+        """noites mais claras quando os dias voam: claro e escuro se alternam sem piscar."""
+        return 1.2 * self._pressa(i) * passo(-self.sol(i)[1], 2, 9)
+
+    def funde(self, i):
+        """dias voando: o quadro soma um pouco dos vizinhos, como uma exposição longa, e o anoitecer fica suave."""
+        c, w = self.__dict__.setdefault('_vizinhos', {}), .25 * self._pressa(i)
+
+        def q(j):
+            j = int(np.clip(j, 0, self.n - 1))
+            if j not in c:
+                c[j] = self._x(j)
+            return c[j]
+        for j in [j for j in c if j < i - 1]:
+            del c[j]
+        a = q(i - 1) if w > 0 else None
+        x = q(i)
+        if w > 0:
+            x = x * (1 - 2 * w) + (a + q(i + 1)) * w
+        c.pop(i - 1, None)
+        return x
+
     @classmethod
     def sol(cls, i):
         """(azimute, elevação) no quadro i: usado também pela trilha sonora."""
@@ -151,7 +177,7 @@ class Cresce(Tomada):
         muda = lambda I, P, r: (.12 + .76 * X.ruido(P[:, 0], P[:, 1], 90, 3) * .6 + .3 * X.ruido(P[:, 0], P[:, 1], 14, 4), np.full(len(I), .10))
         self.m = mapa('W80_88', A, B, X.r_entra(1980, 1988, esp), X.r_sai(sai), muda)
 
-    def quadro(self, i):
+    def _x(self, i):
         p = np.clip((i - 4) / 160, 0, 1)
         nv = self.dias.nuvens(i, .08, .42, 3)
         k = 1 - passo(i, 0, 16)
@@ -165,8 +191,10 @@ class Cresce(Tomada):
             nv.update(bx=v['bx'], by=v['by'])
             f = .5 - abs(i - 7.5) / 16
             nv['cob'] *= 1 - max(0, f) * 1.7                       # o céu limpa por um instante na troca
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=80, lamp=passo(p, .06, .40), topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0)
-        t = i / self.n
+        return self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=80, lamp=passo(p, .06, .40), topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0, vies=self.clareia(i))[0]
+
+    def quadro(self, i):
+        x, p, t = self.funde(i), np.clip((i - 4) / 160, 0, 1), i / self.n
         x = Q.acaba(Q.enquadra(x, .5, .50, 1.055 + .03 * t), i, 1980, 1988, p)
         s = 1 - passo(i, 212, 224)
         T.ano(x, 1980 + 8 * p, 'A torre sobe, o bairro cresce', s, passo(i, 32, 48) * s, 1)
@@ -227,12 +255,14 @@ class Asfalto(Tomada):
             return t, s
         self.m = mapa('A88_98', A, B, X.r_entra(1988, 1998, esp), X.r_sai(sai), muda)
 
-    def quadro(self, i):
+    def _x(self, i):
         p = np.clip((i - 3) / 122, 0, 1)
         nv = self.dias.nuvens(i, .06, .46, 11, 8, (.9, -.5))
         nv.update(vx=nv['vx'] - 1.4, vy=nv['vy'] + 6.8)              # sol na fachada na maior parte dos dias
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1993, nv, masc=aplica(self.m, p), sel='ago', ar=16000, passos=80, baliza=N.pisca(i, 8))
-        t = i / self.n
+        return self.P.quadro(i, self.hora(i), 'ago', 1993, nv, masc=aplica(self.m, p), sel='ago', ar=16000, passos=80, baliza=N.pisca(i, 8), vies=self.clareia(i))[0]
+
+    def quadro(self, i):
+        x, p, t = self.funde(i), np.clip((i - 3) / 122, 0, 1), i / self.n
         x = Q.acaba(Q.enquadra(x, .5, .5, 1.0 + .03 * t), i, 1988, 1998, p)
         T.ano(x, 1988 + 10 * p, 'Asfalto, casas e uma nova placa', janela(i, 4, 160, 8, 8), None, 1)
         return x
@@ -342,13 +372,15 @@ class Obra(Tomada):
             return t, s
         return mapa('reboco_2003', A, B, X.r_entra(2003, 2003, esp), X.r_sai(sai), muda)
 
-    def quadro(self, i):
+    def _x(self, i):
         p = float(np.clip((i - 4) / (self.fim_obra - 4), 0, 1))
         k = 0 if p < self.lim[1] else 1 if p < self.lim[2] else 2
         self._par(k)
         q = (p - self.lim[k]) / (self.lim[k + 1] - self.lim[k])
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2003, self.dias.nuvens(i, .06, .48, 23, 8, (.8, -.6)), masc=aplica(self.m, q), sel='ago', ar=17000, passos=80, baliza=N.pisca(i, 8))
-        t = i / self.n
+        return self.P.quadro(i, self.hora(i), 'ago', 2003, self.dias.nuvens(i, .06, .48, 23, 8, (.8, -.6)), masc=aplica(self.m, q), sel='ago', ar=17000, passos=80, baliza=N.pisca(i, 8), vies=self.clareia(i))[0]
+
+    def quadro(self, i):
+        x, p, t = self.funde(i), float(np.clip((i - 4) / (self.fim_obra - 4), 0, 1)), i / self.n
         x = Q.acaba(Q.enquadra(x, .5 - .035 * suave(t), .5 + .045 * suave(t), 1.0 + .14 * suave(t)), i, 1998, 2003, p)
         o = janela(i, 5, self.n, 10, 8)
         dia = int(np.clip(round(1 + 149 * p), 1, 150))
@@ -398,12 +430,14 @@ class ArcoIris(Tomada):
             return t, s
         self.m = mapa('G03_11', A, B, X.r_entra(2003, 2011, esp), X.r_sai(), muda)
 
-    def quadro(self, i):
+    def _x(self, i):
         p = float(np.clip((i - 82) / 86, 0, 1))
         nv = self.dias.nuvens(i, .08, .36, 31, 7)
         nv.update(vx=nv['vx'] - 13.4, vy=nv['vy'] - 10)            # deslocamento escolhido para a faixa ficar ao sol
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2003, nv, masc=aplica(self.m, p), ar=15000, passos=80)
-        t = i / self.n
+        return self.P.quadro(i, self.hora(i), 'ver', 2003, nv, masc=aplica(self.m, p), ar=15000, passos=80, vies=self.clareia(i))[0]
+
+    def quadro(self, i):
+        x, p, t = self.funde(i), float(np.clip((i - 82) / 86, 0, 1)), i / self.n
         x = Q.acaba(Q.enquadra(x, .455, .50, 1.02 + .10 * suave(t)), i, 2003, 2011, p)
         T.ano(x, 2003 + 8 * p, 'O arco-íris no portão' if i < 92 else 'E as cores se apagam', janela(i, 4, 192, 10, 8), passo(i, 12, 28) * (1 - passo(i, 82, 91)) if i < 92 else passo(i, 93, 104) * (1 - passo(i, 184, 192)), 1)
         return x
@@ -469,14 +503,16 @@ class Abandono(Tomada):
             return .25 + .55 * (.5 * X.ruido(q, P[:, 2] * .3, .7, 3) + .5 * X.ruido(q, P[:, 2] * .5, 3.0, 5)), np.full(len(I), .30)
         self.m = mapa('B11_26', A, B, X.r_entra(2011, 2026, esp), X.r_sai(sai), muda)
 
-    def quadro(self, i):
+    def _x(self, i):
         p = float(np.clip((i - 4) / 124, 0, 1))
         nv = self.dias.nuvens(i, .10, .60, 41, 8)
         f = passo(i, 84, 152)
         nev = dict(ro=.0035 * f, H=30, z0=-3, vx=i * 2.2, vy=i * .9, evo=i * .006, contraste=.75) if f > .01 else None
         nv['cob'] = nv['cob'] * (1 - f) + .60 * f
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2020, nv, masc=aplica(self.m, p), ar=17000 - 5000 * f, passos=80, sel='ver', nev=nev, baliza=N.pisca(i, 8), luz=1.0, apaga=dict(sede=0, torre=0))
-        t = i / self.n
+        return self.P.quadro(i, self.hora(i), 'ver', 2020, nv, masc=aplica(self.m, p), ar=17000 - 5000 * f, passos=80, sel='ver', nev=nev, baliza=N.pisca(i, 8), luz=1.0, apaga=dict(sede=0, torre=0), vies=self.clareia(i))[0]
+
+    def quadro(self, i):
+        x, p, t = self.funde(i), float(np.clip((i - 4) / 124, 0, 1)), i / self.n
         x = Q.acaba(Q.enquadra(x, .52 - .03 * suave(t), .52, 1.06 + .03 * suave(t)), i, 2011, 2026, p)
         T.ano(x, 2019 + 7 * p, 'Portões fechados', janela(i, 4, 160, 10, 8), None, 1)
         return x
