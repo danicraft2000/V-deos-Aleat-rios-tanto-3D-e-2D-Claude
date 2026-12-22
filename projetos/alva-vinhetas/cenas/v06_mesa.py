@@ -13,17 +13,34 @@ LX, LY = 4.6, 2.5
 def montar():
     c = Cena(4.8, 6)
     c.mundo_hdri('interior', .22, 60, (.85, .95, 1.05))
-    plano(c, 24, mt.pedra('ardosia', (.040, .046, .050, 1), (.018, .021, .024, 1), .8, .46, .30, plana=True))
+    pedra = mt.pedra('ardosia', (.040, .046, .050, 1), (.018, .021, .024, 1), .8, .46, .30, plana=True)
+    plano(c, 24, pedra)
+    # pó fino que a peneira deixa na pedra, em volta das letras
+    n = mt.Nos(pedra.node_tree, True)
+    p = pedra.node_tree.nodes['Principled BSDF']
+    v = n.coord()
+    s_ = n('SeparateXYZ', Vector=v)
+    T = n('Value')
+    c.animar_valor(pedra.node_tree, f'nodes["{T.name}"].outputs[0].default_value', lambda t: t)
+    chegou = n.faixa(n.conta('SUBTRACT', T, n.conta('ADD', .02 + .875, n.conta('MULTIPLY', s_.outputs[0], 1.75 / LX))), .05, .75)
+    longe = n.conta('ADD', n.conta('POWER', n.conta('ABSOLUTE', n.conta('DIVIDE', s_.outputs[0], 2.25)), 4.0), n.conta('POWER', n.conta('ABSOLUTE', n.conta('DIVIDE', s_.outputs[1], 1.05)), 2.4))
+    po = n.conta('ADD', n.conta('MULTIPLY', n.faixa(n.tex('grao', v, .33), .52, .70), .8), n.conta('MULTIPLY', n.faixa(n.tex('medio', v, .40), .40, .75), .22))
+    po = n.conta('MULTIPLY', n.conta('MULTIPLY', po, chegou), n.conta('MULTIPLY', n.conta('EXPONENT', n.conta('MULTIPLY', longe, -1.0)), .62))
+    n.poe(p.inputs['Base Color'], n.mistura(po, p.inputs['Base Color'].links[0].from_socket, (.80, .76, .68, 1)))
     # relevo de farinha a partir das letras
     m, ponto_v, base = mascara(FB, FD, NOME, PROGRAMA, 1150, LX, LY, .30, .20)
     H, W = m.shape
     r0 = np.random.default_rng(66)
-    n1 = cv2.GaussianBlur(r0.standard_normal((H, W)).astype(np.float32), (0, 0), 9)
-    n2 = cv2.GaussianBlur(r0.standard_normal((H, W)).astype(np.float32), (0, 0), 2.2)
-    n1, n2 = n1 / n1.std(), n2 / n2.std()
-    corpo = np.clip(cv2.GaussianBlur(m, (0, 0), 5.5) * 1.15 + n2 * .035 - .16, 0, 1)
-    alt = .085 * np.sqrt(corpo) * (1 + .10 * n1) + .0030 * n2 * (corpo > .02)
-    alt = np.where(corpo > .02, alt, -.012)
+    ru = [cv2.GaussianBlur(r0.standard_normal((H, W)).astype(np.float32), (0, 0), q) for q in (13, 5, 2.0, 2.6)]
+    ondas, dunas, fino, torrao = (q / q.std() for q in ru)
+    # farinha solta escorre até uns 45 graus: a altura cresce com a distância da borda, que é irregular
+    d = cv2.distanceTransform((cv2.GaussianBlur(m, (0, 0), 3.0) + .055 * dunas + .03 * fino > .47).astype(np.uint8), cv2.DIST_L2, 5) * LX / W
+    topo = .088 * (1 + .09 * ondas)
+    alt = topo * (1 - np.exp(-1.15 * d / topo))
+    k = np.clip(d / .05, 0, 1)
+    alt = (1 - k) * cv2.GaussianBlur(alt, (0, 0), 1.4) + k * cv2.GaussianBlur(alt, (0, 0), 6)             # crista macia, borda nítida
+    alt += (.0026 * dunas + .0013 * fino + .0046 * np.clip(torrao - 1.7, 0, 1.6)) * np.clip(d / .03, 0, 1)
+    alt = np.where(d > .003, alt, -.012).astype(np.float32)
     xx, yy = (np.arange(W) + .5) / W * LX - LX / 2, LY / 2 - (np.arange(H) + .5) / H * LY
     far, n, p = mt.novo('farinha')
     v = n.coord()
@@ -48,7 +65,11 @@ def montar():
     c.por_quadro.append(cresce)
     # poeira espalhada na pedra + farinha caindo
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+    for q in bm.verts:                                              # torrãozinho irregular, não uma bolinha
+        q.co *= 1 + .26 * math.sin(3.1 * q.co.x + 1) * math.sin(2.7 * q.co.y + 2) + .16 * math.sin(5.3 * q.co.z + 4 * q.co.x)
+    for q in bm.faces:
+        q.smooth = True
     me = bpy.data.meshes.new('grao')
     bm.to_mesh(me)
     bm.free()
@@ -60,13 +81,13 @@ def montar():
     p1[:, 0] += np.cos(ang) * rr
     p1[:, 1] += np.sin(ang) * rr
     t1 = .02 + (p1[:, 0] + LX / 2) / LX * 1.75 + c.rng.uniform(.0, .3, N1)
-    e1 = c.rng.exponential(.0042, N1) + .0022
+    e1 = np.minimum(c.rng.exponential(.0036, N1) + .0018, .017)
     ys, xs_ = np.nonzero(m > .5)
     k = c.rng.integers(0, len(ys), N2)
     alvo = np.stack([xx[xs_[k]] + c.rng.normal(0, .035, N2), yy[ys[k]] + c.rng.normal(0, .035, N2)], -1)
     t2 = .02 + (alvo[:, 0] + LX / 2) / LX * 1.75 + c.rng.uniform(-.05, .5, N2)
     e2 = c.rng.uniform(.0040, .0085, N2)
-    ins = Instancias(c, [c.ligar(me, 'grao')], np.concatenate([p1, np.zeros((N2, 3))]), esc=np.concatenate([e1, e2]))
+    ins = Instancias(c, [c.ligar(me, 'grao')], np.concatenate([p1, np.zeros((N2, 3))]), np.concatenate([c.rng.uniform(0, 6.28, (N1, 3)), np.zeros((N2, 3))]), np.concatenate([e1, e2]))
 
     def cai(t):
         q = t2 - t                                                 # tempo que falta para tocar a mesa
