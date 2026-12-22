@@ -74,7 +74,7 @@ class Dias:
 # ------------------------------------------------------------------ mapas de transição guardados em disco
 def mapa(nome, PA, PB, *args, **k):
     f = os.path.join(M.BUILD, 'placas', f'mapa_{nome}.npz')
-    fontes = [os.path.join(p.raiz, 'idx.npy') for p in (PA, PB)]                                # placa refeita invalida o mapa guardado
+    fontes = [os.path.join(p.raiz, 'idx.npy') for p in (PA, PB)] + [X.__file__, __file__]       # placa refeita ou regra nova invalida o mapa guardado
     if os.path.exists(f) and os.path.getmtime(f) > max(map(os.path.getmtime, fontes)) and os.environ.get('REFAZ_MAPA') != '1':
         d = np.load(f)
         return d['t'].astype(np.float32), d['s'].astype(np.float32)
@@ -236,8 +236,9 @@ class Asfalto(Tomada):
             t[k] = .55 + .25 * np.clip(P[k, 2] / 60, 0, 1)
             k = I == ID['rua']
             t[k] = .20 + .18 * np.clip((P[k, 0] + 60) / 120, 0, 1)
-            k = I == ID['carros']
-            t[k] = .90 + .06 * r[k]
+            q = np.clip((P[:, 0] + 60) / 140, 0, 1)                    # poste e fio novos vêm antes do que está atrás deles, e os velhos saem depois:
+            for a, b in ((ID['postes'], .04), (ID['fios'], .10)):      # assim o recorte fino deles nunca mostra a outra época
+                t[I == a] = b + .16 * q[I == a]
 
         def sai(I, P, r, t):
             t[I == ID['sede']] = .30
@@ -253,7 +254,7 @@ class Asfalto(Tomada):
             k = I == ID['fundo']
             t[k] = .1 + .8 * X.ruido(P[k, 0], P[k, 1], 60, 6)
             return t, s
-        self.m = mapa('A88_98', A, B, X.r_entra(1988, 1998, esp), X.r_sai(sai), muda)
+        self.m = mapa('A88_98', A, B, X.r_entra(1988, 1998, esp), X.r_sai(sai), muda, parede_junto=True)
 
     def _x(self, i):
         p = np.clip((i - 3) / 122, 0, 1)

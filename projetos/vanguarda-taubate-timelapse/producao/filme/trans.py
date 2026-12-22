@@ -56,7 +56,7 @@ def _reduz(T, tipo, h, w, t, suj):
                 t[y, x], suj[y, x] = mn, 1
 
 
-def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, suave=.03):
+def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, suave=.03, parede_junto=False):
     """PA, PB: placas. entra(I, P, r) / sai(I, P, r) / muda(I, P, r) -> instantes 0..1.
     devolve (t, s): instante central e largura da troca por pixel (float32, 1x)."""
     c = lambda P, n: np.load(os.path.join(P.raiz, n + '.npy'), mmap_mode='r')
@@ -102,10 +102,27 @@ def chegada(PA, PB, entra, sai=None, muda=None, luz=(.5, 1.0), tol=.25, seg=70, 
         v = muda(I1[alt], P1[alt], np.zeros(int(alt.sum())))
         t[alt], s[alt] = v[0], v[1]
         mud |= alt
+    # carro: troca junto com o chão em volta, senão a silhueta dele mostraria o chão da outra época.
+    # quem chega aparece um pouco antes de o chão mudar; quem vai embora sai um pouco depois
+    cB = nd.binary_dilation(I1 == ID['carros'], iterations=2) & (suj > 0)
+    cA = nd.binary_dilation(PA.idx == ID['carros'], iterations=2) & (suj > 0) & ~cB
+    for C, pct in ((cB, 20), (cA, 80)):
+        L, _ = nd.label(nd.binary_dilation(C, iterations=1))
+        for k, (ys, xs) in enumerate(nd.find_objects(L), 1):
+            q = (slice(max(0, ys.start - 14), ys.stop + 14), slice(max(0, xs.start - 14), xs.stop + 14))
+            m = L[q] == k
+            anel = nd.binary_dilation(m, iterations=12) & ~m & ~cA[q] & ~cB[q]
+            muda_ = anel & (mud[q] | (suj[q] > 0))
+            if muda_.sum() > .25 * anel.sum():
+                t[q][m & C[q]] = np.percentile(t[q][muda_], pct)
     # luz e sombra em volta do que muda: acompanha o vizinho mais próximo e depois se dilui
     fixo = (suj == 0) & ~mud
     if (suj > 0).any():
         d, (iy, ix) = nd.distance_transform_edt(suj == 0, return_indices=True)
+        if parede_junto:                                           # parede repintada atrás de arame ou grade nova muda junto com eles, senão o contorno deles aparece antes
+            k = mud & np.isin(I1, (ID['sede'], ID['base'], ID['muros']))
+            q = np.clip(d[k] / 24 - .4, 0, 1)
+            t[k] = t[iy[k], ix[k]] * (1 - q) + t[k] * q
         k = np.clip(d / seg, 0, 1)[fixo]
         tv = t[iy[fixo], ix[fixo]]
         t[fixo] = tv * (1 - k) + luz[0] * k
@@ -164,6 +181,9 @@ def r_entra(ya, yb, especial=None, casas=(.03, .95)):
 def r_sai(especial=None):
     def f(I, P, r):
         t = .10 + .75 * r
+        q = np.clip((P[:, 0] + 60) / 140, 0, 1)                    # o sorteio é por pedaço visível: fio fino sumiria tracejado, então sai por posição
+        for a, b in ((ID['postes'], .62), (ID['fios'], .58)):
+            t[I == a] = b + .16 * q[I == a]
         if especial:
             especial(I, P, r, t)
         return np.clip(t, .005, .995)
