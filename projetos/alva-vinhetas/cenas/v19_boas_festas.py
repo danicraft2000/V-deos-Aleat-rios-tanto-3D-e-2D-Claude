@@ -42,7 +42,7 @@ def ramo(c, r, agulha, galho, n=150):
     return o
 
 
-def bola(nome, cor_, rug=.07):
+def bola(nome, cor_, rug=.07, onda=.02, malha_=.8):
     """Vidro soprado espelhado por dentro: metal colorido com verniz por cima."""
     m, n, p = mt.novo(nome)
     v = n.coord()
@@ -50,7 +50,7 @@ def bola(nome, cor_, rug=.07):
     p.inputs['Metallic'].default_value = 1
     n.poe(p.inputs['Roughness'], n.conta('ADD', rug, n.conta('MULTIPLY', n.tex('medio', v, .7), .10)))
     p.inputs['Coat Weight'].default_value, p.inputs['Coat Roughness'].default_value = 1, .015
-    n.poe(p.inputs['Normal'], n.relevo(n.tex('liso', v, .8), .25, .02))
+    n.poe(p.inputs['Normal'], n.relevo(n.tex('liso', v, malha_), .25, onda))
     return m
 
 
@@ -101,7 +101,7 @@ def montar():
     lg = c.area((0, -.35, 2.45), (0, -.1, 0), 0, 6.5, (1, .66, .34), .3)
     c.animar_valor(lg.data, 'energy', lambda t: 46 * passo(t, .1, 2.0))
     # letras penduradas
-    verm = mt.esmalte('coral', cor('#D8432C'), .16, 1.0, .02)
+    verm = bola('vermelho_v', (.84, .050, .030, 1), .06, .085, .17)
     lat = mt.latao(.17)
     corda = mt.simples('corda', (.60, .42, .20, 1), .7)
     xs, L = FB.dispor(NOME)
@@ -132,7 +132,7 @@ def montar():
     pt.location = (0, .24, ALTO)
     tb = caixa(c, (L + .10, .075, .40), mt.madeira('tabuleta', (.50, .29, .135, 1), (.19, .085, .035, 1), 1.1, .5, .12), .016, 3, (0, 0, .10 - ALTO))
     tb.parent = pt
-    rn, _, _ = texto3d(c, FD, PROGRAMA, mt.esmalte('marfim', (.86, .78, .63, 1), .22), .215, .045, .008, largura=L * .90, seg=2)
+    rn, _, _ = texto3d(c, FD, PROGRAMA, lat, .215, .045, .008, largura=L * .90, seg=2)
     rn.parent, rn.location = pt, (0, -.055, .10 + .0925 - ALTO)
     for x in (-L / 2 + .02, L / 2 - .02):
         tubo(c, [(x, .045, .50 - ALTO), (x, .045, 0)], .0085, corda, lados=3).parent = pt
@@ -155,6 +155,19 @@ def montar():
         m.cycles.emission_sampling = 'NONE'
     fx = r.uniform(-7.5, 7.5, NB)
     ins = Instancias(c, [esfera(c, .020, m, seg=8) for m in b], np.stack([fx, r.uniform(4.0, 9.5, NB), r.uniform(-1.4, 4.0, NB)], -1), idx=r.choice(4, NB, p=[.52, .24, .15, .09]), esc=r.uniform(.7, 1.2, NB), nome='bokeh')
+    # o que as letras espelham fica atrás da câmera: uma sala acesa, em faixas macias, e outras luzinhas
+    sala = bpy.data.materials.new('sala')
+    n = mt.Nos(sala.node_tree)
+    sala.node_tree.nodes.clear()
+    uv = n('SeparateXYZ', Vector=n.coord('UV'))
+    faixas = n.conta('ADD', .60, n.conta('MULTIPLY', n.conta('SINE', n.conta('MULTIPLY', uv.outputs[0], 41.0)), .40))
+    n.liga(n('Emission', Color=n.rampa(uv.outputs[1], [(0, (.30, .10, .04)), (.45, (1, .50, .24)), (.75, (1, .80, .58))]), Strength=n.conta('MULTIPLY', faixas, n.faixa(uv.outputs[1], .16, .74, .05, 2.3))), n('OutputMaterial').inputs[0])
+    sala.cycles.emission_sampling = 'NONE'
+    q = placa(c, 16, 6, sala, (0, -13.0, 1.6))
+    q.visible_diffuse = False
+    NF = 110
+    fy = Instancias(c, [esfera(c, .075, m, seg=8) for m in b], np.stack([r.uniform(-7, 7, NF), r.uniform(-12.5, -10.0, NF), r.uniform(-1.5, 4.5, NF)], -1), idx=r.choice(4, NF, p=[.55, .27, .10, .08]), esc=r.uniform(.7, 1.3, NF), nome='reflexo')
+    fy.obj.visible_diffuse = False
     placa(c, 40, 20, mt.simples('noite', (.010, .030, .038, 1), .9), (0, 11, 2))
     c.area((-3.6, -5.2, 3.0), (0, 0, .9), 150, 2.8, (1, .84, .66))
     c.area((4.4, -2.2, 1.4), (0, 0, .9), 62, 1.6, LUZ_FRIA)

@@ -45,9 +45,13 @@ def montar():
     c.area((0, 7.4, 1.0), (0, 0, 1.0), 520, 5, (1, .60, .28))
     # página do livro
     pag = mt.papel('pagina', cor('#F3E8D3'), .0, plana=True)
-    plano(c, 20, pag)
-    vinco = mt.simples('vinco', (.42, .36, .28, 1), .9)
-    malha(c, [(-9, -.262, .003), (9, -.262, .003), (9, -.250, .003), (-9, -.250, .003)], [(0, 1, 2, 3)], vinco)
+    # as duas páginas mergulham na dobra do livro, à frente das letras
+    dobra = -1.02
+    ys = np.unique(np.r_[-10, np.linspace(dobra - .9, dobra + .7, 90), 10])
+    zs = -.17 * np.exp(-np.abs(ys - dobra) / .15) * np.where(np.abs(ys - dobra) < 1.2, 1, 0) + np.where(ys < dobra, .012, 0) * (1 - np.exp(-np.abs(ys - dobra) / .3))
+    faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(ys) - 1)]
+    livro = malha(c, [(x, y, z) for y, z in zip(ys, zs) for x in (-10, 10)], faces, pag, 'livro')
+    livro.data.polygons.foreach_set('use_smooth', [True] * len(faces))
     # letras em papel empilhado: riscos finos nas laterais mostram as folhas coladas
     pl, n, p = mt.novo('empilhado')
     v = n.coord()
@@ -56,6 +60,12 @@ def montar():
     p.inputs['Roughness'].default_value = .9
     n.poe(p.inputs['Normal'], n.relevo(n.conta('ADD', n.conta('MULTIPLY', fio, .7), n.conta('MULTIPLY', n.tex('grao', v, .6), .5)), .30, .008))
     t = Titulo(c, PROGRAMA, pl, mt.papel('base', cor('#E4633F'), 0), mt.papel('nome', cor('#FBF3E2'), 0), prof=.34, chanfro=.008)
+    # atrás da frente creme, duas folhas um pouco maiores fazem contorno, como em arte de papel recortado
+    for desl, y, tom in ((.020, -.125, '#E4633F'), (.040, -.085, '#1F6670')):
+        r_, fs, _ = texto3d(c, FB, NOME, mt.papel('contorno' + tom[1:], cor(tom), 0), 1.0, .032, .003, desloc=desl, seg=1)
+        for o, f in zip(t.letras, fs):
+            f.parent, f.location = o, (0, y, 0)
+        bpy.data.objects.remove(r_)
     for i, o in enumerate(t.letras):
         b = Vector(o.location)
         t0 = .95 + .16 * i
@@ -77,7 +87,7 @@ def montar():
             c.animar(asa, (lambda lado_, fa: lambda u: dict(rot=(lado_ * (.25 + .62 * math.sin(11 * u + fa)), 0, 0)))(lado_, fa))
         c.animar(ave, (lambda x0, y0, z0, vel, fa: lambda u: dict(loc=(x0 + vel * u, y0 + .25 * math.sin(1.2 * u + fa), z0 + .10 * math.sin(11 * u + fa + 2.6) + .16 * math.sin(1.5 * u + fa)),
                                                                    rot=(.10 * math.sin(1.5 * u), 0, .15 * math.sin(1.2 * u + fa))))(x0, y0, z0, vel, fa))
-    c.area((-4.2, -5.2, 4.6), (0, 0, .7), 720, 2.4, (1, .92, .80))
+    c.area((-4.6, -4.6, 4.9), (0, 0, .7), 960, 1.7, (1, .93, .82))
     c.area((5, -3, 2.4), (0, 0, .7), 40, 2, (.60, .84, 1))
     s = Centelha(c, .185, 46)
     s.animar(voo([(0, (.4, 5.1, 1.2)), (1.0, (-.7, 3.2, 1.45)), (1.9, (.4, .95, 1.9))], t.pouso(.185), 2.75))
