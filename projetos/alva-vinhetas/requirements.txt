@@ -1,0 +1,8 @@
+# Python 3.13 (o módulo bpy 5.3 só instala nessa versão)
+bpy==5.3.1
+numpy
+scipy
+opencv-python-headless
+OpenEXR
+fonttools
+mido

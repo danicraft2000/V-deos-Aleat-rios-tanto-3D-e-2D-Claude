@@ -1,0 +1,4 @@
+Copie para esta pasta as suas cópias das fontes (são comerciais e por isso não vão para o repositório):
+
+ITCAvantGardeStd-Bold.ttf   letras da marca ALVA
+ITCAvantGardeStd-Demi.ttf   nomes dos programas
