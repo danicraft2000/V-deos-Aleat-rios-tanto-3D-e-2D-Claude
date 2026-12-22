@@ -59,7 +59,7 @@ def flash(logo, cam, arq, potencia=5.3):
     iv = no(nt, 'ShaderNodeValue', -500, -200, 'Intensidade'); _driver(iv.outputs[0], 'default_value', ob, 'intensidade', 'v'); lum = mat(nt, 'POWER', mat(nt, 'MULTIPLY', e, iv.outputs[0], -50, 0), 2.2, 100, 0, 'Curva de video'); em = no(nt, 'ShaderNodeEmission', 300, 0); em.inputs[0].default_value = (.97, 1., .985, 1); nt.links.new(lum, em.inputs[1]); o = no(nt, 'ShaderNodeOutputMaterial', 500, 0); nt.links.new(em.outputs[0], o.inputs[0]); return ob, hl
 
 
-def compositor(forca=.09, limiar=.85, fim=219):
+def compositor(forca=.16, limiar=.80, fim=219):
     """brilho (bloom) discreto nos pontos claros + corte para preto nos quadros 220-221"""
     sc = bpy.context.scene
     if hasattr(sc, 'compositing_node_group') and not hasattr(sc, 'node_tree'):

@@ -100,7 +100,8 @@ def colorido(nome, logo, pasta, brilho=0., forca=.45, rug=.07, ganho=1.12):
     m, nt = novo(nome); L = nt.links.new
     if pasta: tc = no(nt, 'ShaderNodeTexCoord', -900, 0); t = mapa_animado(nt, pasta, pasta, -700, 0, 'Cor animada'); L(tc.outputs['Reflection'], t.inputs[0]); cor = t.outputs[0]
     else: cor = _cor_do_chanfro(nt)
-    hs = no(nt, 'ShaderNodeHueSaturation', -400, 0, 'Ajuste de cor'); hs.inputs['Value'].default_value = 1. if pasta else .88; L(cor, hs.inputs['Color']); em = no(nt, 'ShaderNodeEmission', 0, 100, 'Cor de 2004'); em.inputs[1].default_value = ganho; L(hs.outputs[0], em.inputs[0])
+    hs = no(nt, 'ShaderNodeHueSaturation', -400, 0, 'Ajuste de cor'); hs.inputs['Value'].default_value = 1. if pasta else .88; L(cor, hs.inputs['Color']); em = no(nt, 'ShaderNodeEmission', 0, 100, 'Cor de 2004'); _driver(em.inputs[1], 'default_value', logo, 'metal_mix', '%g*(1+0.6*v)' % ganho);          # o metal rouba cor onde reflete escuro: a base compensa e o brilho medio continua o de 2004
+    L(hs.outputs[0], em.inputs[0])
     if brilho:
         c = caixas_de_luz(nt); cl = no(nt, 'ShaderNodeMixRGB', -200, 200, 'Clareia borda', blend_type='MIX'); cl.inputs[2].default_value = (.92, .90, 1., 1); L(hs.outputs[0], cl.inputs[1]); L(mat(nt, 'MULTIPLY', c, brilho, -350, 350, 'Brilho do chanfro', True), cl.inputs[0]); L(cl.outputs[0], em.inputs[0])
     sp = no(nt, 'ShaderNodeSeparateColor', -400, -300); L(hs.outputs[0], sp.inputs[0]); mxc = mat(nt, 'ADD', mat(nt, 'MAXIMUM', mat(nt, 'MAXIMUM', sp.outputs[0], sp.outputs[1], -230, -300), sp.outputs[2], -80, -300), .02, 60, -300); dv = no(nt, 'ShaderNodeVectorMath', 200, -250, 'Cor pura do metal', operation='DIVIDE'); L(hs.outputs[0], dv.inputs[0]); L(mxc, dv.inputs[1])          # so o matiz: quem da o claro e o escuro e o reflexo
