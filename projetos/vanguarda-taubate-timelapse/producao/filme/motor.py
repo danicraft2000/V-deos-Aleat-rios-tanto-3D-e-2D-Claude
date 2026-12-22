@@ -258,7 +258,8 @@ class Fundo:
         zen = A.ceu(el, az, np.array([90., 35., 35., 35.]), np.array([0., az, az + 120, az + 240])).mean(0)
         pol = np.asarray(poluicao, np.float32)
         hz = np.exp(-np.maximum(self.el, 0) / 16.0)[..., None]
-        S = S + np.array([2.2e-6, 3.0e-6, 5.2e-6]) + pol * (.10 + hz)
+        ar_noite = np.array([4.6e-6, 7.8e-6, 1.65e-5])
+        S = S + ar_noite + pol * (.10 + hz)
         s = dir_local(az, el)
         if nuv is not None:
             N = Ceu.nuvens(self.D, self.masc, s, passos=passos, sem=sem, **nuv)
@@ -267,7 +268,7 @@ class Fundo:
             sci = sol_alto(el, 8500.0, tb) * ganho_nuv
             d = N[..., 3:4]
             ar = np.exp(-d / 46.0 * np.array([.55, .85, 1.5], np.float32))
-            C = N[..., 1:2] * sc * 2.3 + N[..., 2:3] * (zen * 1.55 + sc * .012 + pol * 1.1) + N[..., 4:5] * sci * 1.9
+            C = N[..., 1:2] * sc * 2.3 + N[..., 2:3] * (zen * 1.55 + sc * .012 + pol * 1.1 + ar_noite * .55) + N[..., 4:5] * sci * 1.9
             S = S * N[..., :1] + C * ar + S * (1 - ar) * (1 - N[..., :1])
             T = N[..., 0]
         else:
@@ -279,7 +280,7 @@ class Fundo:
         if estrelas > 0 and el < -7:
             k = float(np.clip((-7 - el) / 7, 0, 1)) ** 1.5 * estrelas
             e = self.est.desenha(self.cam.proj_dir, self.cam.W, self.cam.H, lst) * 5.5e-5
-            mw = self.est.via_lactea(self.D, lst)[..., None] * np.array([1.0, .92, .86], np.float32) * 1.15e-5
+            mw = self.est.via_lactea(self.D, lst) * 1.15e-5
             mw = cv2.resize(mw.astype(np.float32) * np.clip(self.el / 12, 0, 1)[..., None].astype(np.float32), (self.cam.W, self.cam.H), interpolation=cv2.INTER_LINEAR)
             out += (e + mw) * k * Tg[..., None] ** 2
         # disco do sol
@@ -347,8 +348,19 @@ def sombra_nuvens(P, az, el, nuv):
     return s, float(np.clip(s[P.dist < 300].mean() if (P.dist < 300).any() else 1, 0, 1))
 
 
+def branco(el):
+    """balanço de branco parcial da câmera com o sol baixo (ganho rgb)."""
+    e = [-12, -7, -3.5, -1, .5, 3, 7, 14, 25]
+    return np.array([np.interp(el, e, v) for v in ([1, 1, .93, .84, .82, .87, .94, .98, 1], [1, 1, 1, 1.0, 1.0, 1.0, 1, 1, 1], [1, 1, 1.07, 1.20, 1.26, 1.17, 1.07, 1.02, 1])], np.float32)
+
+
+def realce(el):
+    """filtro graduado: quanto o chão é clareado em relação ao céu quando o sol está baixo."""
+    return float(np.interp(el, [-12, -7, -3, 0, 5, 12, 30], [1.0, 1.25, 1.75, 2.0, 1.62, 1.32, 1.14]))
+
+
 def exposicao(el, noite=0.0, vies=0.0):
     """ganho de exposição ao longo do dia, como o 'holy grail' dos fotógrafos de timelapse."""
     e = [-90, -14, -10, -8, -6, -4.5, -3, -1.5, 0, 2, 5, 10, 20, 40, 90]
-    v = [11.8, 11.8, 11.5, 11.0, 10.1, 9.05, 7.9, 6.85, 5.85, 4.65, 3.80, 3.20, 2.80, 2.60, 2.50]
+    v = [11.8, 11.8, 11.5, 11.0, 10.1, 9.05, 7.9, 6.85, 5.85, 4.65, 3.90, 3.36, 2.98, 2.78, 2.68]
     return 2.0 ** (float(np.interp(el, e, v)) + vies)

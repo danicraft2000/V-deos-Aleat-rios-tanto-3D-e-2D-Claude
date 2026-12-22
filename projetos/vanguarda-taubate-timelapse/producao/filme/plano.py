@@ -29,30 +29,28 @@ def caminho(data, *trechos, elmin=.9):
 
 
 DIA = ('ago', (None, 15.6, 16), (15.9, None, 14))       # dia de agosto, com passo mais fino no fim da tarde
-HEROI = ('ver', (None, 7.4, 4))                         # manhã de verão: sol de frente para a fachada
-# nome: (cena, câmera, [(data, trechos...)...], rebotes, opções)
+# nome: (cena, câmera, [(data, trechos...)...], rebotes, opções). Só as horas que o roteiro usa.
 PLACAS = {
     'W1980': ('c1980', 'W', [('ago', (None, None, 40))], 6, {}),
-    'A2003': ('c2003', 'A', [DIA, HEROI], 6, {}),
-    'B2003': ('c2003', 'B', [('ver', (None, 16.5, 18)), ('ago', (15.0, None, 8))], 5, {}),
-    'A1998': ('c1998', 'A', [DIA, HEROI], 6, {}),
-    'A1988': ('c1988', 'A', [DIA, HEROI], 6, {}),
+    'A2003': ('c2003', 'A', [DIA], 6, {}),
+    'B2003': ('c2003', 'B', [('ver', (None, 15.5, 15), (16.2, None, 10))], 6, {}),
+    'A1998': ('c1998', 'A', [DIA], 6, {}),
+    'A1988': ('c1988', 'A', [DIA], 6, {}),
     'W1988': ('c1988', 'W', [('ago', (None, None, 32))], 6, {}),
-    'B2011': ('c2011', 'B', [('ver', (None, 16.5, 22)), ('ago', (15.0, None, 5))], 5, {}),
-    'A2011': ('c2011', 'A', [DIA, HEROI], 6, {}),
-    'B2026': ('c2026', 'B', [('ver', (None, 16.5, 12))], 4, {}),
-    'A2026': ('c2026', 'A', [('ago', (None, None, 20)), HEROI], 5, {}),
-    'P1998': ('c1998', 'P', [('ver', (None, 9.5, 12))], 3, {'oculta': 'carro_'}),
-    'G2003': ('c2003', 'G', [('ver', (None, 10.0, 12))], 3, {'oculta': 'carro_'}),
-    'G2011': ('c2011', 'G', [('ver', (None, 10.0, 12))], 3, {'oculta': 'carro_'}),
-    'T2026': ('c2026', 'T', [('inv', (14.5, None, 12))], 3, {}),
+    'G2003': ('c2003', 'G', [('ver', (None, 8.8, 8), (9.6, None, 9))], 4, {'oculta': 'carro_'}),
+    'G2011': ('c2011', 'G', [('ver', (None, 8.8, 8), (9.6, None, 9))], 4, {'oculta': 'carro_'}),
+    'B2011': ('c2011', 'B', [('ver', (None, 11.8, 13), (12.6, None, 12))], 6, {}),
+    'T2026': ('c2026', 'T', [('inv', (16.0, None, 9))], 2, {}),
+    'A2026': ('c2026', 'A', [('ago', (None, 9.2, 10))], 2, {}),
+    'B2026': ('c2026', 'B', [('ver', (None, None, 15))], 4, {}),
+    'P1998': ('c1998', 'P', [('ver', (None, 8.8, 10))], 3, {'oculta': 'carro_'}),
+    'A2011': ('c2011', 'A', [('ago', (15.5, None, 18))], 3, {}),
     'A2003bloco': ('c2003bloco', 'A', [('ago', (None, None, 20))], 4, {}),
     'A2003reboco': ('c2003reboco', 'A', [('ago', (None, None, 20))], 4, {}),
-    'W2026': ('c2026', 'W', [('ago', (None, None, 16))], 4, {}),
-    'A1980': ('c1980', 'A', [('ago', (None, None, 16)), HEROI], 4, {}),
-    'W1998': ('c1998', 'W', [('ago', (None, None, 14))], 4, {}),
-    'W2003': ('c2003', 'W', [('ago', (None, None, 14))], 4, {}),
-    'W2011': ('c2011', 'W', [('ago', (None, None, 14))], 4, {}),
+    'W2003': ('c2003', 'W', [('ago', (17.2, None, 2))], 1, {}),
+    'W1998': ('c1998', 'W', [('ago', (16.6, None, 5))], 1, {}),
+    'W2011': ('c2011', 'W', [('ago', (17.2, None, 2))], 1, {}),
+    'W2026': ('c2026', 'W', [('ago', (17.2, None, 2))], 1, {}),
 }
 
 

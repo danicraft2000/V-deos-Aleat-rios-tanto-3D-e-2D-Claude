@@ -90,20 +90,21 @@ class Cidade:
 class Trafego:
     """rastros de faróis e lanternas nas ruas, com oclusão."""
 
-    def __init__(self, cam, P, dens=.25, semente=1, amarelo=.8, passo=26.0, rastro=17.0):
+    def __init__(self, cam, P, dens=.25, semente=1, amarelo=.8, passo=26.0, rastro=27.0):
         self.cam, self.P, self.rng = cam, P, np.random.default_rng(semente)
         self.dens, self.passo, self.rastro = dens, passo, rastro
         self.cor = (1.0, .80 if amarelo > .5 else .92, .52 if amarelo > .5 else .86)
-        self.vivos = []
-        self.quente = False
+        self.vivos, self.semente, self.ult = [], semente, None
         self.m = ((np.abs(P.pos[..., 1] + 18) < 5) | (np.abs(P.pos[..., 0] - 13.26 + .0576 * P.pos[..., 1]) < 4.2)).astype(np.float32) * (P.dist < 250)
 
     def quadro(self, i, f=1.0):
-        if not self.quente:                                        # começa com a rua já em movimento
-            self.quente = True
-            for k in range(9):
+        """o mesmo quadro dá sempre o mesmo trânsito, mesmo renderizando o filme em pedaços."""
+        if self.ult != i - 1:
+            self.rng, self.vivos = np.random.default_rng(self.semente), []
+            for _ in range(9 + i):
                 self._anda(f)
         self._anda(f)
+        self.ult = i
         return self._desenha()
 
     def _anda(self, f):
@@ -117,44 +118,37 @@ class Trafego:
             self.vivos.append([rua, s, -s * r.uniform(120, 145), r.uniform(.8, 1.25), r.uniform(.8, 1.2)])
 
     def _desenha(self):
-        im = np.zeros((self.cam.H, self.cam.W, 3), np.float32)
-        for c in self.vivos:
-            rua, s, p, v, b = c
-            n = 70
+        W, H = self.cam.W, self.cam.H
+        im = np.zeros((H, W, 3), np.float32)
+        for rua, s, p, v, b in self.vivos:
+            n = 90
             t = p + s * np.linspace(0, self.rastro * v, n)
             for lado in (-.58, .58):
                 if rua == 'A':
-                    x, y = t, np.full(n, -18 - s * 1.75 + lado)
-                    dirv = np.array([s, 0, 0.])
+                    x, y, dirv = t, np.full(n, -18 - s * 1.75 + lado), np.array([s, 0, 0.])
                 else:
-                    y, x = t - 14, 13.26 - .0576 * (t - 14) + s * 1.4 + lado
-                    dirv = np.array([-.0576 * s, s, 0.])
+                    y, x, dirv = t - 14, 13.26 - .0576 * (t - 14) + s * 1.4 + lado, np.array([-.0576 * s, s, 0.])
                 for frente in (True, False):
                     L = (2.0 if frente else -2.0) * s
                     q = np.c_[x + (L if rua == 'A' else 0), y + (L if rua == 'B' else 0), cota(x, y) + .06 + (.64 if frente else .78)]
-                    vis = (self.cam.pos - q) @ dirv * (1 if frente else -1)
                     dist = np.linalg.norm(q - self.cam.pos, axis=1)
-                    cosv = np.clip(vis / dist, 0, 1)
+                    cosv = np.clip((self.cam.pos - q) @ dirv * (1 if frente else -1) / dist, 0, 1)
                     cx, cy, pr = self.cam.proj(q)
-                    k = (pr > 1) & (cx > 2) & (cy > 2) & (cx < self.cam.W - 3) & (cy < self.cam.H - 3) & (cosv > .02)
-                    if not k.any():
+                    k = (pr > 1) & (cx > 2) & (cy > 2) & (cx < W - 3) & (cy < H - 3) & (cosv > .02)
+                    if k.sum() < 2:
                         continue
-                    cx, cy, dist, cosv = cx[k], cy[k], dist[k], cosv[k]
-                    ok = dist < self.P.dist[cy.astype(int), cx.astype(int)] + .8
-                    pas = np.hypot(np.gradient(cx), np.gradient(cy)) if len(cx) > 1 else np.ones(1)
-                    I = (26 if frente else 7.5) * b * (.18 + cosv ** 1.5) * np.clip(18 / dist, .10, 1.6) * np.clip(pas, .2, 6) * ok
-                    cor = np.array(self.cor if frente else (1.0, .055, .03))
-                    sg = np.clip(26 / dist, .8, 2.6)
-                    xi, yi = np.floor(cx).astype(int), np.floor(cy).astype(int)
-                    R = 5
-                    for dy in range(-R, R + 1):
-                        for dx in range(-R, R + 1):
-                            w = np.exp(-((xi + dx + .5 - cx) ** 2 + (yi + dy + .5 - cy) ** 2) / (2 * sg * sg)) / (2 * math.pi * sg * sg)
-                            m = w > 1e-4
-                            if m.any():
-                                np.add.at(im, (np.clip(yi[m] + dy, 0, self.cam.H - 1), np.clip(xi[m] + dx, 0, self.cam.W - 1)), (cor * (I * w)[m, None]).astype(np.float32))
-        if im.max() > 0:                                           # clarão no asfalto
-            g = cv2.resize(cv2.GaussianBlur(cv2.resize(im, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA), (0, 0), 9), (self.cam.W, self.cam.H), interpolation=cv2.INTER_LINEAR)
+                    k[k] = dist[k] < self.P.dist[cy[k].astype(int), cx[k].astype(int)] + .8      # atrás de poste ou muro some
+                    I = (5.2 if frente else 1.9) * b * (.16 + cosv ** 1.4) * np.clip(26 / dist, .22, 1.5) * np.linspace(.35, 1, n) ** 1.3
+                    cor = np.array(self.cor if frente else (1.0, .05, .025))
+                    esp = np.clip(self.cam.f * .055 / dist, 1, 5)
+                    pt = np.round(np.c_[cx, cy] * 16).astype(np.int64)
+                    for j in range(n - 1):
+                        if k[j] and k[j + 1]:
+                            c = np.maximum(cor * I[j], im[int(cy[j]), int(cx[j])])
+                            cv2.line(im, tuple(int(v_) for v_ in pt[j]), tuple(int(v_) for v_ in pt[j + 1]), tuple(float(v_) for v_ in c), max(1, int(round(esp[j]))), cv2.LINE_8, 4)
+        if im.max() > 0:                                           # borda macia e clarão no asfalto
+            im = cv2.GaussianBlur(im, (0, 0), 1.0)
+            g = cv2.resize(cv2.GaussianBlur(cv2.resize(im, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA), (0, 0), 9), (W, H), interpolation=cv2.INTER_LINEAR)
             im += g * self.P.albedo * self.m[..., None] * 2.2
         return im
 

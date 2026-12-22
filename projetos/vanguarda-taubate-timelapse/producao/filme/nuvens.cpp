@@ -67,12 +67,14 @@ static inline F bi(const std::vector<F>&T,int n,F x,F y){
 
 struct Par { F base,topo,cob,dens,escala,erosao,vx,vy,evo,cirro,estrato,clima; };   // km; vx,vy,evo = deslocamentos acumulados
 static const F RT=6371.f;
+static inline void torce(F&X,F&Y){                     // gira 35 graus e entorta de leve: sem isso as repetições do ruído viram riscos no horizonte
+  F a=X*.8192f-Y*.5736f+1.5f*sinf(Y*.173f+1.f)+.9f*sinf(X*.117f+2.f), b=X*.5736f+Y*.8192f+1.5f*sinf(X*.151f)+.9f*sinf(Y*.131f+4.f); X=a; Y=b; }
 static inline F dens(const Par&P,F x,F y,F z,bool fino){
   F h=(z-P.base)/(P.topo-P.base); if(h<=0||h>=1) return 0;
   F X=x+P.vx,Y=y+P.vy; F w=bi(CLIMA,NW,X/P.clima,Y/P.clima);
   F c=min(1.f,max(0.f,P.cob+(w-.5f)*1.5f)); if(c<=.001f) return 0;
   F tp=.32f+.68f*w; F hg=sst(0.f,.10f,h)*(1-sst(tp*.35f,tp,h)); hg=hg*(1-P.estrato)+P.estrato*sst(0.f,.25f,h)*(1-sst(.55f,1.f,h));
-  F s=tri(BASE,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo);
+  torce(X,Y); F s=tri(BASE,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo);
   F lim=1-c; if((s+P.erosao*.52f)*hg<lim) return 0;                               // longe de qualquer borda
   F q=h*3.0f<1?h*3.0f:1, tx=X+P.evo*.9f, e=P.escala*.21f;               // detalhes deslocam a superfície: fiapos embaixo, couve-flor em cima
   F n1=tri(DET,ND,tx/e,Y/e,z/e-P.evo*2.2f)-.52f; F k=n1*(2*q-1);
@@ -84,7 +86,7 @@ static inline F dens(const Par&P,F x,F y,F z,bool fino){
 static inline bool perto(const Par&P,F x,F y,F z){       // teste barato: pode haver nuvem aqui?
   F h=(z-P.base)/(P.topo-P.base); if(h<=0||h>=1) return false; F X=x+P.vx,Y=y+P.vy; F w=bi(CLIMA,NW,X/P.clima,Y/P.clima);
   F c=min(1.f,max(0.f,P.cob+(w-.5f)*1.5f)); if(c<=.001f) return false; F tp=.32f+.68f*w; F hg=sst(0.f,.10f,h)*(1-sst(tp*.35f,tp,h)); hg=hg*(1-P.estrato)+P.estrato*sst(0.f,.25f,h)*(1-sst(.55f,1.f,h));
-  return tri(BASE,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo)*hg>1-c-P.erosao*.46f; }
+  torce(X,Y); return tri(BASE,NB,X/P.escala,Y/P.escala,z/(P.escala*.72f)-P.evo)*hg>1-c-P.erosao*.46f; }
 static inline F hg(F c,F g){ F k=1+g*g-2*g*c; return (1-g*g)/(4*PI*k*sqrtf(k)); }
 static inline F entra(F oz,F el,F alt){            // distância (km) até a altitude alt para seno de elevação el
   F r0=RT+oz,r1=RT+alt,b=r0*el,c=r0*r0-r1*r1,d=b*b-c; return d<0?-1:(-b+sqrtf(d)); }

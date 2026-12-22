@@ -81,7 +81,7 @@ class Estrelas:
         az = np.arctan2(-np.sin(H) * np.cos(d), np.sin(d) * math.cos(la) - np.cos(d) * np.cos(H) * math.sin(la))
         return np.degrees(az), np.degrees(el)
 
-    def desenha(self, proj, W, H, lst, lim=7.6, ganho=1.0):
+    def desenha(self, proj, W, H, lst, lim=7.6, ganho=1.0, gama=.42):
         """imagem (H, W, 3) linear das estrelas. proj: função (dir local n x 3) -> x, y, visível."""
         from .atmosfera import dir_local
         k = self.mag < lim
@@ -91,32 +91,89 @@ class Estrelas:
         x, y, v = proj(d)
         v &= (x > 1) & (y > 1) & (x < W - 3) & (y < H - 3)
         x, y = x[v], y[v]
-        ext = np.exp(-.22 / np.maximum(np.sin(np.radians(el[a][v])), .03))
-        f = 10 ** (-.4 * (self.mag[k][a][v] - 1.0)) * ganho * ext
+        ext = np.exp(-.13 / np.maximum(np.sin(np.radians(el[a][v])), .03))
+        f = 10 ** (-.4 * gama * (self.mag[k][a][v] - 1.0)) * ganho * ext       # gama < 1 levanta as estrelas fracas, como em foto de longa exposição
         c = self.cor[k][a][v] * f[:, None]
         im = np.zeros((H, W, 3), np.float32)
-        s = .62 + .55 * np.clip((2.2 - self.mag[k][a][v]) / 3.5, 0, 1)
+        s = .66 + .80 * np.clip((3.6 - self.mag[k][a][v]) / 4.5, 0, 1) ** 1.3
         xi, yi = np.floor(x).astype(int), np.floor(y).astype(int)
-        for dy in range(-1, 3):
-            for dx in range(-1, 3):
-                w = np.exp(-((xi + dx - x) ** 2 + (yi + dy - y) ** 2) / (2 * s * s)) / (2 * math.pi * s * s)
+        for dy in range(-3, 5):
+            for dx in range(-3, 5):
+                w = np.exp(-((xi + dx - x) ** 2 + (yi + dy - y) ** 2) / (2 * s * s))          # valor de pico, não fluxo
                 np.add.at(im, (np.clip(yi + dy, 0, H - 1), np.clip(xi + dx, 0, W - 1)), (c * w[:, None]).astype(np.float32))
         return im
 
     def via_lactea(self, dirs, lst):
-        """brilho da Via Láctea por direção (0..1). dirs em (…,3) no referencial local."""
+        """cor da Via Láctea por direção (…,3). dirs no referencial local."""
+        import cv2
         from .atmosfera import GIRO
         az = 90 - GIRO - np.degrees(np.arctan2(dirs[..., 1], dirs[..., 0]))
         el = np.arcsin(np.clip(dirs[..., 2], -1, 1))
         la, A = math.radians(-23.0361), np.radians(az)
         de = np.arcsin(np.sin(la) * np.sin(el) + np.cos(la) * np.cos(el) * np.cos(A))
         Hh = np.arctan2(-np.sin(A) * np.cos(el), np.sin(el) * math.cos(la) - np.cos(el) * np.cos(A) * math.sin(la))
-        ra = (lst - np.degrees(Hh)) % 360
-        h, w = self.mw.shape[:2]
-        x, y = ra / 360 * w, (90 - np.degrees(de)) / 180 * (h - 1)
-        import cv2
-        m = np.concatenate([self.mw, self.mw[:, :2]], 1)
-        return cv2.remap(m, x.astype(np.float32), y.astype(np.float32), cv2.INTER_LINEAR)
+        ra = np.radians(lst) - Hh
+        # equatorial -> galáctico (J2000)
+        q = np.stack([np.cos(de) * np.cos(ra), np.cos(de) * np.sin(ra), np.sin(de)], -1)
+        g = q @ np.array([[-.0548755604, -.8734370902, -.4838350155], [.4941094279, -.4448296300, .7469822445], [-.8676661490, -.1980763734, .4559837762]]).T
+        l, b = np.degrees(np.arctan2(g[..., 1], g[..., 0])) % 360, np.degrees(np.arcsin(np.clip(g[..., 2], -1, 1)))
+        if Estrelas._tex is None:
+            Estrelas._tex = textura_galactica()
+        T = Estrelas._tex
+        h, w = T.shape[0], T.shape[1] - 2
+        v = cv2.remap(T, (l / 360 * w).astype(np.float32), ((b + 40) / 80 * (h - 1)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        return v
+
+    _tex = None
+
+
+def textura_galactica(W=6144, H=1366, semente=8):
+    """Via Láctea procedural em (longitude, latitude) galácticas: disco, bulbo, nuvens de estrelas, faixa de poeira e nebulosas nas posições reais."""
+    import cv2
+    f = os.path.join(BUILD, 'lut', f'galaxia2_{W}.npy')
+    if os.path.exists(f):
+        return np.load(f).astype(np.float32)
+    r = np.random.default_rng(semente)
+
+    def fbm(cel, oit, ganho=.55):
+        o, a, t = np.zeros((H, W), np.float32), 1.0, 0.0
+        for k in range(oit):
+            c = cel / 2 ** k                                       # graus por célula
+            nx, ny = int(round(360 / c)), int(80 / c) + 3
+            g_ = r.normal(size=(ny, nx)).astype(np.float32)
+            g_ = np.concatenate([g_[:, -3:], g_, g_[:, :3]], 1)
+            m = np.float32([[W / nx, 0, -3 * W / nx], [0, H / (ny - 3), -H / (ny - 3)]])
+            o += a * cv2.warpAffine(g_, m, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+            t += a * a
+            a *= ganho
+        return o / math.sqrt(t)
+    l = np.linspace(0, 360, W, endpoint=False, dtype=np.float32)[None]
+    b = np.linspace(-40, 40, H, dtype=np.float32)[:, None]
+    ll = np.where(l > 180, l - 360, l)
+    G = lambda c, s: np.exp(-(((ll - c + 180) % 360 - 180) / s) ** 2)
+    B = .20 + .80 * G(0, 34) + .32 * G(28, 9) + .30 * G(78, 16) + .34 * G(-73, 13) + .16 * G(-45, 25) + .10 * G(130, 25)
+    sg = 3.3 + 5.8 * G(0, 22)
+    n1, n2 = fbm(9, 7), fbm(3.2, 6)
+    n3 = fbm(1.1, 5)
+    v = B * (.78 * np.exp(-(b + .6) ** 2 / (2 * sg ** 2)) + .22 * np.exp(-np.abs(b) / (1.35 * sg))) * np.exp(.24 * n1 + .22 * n2 + .16 * n3)
+    # poeira: a Grande Fenda, do Cisne ao Centauro, mais filamentos
+    bd = .9 * np.sin(np.radians(ll * 2.1 + 20)) + .9 * fbm(42, 3) + .55 * n1
+    wd = 1.7 + 2.3 * G(20, 26) + 1.0 * G(-40, 30)
+    gr = np.exp(.62 * fbm(7, 8, .62) + .35 * n3)                       # borda fractal da poeira
+    tau = (1.9 * G(16, 44) + 1.2 * G(-32, 34) + .5) * np.exp(-(np.abs(b - bd) / wd) ** 1.7) * gr
+    fil = np.clip(1.15 - np.abs(fbm(11, 8, .6)) * 1.9, 0, None) ** 1.6
+    tau += 1.1 * fil * np.exp(-np.abs(b - 3 * G(8, 40)) / 6.5) * (.35 + G(10, 60))
+    v = v * np.exp(-tau)
+    v *= np.exp(.34 * r.normal(size=v.shape).astype(np.float32))           # estrelas que o olho não separa
+    q = np.clip(G(0, 30) * np.exp(-(b / 11) ** 2) + .25 * tau, 0, 1)[..., None]
+    C = v[..., None] * (np.array([.86, .93, 1.10], np.float32) * (1 - q) + np.array([1.12, .90, .68], np.float32) * q)
+    for lo, la, s, a in ((6.0, -1.2, .55, 1.1), (7.0, -.25, .22, .7), (15.1, -.7, .3, .9), (17.0, .8, .35, .6), (85.2, -.6, 1.0, .5), (78, 2, 1.6, .28), (287.6, -.7, .9, 1.4), (353, .7, .45, .6), (351.2, .7, .4, .6), (206.3, -2.1, .8, .5), (209, -19.4, .6, 1.0)):
+        dl = (l - lo + 180) % 360 - 180
+        C += (a * np.exp(-((dl * np.cos(np.radians(la))) ** 2 + (b - la) ** 2) / (2 * s * s)) * np.exp(.5 * n2))[..., None] * np.array([1.0, .30, .42], np.float32)
+    C = np.concatenate([C, C[:, :2]], 1).astype(np.float32)
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    np.save(f, C.astype(np.float16))
+    return C
 
 
 def prepara_estrelas(json_estrelas, json_mw, saida):
