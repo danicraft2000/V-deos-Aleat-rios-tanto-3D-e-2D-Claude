@@ -124,6 +124,8 @@ class Placa:
         self.R = np.load(os.path.join(self.p, 'rebote.npy')).astype(np.float32)
         self.alfa, self.albedo = self._l('alfa'), self._l('albedo')
         self.dist, self.pos, self.idx = (np.load(os.path.join(self.p, n + '.npy')) for n in ('dist', 'pos1', 'idx1'))
+        import cv2                                                 # as folhas balançam ~1 pixel: o céu vizinho herda a distância delas, senão a borda recebe a névoa do horizonte
+        self.dist = np.where(self.dist > 5e4, cv2.erode(self.dist, np.ones((9, 9), np.uint8)), self.dist)
         f = os.path.join(self.p, 'emissao.npy')
         self.emissao = np.load(f).astype(np.float32) if os.path.exists(f) else None
         self.H, self.W = self.alfa.shape

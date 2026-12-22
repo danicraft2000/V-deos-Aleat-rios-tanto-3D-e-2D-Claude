@@ -244,6 +244,11 @@ class Fundo:
         if alfa is not None:
             a = cv2.erode(cv2.resize(alfa, (self.w, self.h), interpolation=cv2.INTER_AREA), np.ones((3, 3)))
             self.masc = (a < .995).astype(np.uint8)
+        self.mf = self.masc.astype(np.float32)
+        g = cv2.GaussianBlur(self.mf, (0, 0), 2.5)
+        self.mg = np.maximum(g, 1e-3)
+        k = np.nonzero((self.masc == 0) & (g > 2e-3))
+        self.buraco = k if len(k[0]) else None
         self.est = Ceu.Estrelas(os.path.join(AQUI, '..', 'dados'))
         self.col_az = az_el(cam.raios(cam.W, 9)[4])[0]
         self.gx, self.gy = np.meshgrid(np.arange(self.w, dtype=np.float32), np.arange(self.h, dtype=np.float32))
@@ -269,7 +274,7 @@ class Fundo:
             return N
         k = 1 / (1 + c / 150)                                  # dias que voam: rastro longo, mas a nuvem ainda se reconhece
         dx, dy = dx * k, dy * k
-        m = self.masc.astype(np.float32)
+        m = self.mf
         q = np.ascontiguousarray(N[..., :4] * m[..., None])
         o = dict(interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         for f in (1 / 3, 1 / 9, 1 / 27):
@@ -295,6 +300,9 @@ class Fundo:
         s = dir_local(az, el)
         if nuv is not None:
             N = Ceu.nuvens(self.D, self.masc, s, passos=passos, sem=sem, **nuv)
+            if self.buraco is not None:                                 # atrás de folhas e fios: continua a nuvem vizinha (sem isso sobra um contorno claro)
+                y, x = self.buraco
+                N[y, x] = (cv2.GaussianBlur(N * self.mf[..., None], (0, 0), 2.5) / self.mg[..., None])[y, x]
             q = np.ascontiguousarray(N[..., :3])                      # tira o pontilhado sem borrar o contorno: mais forte nas nuvens próximas
             m3, m5 = cv2.medianBlur(q, 3), cv2.medianBlur(q, 5)
             N[..., :3] = m3 + (m5 - m3) * np.clip((self.el - 11) / 12, 0, 1)[..., None].astype(np.float32)
