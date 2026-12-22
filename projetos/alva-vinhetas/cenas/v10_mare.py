@@ -49,8 +49,9 @@ def montar():
     nac, n, p = mt.novo('nacar')
     v = n.coord()
     g = n.tex('medio', n.mapa(v, (1, 1, 2.2)), .30)
-    n.poe(p.inputs['Base Color'], n.mistura(g, (.92, .84, .74, 1), (.74, .74, .72, 1)))
-    p.inputs['Metallic'].default_value = .35
+    veio = n.conta('FRACT', n.conta('ADD', n.conta('ADD', n.conta('MULTIPLY', n.tex('liso', n.mapa(v, (.8, 1, 1.35), rot=(0, .5, 0)), .26), 4.6), n.conta('MULTIPLY', g, .55)), n.conta('MULTIPLY', n('LayerWeight', Blend=.5).outputs['Facing'], 1.6)))
+    n.poe(p.inputs['Base Color'], n.rampa(veio, [(0, (.94, .86, .76)), (.20, (.95, .72, .68)), (.42, (.72, .88, .78)), (.64, (.66, .80, .94)), (.84, (.88, .76, .90)), (1, (.94, .86, .76))]))
+    p.inputs['Metallic'].default_value = .55
     n.poe(p.inputs['Roughness'], n.conta('ADD', .13, n.conta('MULTIPLY', g, .16)))
     n.poe(p.inputs['Thin Film Thickness'], n.conta('ADD', 230, n.conta('MULTIPLY', g, 190)))
     p.inputs['Thin Film IOR'].default_value = 1.42
