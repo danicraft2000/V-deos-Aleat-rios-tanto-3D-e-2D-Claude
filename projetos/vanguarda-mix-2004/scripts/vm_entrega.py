@@ -4,11 +4,19 @@
 
 Sequencia: 1 a 182 renderizados; 183 a 219 repetem o 182 (logotipo parado); 220 e 221 pretos. Total 221 quadros a 30 fps. Precisa de ffmpeg e ffprobe.
 """
-import argparse, json, os, subprocess, sys, tempfile
+import argparse, json, os, shutil, subprocess, sys, tempfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); AUDIO = os.path.join(RAIZ, 'audio', 'trilha_original_sincronia.m4a'); UNICOS, FIM_LOGO, FIM = 182, 219, 221
 
 
 def roda(*c): return subprocess.run(c, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True).stdout
+
+
+def ligar(origem, destino):
+    """link em vez de copia; o Windows costuma barrar o simbolico, entao tenta o fisico e, por ultimo, copia"""
+    for jeito in (os.symlink, os.link, shutil.copyfile):
+        try: return jeito(origem, destino)
+        except OSError: continue
+    sys.exit('Nao consegui preparar o quadro ' + origem)
 
 
 def sequencia(pasta, tmp):
@@ -17,7 +25,7 @@ def sequencia(pasta, tmp):
     tam = {roda('ffprobe', '-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', os.path.join(pasta, 'q%04d.png' % f)).strip() for f in (1, UNICOS // 2, UNICOS)}
     if len(tam) != 1: sys.exit('Quadros de tamanhos diferentes: %s' % tam)
     w, h = map(int, tam.pop().split(',')); preto = os.path.join(tmp, 'preto.png'); roda('ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=%dx%d,format=rgb24' % (w, h), '-frames:v', '1', preto)
-    for f in range(1, FIM + 1): os.symlink(preto if f > FIM_LOGO else os.path.abspath(os.path.join(pasta, 'q%04d.png' % min(f, UNICOS))), os.path.join(tmp, 's%04d.png' % f))
+    for f in range(1, FIM + 1): ligar(preto if f > FIM_LOGO else os.path.abspath(os.path.join(pasta, 'q%04d.png' % min(f, UNICOS))), os.path.join(tmp, 's%04d.png' % f))
     return w, h
 
 
