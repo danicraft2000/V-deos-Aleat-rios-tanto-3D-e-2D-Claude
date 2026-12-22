@@ -131,6 +131,8 @@ class Placa:
         self.H, self.W = self.alfa.shape
         self.telhas = self._telhas()
         self.folhas = self._folhas()
+        self.terra = self._terra()
+        self._poste()
 
     def _folhas(self, s=2.2, k=.36):
         """o redutor de ruído borra folhas miúdas: devolve o contraste pela geometria (folha da frente mais clara, vão mais escuro)."""
@@ -144,6 +146,62 @@ class Placa:
         q = np.clip((a - d) / np.sqrt(np.maximum(g(d * d) / w - a * a, 1e-5) + 1e-4), -2.2, 1.6)
         q -= g(q * m) / w
         return np.where(m > 0, np.exp(k * q), 1).astype(np.float32)[..., None]
+
+    def _poste(self, teto=.0004):
+        """transformador e poste ficam a um metro da lâmpada: segura o brilho deles para não virarem um borrão branco à noite."""
+        import cv2
+        if 'poste' not in self.grupos:
+            return
+        ano = int(''.join(c for c in self.cj['cena'] if c.isdigit())[:4])
+        teto *= {1988: 50, 1998: 64}.get(ano, 74)                  # mesma escala das intensidades de tomadas.NOITE
+        g = self.G[self.grupos.index('poste')]
+        m = cv2.dilate((self.idx == 9).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        v = g[m]
+        l = np.maximum(v.mean(-1, keepdims=True), 1e-9)
+        g[m] = v * np.where(l > teto, (teto + (l - teto) / (1 + (l - teto) / (.8 * teto))) / l, 1)
+
+    def _terra(self, a=-.30, b=.18, perto=95.0):
+        """rua de terra (só na câmera A de 1988): a pista é uma tira com degrau reto na borda. Devolve de onde copiar terra e capim para
+        trocar o degrau por uma transição irregular: (linhas, colunas, peso da terra, amostra da terra, amostra do capim)."""
+        import cv2
+        if self.cj['cam'] != 'A' or not self.cj['cena'].startswith('c1988'):
+            return None
+        e, x0, y0, nx, ny = .05, -75.0, -45.0, 3000, 2400          # mapa do chão com 5 cm por célula: distância até a borda, positiva dentro da rua
+        q = np.zeros((ny, nx), np.uint8)
+        for c in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dados', 'rua_terra.json'))).values():
+            cv2.fillPoly(q, [np.round((np.array(c) - (x0, y0)) / e).astype(np.int32)], 1)
+        sd = (cv2.distanceTransform(q, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - q, cv2.DIST_L2, 5)) * e
+        r, z = np.random.default_rng(5), 0
+        for s, k in ((2.2, .5), (6, .8), (16, 1.0)):                # torrões, tufos e curvas largas
+            n = cv2.GaussianBlur(r.normal(size=(ny, nx)).astype(np.float32), (0, 0), s)
+            z = z + n / n.std() * k
+        z /= z.std()
+        mx, my = ((self.pos[..., i].astype(np.float32) - o) / e for i, o in ((0, x0), (1, y0)))
+        le = lambda f: cv2.remap(f.astype(np.float32), mx, my, cv2.INTER_LINEAR, borderValue=-9)
+        chao = (self.idx == 7) & (self.dist < perto)
+        S, c = np.where(chao, le(sd), 0), chao.astype(np.float32)
+        S = cv2.GaussianBlur(S, (0, 0), 1.6) / np.maximum(cv2.GaussianBlur(c, (0, 0), 1.6), 1e-3)   # atravessa folhas e o vão sob a pista
+        gy, gx = np.gradient(cv2.GaussianBlur(S * c, (0, 0), 3) / np.maximum(cv2.GaussianBlur(c, (0, 0), 3), 1e-3))
+        f = (self.idx == 8).astype(np.float32)
+        solta = (f > 0) & (cv2.blur(f, (7, 7)) < .55) & (np.abs(S) < .35) & (cv2.blur(c, (7, 7)) > .3)   # folha isolada em cima do degrau sai junto
+        y, x = np.where((chao & (np.abs(S) < .80)) | solta)
+        s, gx, gy = S[y, x], gx[y, x], gy[y, x]
+        g2 = np.maximum(gx * gx + gy * gy, 2e-5)
+
+        def vai(alvo, serve):                                      # pixel onde a distância até a borda vale 'alvo'; se cair em outra coisa, tenta mais adiante
+            v, u, ok = y.copy(), x.copy(), np.zeros(len(y), bool)
+            for f in (1, 1.25, 1.6, 2.1, 2.8):
+                d = (alvo - s) * f / g2
+                a, b = (np.clip(np.round(c + d * g), 0, m - 1).astype(np.int32) for c, g, m in ((y, gy, self.H), (x, gx, self.W)))
+                k = ~ok & serve(a, b) & (np.abs(self.dist[a, b] - self.dist[y, x]) < 5)
+                v[k], u[k], ok = a[k], b[k], ok | k
+            return (v, u), ok
+        A, oa = vai(np.where(s < b, 2 * b - s, s), lambda v, u: chao[v, u] & (S[v, u] > b - .03))
+        B, ob = vai(np.where(s > a, 2 * a - s, s), lambda v, u: (self.idx[v, u] == 8) | (chao[v, u] & (S[v, u] < a + .03)))
+        w = np.clip((s + .10 + .13 * le(z)[y, x]) / .16 + .5, 0, 1)
+        w = np.where(oa & ob, w * w * (3 - 2 * w), oa)             # só um lado encontrado: usa ele inteiro
+        ok = oa | ob
+        return y[ok], x[ok], w[ok, None].astype(np.float32), tuple(c[ok] for c in A), tuple(c[ok] for c in B)
 
     def _telhas(self, longe=70.0, sigma=7.0):
         """águas de telhado de fibrocimento distantes: a ondulação fica menor que 3 pixels e vira serrilhado em arcos (moiré)."""
@@ -191,6 +249,9 @@ class Placa:
             L[ys, xs] = q * (1 - m) + e * a * m
         if self.folhas is not None:
             L *= self.folhas
+        if self.terra is not None:
+            y, x, w, a, b = self.terra
+            L[y, x] = L[a] * w + L[b] * (1 - w)
         return L
 
     def _l(self, n):
