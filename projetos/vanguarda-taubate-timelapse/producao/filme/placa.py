@@ -41,6 +41,27 @@ def _amplia(q, al, nm, d):
     return np.clip(q, 0, 6e4).astype(np.float16)
 
 
+def geometria(pasta):
+    """distância, posição e índice em 1x. Nas bordas vale a distância do objeto, não a do céu atrás (senão a névoa apaga fios e galhos finos)."""
+    import cv2
+    sai = os.path.join(pasta, 'limpa')
+    P, I = np.load(os.path.join(pasta, 'pos.npy'), mmap_mode='r'), np.load(os.path.join(pasta, 'idx.npy'), mmap_mode='r')
+    cam = np.array(json.load(open(os.path.join(pasta, 'camera.json')))['pos'], np.float32)
+    h, w = I.shape[0] // 2, I.shape[1] // 2
+    I2, P2 = np.asarray(I[:2 * h, :2 * w]), P[:2 * h, :2 * w]
+    D = np.linalg.norm(P2 - cam, axis=-1)
+    ob = (I2 != 0) | (np.abs(P2).sum(-1) > 1e-6)
+    T = np.where(ob, np.exp(-D / 9000.0), 0).reshape(h, 2, w, 2).sum((1, 3))
+    n = ob.reshape(h, 2, w, 2).sum((1, 3))
+    d = np.where(n > 0, -9000.0 * np.log(np.maximum(T / np.maximum(n, 1), 1e-6)), 6e4).astype(np.float32)
+    al = np.load(os.path.join(sai, 'alfa.npy')).astype(np.float32)
+    viz = cv2.erode(d, np.ones((5, 5), np.uint8))
+    d = np.where((n == 0) & (al > .004), viz, d)
+    np.save(os.path.join(sai, 'dist.npy'), d.astype(np.float32))
+    np.save(os.path.join(sai, 'pos1.npy'), np.ascontiguousarray(P2[::2, ::2]).astype(np.float32))
+    np.save(os.path.join(sai, 'idx1.npy'), np.ascontiguousarray(I2[::2, ::2]))
+
+
 def limpa(pasta):
     """tira o ruído de cada grupo com albedo e normal pré-filtrados e grava em float16."""
     import pyoidn
@@ -74,24 +95,14 @@ def limpa(pasta):
         q = np.load(f, mmap_mode='r')
         o = np.lib.format.open_memmap(os.path.join(sai, 'direto.npy'), 'w+', np.float16, q.shape)
         for i in range(len(q)):
-            o[i] = np.clip(d(q[i].astype(np.float32), al, nm, aux=True, q='balanced'), 0, 6e4)
+            o[i] = np.clip(d(q[i].astype(np.float32), al, nm, aux=True, q='fast'), 0, 6e4)
         o.flush()
         del q, o
         os.remove(f)
     r = np.load(os.path.join(pasta, 'rebote_bruto.npy'), mmap_mode='r')
     np.save(os.path.join(sai, 'rebote.npy'), np.stack([_amplia(q.astype(np.float32), al, nm, d) for q in r]))
     os.remove(os.path.join(pasta, 'rebote_bruto.npy'))
-    # dados em 1x: distância efetiva (média da transmitância nos 4 subpixels), posição e índice
-    P, I = np.load(os.path.join(pasta, 'pos.npy'), mmap_mode='r'), np.load(os.path.join(pasta, 'idx.npy'), mmap_mode='r')
-    cam = np.array(json.load(open(os.path.join(pasta, 'camera.json')))['pos'], np.float32)
-    D = np.linalg.norm(P - cam, axis=-1)
-    D[I == 0] = np.where(np.abs(P[I == 0]).sum(-1) < 1e-6, 6e4, D[I == 0])
-    T = np.exp(-D / 9000.0)
-    h, w = D.shape[0] // 2, D.shape[1] // 2
-    T = T[:2 * h, :2 * w].reshape(h, 2, w, 2).mean((1, 3))
-    np.save(os.path.join(sai, 'dist.npy'), (-9000.0 * np.log(np.maximum(T, 1e-6))).astype(np.float32))
-    np.save(os.path.join(sai, 'pos1.npy'), np.ascontiguousarray(P[:2 * h:2, :2 * w:2]).astype(np.float32))
-    np.save(os.path.join(sai, 'idx1.npy'), np.ascontiguousarray(I[:2 * h:2, :2 * w:2]))
+    geometria(pasta)
     print('LIMPA', pasta, grupos, 'rebotes', len(r), flush=True)
 
 

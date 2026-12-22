@@ -130,7 +130,7 @@ class Estrelas:
 def textura_galactica(W=6144, H=1366, semente=8):
     """Via Láctea procedural em (longitude, latitude) galácticas: disco, bulbo, nuvens de estrelas, faixa de poeira e nebulosas nas posições reais."""
     import cv2
-    f = os.path.join(BUILD, 'lut', f'galaxia2_{W}.npy')
+    f = os.path.join(BUILD, 'lut', f'galaxia3_{W}.npy')
     if os.path.exists(f):
         return np.load(f).astype(np.float32)
     r = np.random.default_rng(semente)
@@ -167,7 +167,7 @@ def textura_galactica(W=6144, H=1366, semente=8):
     v *= np.exp(.34 * r.normal(size=v.shape).astype(np.float32))           # estrelas que o olho não separa
     q = np.clip(G(0, 30) * np.exp(-(b / 11) ** 2) + .25 * tau, 0, 1)[..., None]
     C = v[..., None] * (np.array([.86, .93, 1.10], np.float32) * (1 - q) + np.array([1.12, .90, .68], np.float32) * q)
-    for lo, la, s, a in ((6.0, -1.2, .55, 1.1), (7.0, -.25, .22, .7), (15.1, -.7, .3, .9), (17.0, .8, .35, .6), (85.2, -.6, 1.0, .5), (78, 2, 1.6, .28), (287.6, -.7, .9, 1.4), (353, .7, .45, .6), (351.2, .7, .4, .6), (206.3, -2.1, .8, .5), (209, -19.4, .6, 1.0)):
+    for lo, la, s, a in ((6.0, -1.2, .55, 1.1), (7.0, -.25, .22, .7), (15.1, -.7, .3, .9), (17.0, .8, .35, .6), (85.2, -.6, .8, .16), (78, 2, 1.6, .10), (287.6, -.7, .9, 1.4), (353, .7, .45, .6), (351.2, .7, .4, .6), (206.3, -2.1, .8, .5), (209, -19.4, .6, 1.0)):
         dl = (l - lo + 180) % 360 - 180
         C += (a * np.exp(-((dl * np.cos(np.radians(la))) ** 2 + (b - la) ** 2) / (2 * s * s)) * np.exp(.5 * n2))[..., None] * np.array([1.0, .30, .42], np.float32)
     C = np.concatenate([C, C[:, :2]], 1).astype(np.float32)

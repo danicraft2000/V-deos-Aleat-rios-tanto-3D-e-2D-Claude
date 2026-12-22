@@ -18,11 +18,11 @@ AMAREL = np.array([1.0, .62, .30])
 # intensidade das luzes da noite por época (multiplica os grupos das placas)
 NOITE = {
     1980: dict(casas=1 / 480),
-    1988: dict(poste=1 / 50, sede=1 / 80, torre=1 / 130, baliza=.35, baliza2=.35, casas=1 / 60),
-    1998: dict(poste=1 / 64, sede=1 / 85, torre=1 / 120, baliza=.35, baliza2=.35, casas=1 / 60),
-    2003: dict(poste=1 / 74, sede=1 / 82, torre=1 / 100, baliza=.35, baliza2=.35, casas=1 / 60),
-    2011: dict(poste=1 / 74, sede=1 / 90, torre=1 / 110, baliza=.35, baliza2=.35, casas=1 / 60),
-    2026: dict(poste=1 / 80, baliza=.35, baliza2=.35, casas=1 / 75),
+    1988: dict(poste=1 / 50, sede=1 / 80, torre=1 / 130, baliza=.14, baliza2=.14, casas=1 / 60),
+    1998: dict(poste=1 / 64, sede=1 / 85, torre=1 / 120, baliza=.14, baliza2=.14, casas=1 / 60),
+    2003: dict(poste=1 / 74, sede=1 / 82, torre=1 / 100, baliza=.14, baliza2=.14, casas=1 / 60),
+    2011: dict(poste=1 / 74, sede=1 / 90, torre=1 / 110, baliza=.14, baliza2=.14, casas=1 / 60),
+    2026: dict(poste=1 / 80, baliza=.14, baliza2=.14, casas=1 / 75),
 }
 POLUI = {1980: .25, 1988: .5, 1998: .9, 2003: 1.1, 2011: 1.25, 2026: 1.5}
 
@@ -30,7 +30,7 @@ POLUI = {1980: .25, 1988: .5, 1998: .9, 2003: 1.1, 2011: 1.25, 2026: 1.5}
 class Palco:
     """uma câmera com as placas de uma ou mais épocas."""
 
-    def __init__(self, *nomes, esc_ceu=.45, trafego=0.0, cidade=True):
+    def __init__(self, *nomes, esc_ceu=.60, trafego=0.0, cidade=True):
         self.P = {n: Placa(os.path.join(PLACAS, n)) for n in nomes}
         self.nomes = nomes
         p0 = self.P[nomes[0]]
@@ -56,7 +56,7 @@ class Palco:
         return cv2.remap(L, self.gx + q[0], self.gy + q[1], **k), cv2.remap(a, self.gx + q[0], self.gy + q[1], **k)
 
     def quadro(self, i, h, data='ago', ano=2003, nuv=None, tb=2.0, cob=None, luz=1.0, apaga=None, masc=None, sel=None, baliza=None, topo=1.0, vies=0.0,
-               ar=17000.0, nev=None, vento=.8, ganho_nuv=1.0, escuro=False, brilho=.055, estrelas=1.0, sol=None, passos=90, acende=(-.8, -4.2), forca_sol=1.0, trafego=1.0, luar=0.0, giro_ceu=0.0, lamp=None):
+               ar=17000.0, nev=None, vento=.8, ganho_nuv=1.0, escuro=False, brilho=.055, estrelas=1.0, sol=None, passos=100, acende=(-.8, -4.2), forca_sol=1.0, trafego=1.0, luar=0.0, giro_ceu=0.0, lamp=None):
         """compõe um quadro HDR revelado (placa inteira, espaço de tela)."""
         cam, F = self.cam, self.fundo
         m, d = DATAS[data]
@@ -117,7 +117,7 @@ class Palco:
         S, Tg, disco = F.desenha(az, el, nuv, tb=tb, lst=lst, estrelas=0, poluicao=pol, sem=i, passos=passos, ganho_nuv=ganho_nuv)
         if estrelas > 0 and el < -6:
             k = float(np.clip((-6.5 - el) / 7.5, 0, 1)) ** 1.4 * estrelas / ev
-            e = F.est.desenha(cam.proj_dir, cam.W, cam.H, lst + giro_ceu) * 1.7
+            e = F.est.desenha(cam.proj_dir, cam.W, cam.H, lst + giro_ceu) * 2.3
             mw = F.est.via_lactea(F.D, lst + giro_ceu) * .22
             mw = cv2.resize(mw.astype(np.float32) * np.clip(F.el / 14, 0, 1)[..., None].astype(np.float32), (cam.W, cam.H), interpolation=cv2.INTER_LINEAR)
             S += (e + mw) * k * Tg[..., None] ** 2
@@ -197,12 +197,13 @@ PELICULA = {   # (sombras rgb, altas rgb, saturação, contraste)
 }
 
 
-def acaba(x, i, ano=2003, anoB=None, mix=0.0, grao=.014, vinheta=.20):
+def acaba(x, i, ano=2003, anoB=None, mix=0.0, grao=.010, vinheta=.20):
     """cor de época, vinheta e grão."""
     global _graos
     a, b = PELICULA[ano], PELICULA[anoB or ano]
     lo, hi = (np.array(a[k]) * (1 - mix) + np.array(b[k]) * mix for k in (0, 1))
     sat, con = (a[k] * (1 - mix) + b[k] * mix for k in (2, 3))
+    x = np.clip(x + .32 * (x - cv2.GaussianBlur(x, (0, 0), .9)), 0, 1)              # nitidez leve
     y = x @ np.array([.2126, .7152, .0722], np.float32)
     x = y[..., None] + (x - y[..., None]) * sat
     x = (x - .42) * con + .42

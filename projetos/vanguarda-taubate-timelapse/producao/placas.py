@@ -227,7 +227,7 @@ for etapa in etapas.split(','):
         json.dump(L, open(os.path.join(saida, 'rebote.json'), 'w'))
         diz('rebote', len(L))
     elif etapa == 'base':
-        prepara(int(op.get('spp', 20)), int(op.get('bounces', 3)))
+        prepara(int(op.get('spp', 14)), int(op.get('bounces', 3)))
         E.mundo_domo((1, 1, 1), (1, 1, 1), 1.0, (.16, .15, .13))
         s.world.lightgroup = grupo('ceu')
         for n, az in (('leste', 78), ('oeste', 282)):

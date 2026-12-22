@@ -153,7 +153,7 @@ class Cresce(Tomada):
                 nv = {q: nv.get(q, Ceu.NUV[q]) if q in ('vx', 'vy', 'evo') else a.get(q, Ceu.NUV[q]) * k + nv.get(q, Ceu.NUV[q]) * (1 - k) for q in Ceu.NUV}
             f = .5 - abs(i - 7.5) / 16
             nv['cob'] *= 1 - max(0, f) * 1.7                       # o céu limpa por um instante na troca
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=70, lamp=passo(p, .06, .40), topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0)
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1984, nv, masc=aplica(self.m, p), ar=20000, passos=80, lamp=passo(p, .06, .40), topo=passo(i, 158, 160), baliza=N.pisca(i, 16) if i > 190 else 0)
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5, .50, 1.055 + .03 * t), i, 1980, 1988, p)
         s = 1 - passo(i, 212, 224)
@@ -217,7 +217,7 @@ class Asfalto(Tomada):
 
     def quadro(self, i):
         p = np.clip((i - 3) / 122, 0, 1)
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1993, self.dias.nuvens(i, .06, .46, 11, 8, (.9, -.5)), masc=aplica(self.m, p), sel='ago', ar=16000, passos=70, baliza=N.pisca(i, 8))
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 1993, self.dias.nuvens(i, .06, .46, 11, 8, (.9, -.5)), masc=aplica(self.m, p), sel='ago', ar=16000, passos=80, baliza=N.pisca(i, 8))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5, .5, 1.0 + .03 * t), i, 1988, 1998, p)
         T.ano(x, 1988 + 10 * p, 'Asfalto, casas e uma nova placa', janela(i, 4, 160, 8, 8), None, 1)
@@ -332,7 +332,7 @@ class Obra(Tomada):
         k = 0 if p < self.lim[1] else 1 if p < self.lim[2] else 2
         self._par(k)
         q = (p - self.lim[k]) / (self.lim[k + 1] - self.lim[k])
-        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2003, self.dias.nuvens(i, .06, .48, 23, 8, (.8, -.6)), masc=aplica(self.m, q), sel='ago', ar=17000, passos=70, baliza=N.pisca(i, 8))
+        x, inf = self.P.quadro(i, self.hora(i), 'ago', 2003, self.dias.nuvens(i, .06, .48, 23, 8, (.8, -.6)), masc=aplica(self.m, q), sel='ago', ar=17000, passos=80, baliza=N.pisca(i, 8))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .5 - .035 * suave(t), .5 + .045 * suave(t), 1.0 + .14 * suave(t)), i, 1998, 2003, p)
         o = janela(i, 5, self.n, 10, 8)
@@ -385,7 +385,7 @@ class ArcoIris(Tomada):
 
     def quadro(self, i):
         p = float(np.clip((i - 82) / 86, 0, 1))
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2003, self.dias.nuvens(i, .08, .36, 31, 7), masc=aplica(self.m, p), ar=15000, passos=70)
+        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2003, self.dias.nuvens(i, .08, .36, 31, 7), masc=aplica(self.m, p), ar=15000, passos=80)
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .455, .50, 1.02 + .10 * suave(t)), i, 2003, 2011, p)
         T.ano(x, 2003 + 8 * p, 'O arco-íris no portão' if i < 92 else 'E as cores se apagam', janela(i, 4, 192, 10, 8), passo(i, 12, 28) * (1 - passo(i, 82, 91)) if i < 92 else passo(i, 93, 104) * (1 - passo(i, 184, 192)), 1)
@@ -458,7 +458,7 @@ class Abandono(Tomada):
         f = passo(i, 84, 152)
         nev = dict(ro=.0035 * f, H=30, z0=-3, vx=i * 2.2, vy=i * .9, evo=i * .006, contraste=.75) if f > .01 else None
         nv['cob'] = nv['cob'] * (1 - f) + .60 * f
-        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2020, nv, masc=aplica(self.m, p), ar=17000 - 5000 * f, passos=70, sel='ver', nev=nev, baliza=N.pisca(i, 8), luz=1.0, apaga=dict(sede=0, torre=0))
+        x, inf = self.P.quadro(i, self.hora(i), 'ver', 2020, nv, masc=aplica(self.m, p), ar=17000 - 5000 * f, passos=80, sel='ver', nev=nev, baliza=N.pisca(i, 8), luz=1.0, apaga=dict(sede=0, torre=0))
         t = i / self.n
         x = Q.acaba(Q.enquadra(x, .52 - .03 * suave(t), .52, 1.06 + .03 * suave(t)), i, 2011, 2026, p)
         T.ano(x, 2019 + 7 * p, 'Portões fechados', janela(i, 4, 160, 10, 8), None, 1)
