@@ -24,8 +24,11 @@ def montar():
     a = n.tex('medio', n.vconta('ADD', v, d1), .33)
     b = n.tex('medio', n.vconta('ADD', n.mapa(v, (1, 1, 1), rot=(0, 0, 1.1)), d2), .62)
     n.poe(p.inputs['Base Color'], (.0040, .042, .052, 1))
-    p.inputs['Roughness'].default_value, p.inputs['IOR'].default_value = .055, 1.33
-    n.poe(p.inputs['Normal'], n.relevo(n.conta('ADD', a, n.conta('MULTIPLY', b, .6)), .55, .10))
+    # ao longe, a ondulação miúda é menor que o desfoque: ela sai do relevo e vira brilho mais espalhado
+    lonj = n.faixa(n('CameraData').outputs['View Z Depth'], 6.5, 15)
+    n.poe(p.inputs['Roughness'], n.misturaf(lonj, .055, .24))
+    p.inputs['IOR'].default_value = 1.33
+    n.poe(p.inputs['Normal'], n.relevo(n.conta('ADD', a, n.conta('MULTIPLY', b, .6)), n.misturaf(lonj, .55, .06), .10))
     # antes do salto, a luz já aparece por baixo da superfície
     longe = n.vconta('DISTANCE', n.vconta('MULTIPLY', n('NewGeometry').outputs['Position'], (1, 1, 0)), (2.9, 1.6, 0))
     acende = n('Value')
