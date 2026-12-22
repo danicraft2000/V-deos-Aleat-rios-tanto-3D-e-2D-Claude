@@ -37,10 +37,12 @@ def vapor(c, i):
     larg = n.conta('ADD', .055, n.conta('MULTIPLY', v, .15))
     u = n.conta('DIVIDE', n.conta('SUBTRACT', n.conta('SUBTRACT', s.outputs[0], .5 + .08 * (i - 1)), curva), larg)
     corpo = n.conta('EXPONENT', n.conta('MULTIPLY', n.conta('MULTIPLY', u, u), -1.0))
-    vt = n('CombineXYZ', X=n.conta('MULTIPLY', u, .45), Y=n.conta('SUBTRACT', n.conta('MULTIPLY', v, 2.2), n.conta('MULTIPLY', T, .55)), Z=n.conta('MULTIPLY', T, .16))
-    f = n.faixa(n.ruido_exato(vt, 1.5, 2.5, .5, .5), .30, .80)
-    alto = n.conta('MULTIPLY', n.faixa(v, .0, .14), n.faixa(v, .98, .25))
-    k = n.conta('MULTIPLY', n.conta('MULTIPLY', f, corpo), n.conta('MULTIPLY', alto, .30))
+    sobe = n.conta('SUBTRACT', n.conta('MULTIPLY', v, 5.2), n.conta('MULTIPLY', T, 1.05))
+    dobra = n.conta('SUBTRACT', n.ruido_exato(n('CombineXYZ', X=n.conta('MULTIPLY', u, .22), Y=sobe, Z=3.7 + i), 1.1, 1.0, .5, 0), .5)      # enrola os fios
+    vt = n('CombineXYZ', X=n.conta('ADD', n.conta('MULTIPLY', u, .34), n.conta('MULTIPLY', dobra, 2.1)), Y=n.conta('ADD', n.conta('MULTIPLY', sobe, .62), dobra), Z=n.conta('MULTIPLY', T, .16))
+    f = n.faixa(n.ruido_exato(vt, 1.5, 2.5, .5, .4), .32, .78)
+    alto = n.conta('MULTIPLY', n.faixa(v, .052, .27), n.faixa(v, .98, .25))       # .05 é a altura do café: o vapor nasce do nada, sem linha de corte
+    k = n.conta('MULTIPLY', n.conta('MULTIPLY', f, corpo), n.conta('MULTIPLY', alto, .36))
     mx = n('MixShader', Fac=k)
     n.liga(n('BsdfTransparent'), mx.inputs[1])
     n.liga(n('Emission', Color=(1, .88, .74, 1), Strength=.80), mx.inputs[2])

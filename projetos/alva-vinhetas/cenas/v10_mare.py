@@ -60,7 +60,8 @@ def montar():
     t = Titulo(c, PROGRAMA, nac, casco, mt.esmalte('marfim', (.84, .76, .62, 1), .22), chanfro=.034)
     boia = lambda t: (.022 * math.sin(1.9 * t + .4) + .010 * math.sin(3.7 * t), math.radians(1.3) * math.sin(1.5 * t), math.radians(.9) * math.sin(1.75 * t + 1))
     Z0 = .025
-    caixa(c, (t.largura + .14, .48, .34), casco, .018, 3, (0, 0, -.33)).parent = t.raiz      # o casco continua debaixo d'água
+    fundo = mt.esmalte('fundo', (.13, .022, .015, 1), .36)
+    caixa(c, (t.largura + .126, .466, .36), fundo, .012, 2, (0, 0, -.335)).parent = t.raiz      # abaixo da linha d'água, tinta de fundo de navio
     c.animar(t.raiz, lambda u: dict(loc=(0, 0, Z0 + boia(u)[0]), rot=(boia(u)[1], boia(u)[2], 0)))
     r = .185
     q = Vector((t._xv + FB.vale_do_v(r).x, 0, t.alt_base + FB.vale_do_v(r).y))
