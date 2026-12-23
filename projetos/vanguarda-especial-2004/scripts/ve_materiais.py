@@ -5,10 +5,12 @@ METAL (faces) e METAL_CHANFRO: metal aceso por luzes pontuais com brilho Blinn, 
     forca e o foco das luzes foram recuperados do original (dados/luzes.json): um so conjunto explica as faces e os chanfros.
     Cada luz e um Empty da colecao LUZES e um no "LUZ BLINN": arrastar o Empty ou mudar o no muda o brilho na hora. O brilho
     depende da posicao real da camera e de cada ponto, por isso corre pelas letras quando a camera anda.
-OURO CROMADO: reflexo do estudio do ouro (texturas/reflexo_ouro.exr). METAL POR DENTRO: faces vistas atraves do vidro.
-LATERAL: vidro colorido. O arco-iris foi medido por altura; a opacidade depende do angulo (de frente = transparente, de raspao
-    = opaco). E esse vidro, com o metal espelhado por dentro, que da o brilho branco-rosado das laterais do original.
-RAIOS_FONTE e OURO_FONTE: usados so nas camadas que alimentam os raios no compositor, nunca aparecem direto.
+OURO CROMADO: reflexo do estudio do ouro (texturas/reflexo_ouro.exr). METAL POR DENTRO: as tampas da letra vistas atraves do
+    vidro, com as suas proprias luzes Blinn; sao elas que dao o brilho branco-rosado das laterais do original.
+LATERAL: vidro colorido. O arco-iris foi medido por altura, por fora e por dentro da letra. O vidro soma a sua luz e deixa passar
+    o que esta atras conforme o angulo: de frente quase tudo, de raspao quase nada.
+RAIOS_FONTE e OURO_FONTE: usados so nas camadas que alimentam os raios no compositor. A RAIOS_FONTE tambem grava o canal
+    LETRA_OPACA: a letra solida que, no original, aparece atras do vidro (ver ve_compositor).
 
 Nada disso depende de lampadas nem de rebatimentos, entao Eevee e Cycles dao a mesma cor, sem ruido.
 
@@ -32,7 +34,7 @@ def _imagem(arq):
 
 
 def _estudio(N, mapas, P, R, sinal):
-    """soma dos paineis de luz (planos y = constante) e do ambiente vistos na direcao R a partir do ponto P"""
+    """soma dos paineis de luz (planos y = constante) vistos na direcao R a partir do ponto P"""
     p, r = N.separa(P), N.separa(R); soma = None
     for m in mapas:
         if 'y' in m:
@@ -58,15 +60,20 @@ def _luz_blinn():
     s = N.no('NodeGroupOutput'); g.links.new(N.vet('ADD', e[0], N.vet('SCALE', e[3], N.mat('MULTIPLY', foco, raspao))), s.inputs[0]); return g
 
 
+def _acende(N, soma, n, lista, prefixo, suave=None):
+    """soma as luzes da lista sobre a normal n. Cada luz e um Empty da colecao LUZES, com o seu no LUZ BLINN"""
+    col = bpy.data.collections.get('LUZES')
+    if col is None: col = bpy.data.collections.new('LUZES'); bpy.context.scene.collection.children.link(col)
+    for k, l in enumerate(lista, 1):
+        nome = 'LUZ_%s_%02d' % (prefixo, k); e = bpy.data.objects.new(nome, None); e.empty_display_type = 'SPHERE'; e.empty_display_size = .06; x, y, z = l['pos']; e.location = (x, -z, y); col.objects.link(e); q = N.no('ShaderNodeGroup', nome); q.node_tree = _luz_blinn(); f = l.get('forca')
+        for i, v in enumerate((soma, n, N.no('ShaderNodeTexCoord', 'posicao ' + nome, object=e).outputs['Object'], tuple(l['cor']) if f is None else (f, f, f), l['foco'], l.get('suave', suave))): N.liga(v, q.inputs[i])
+        soma = q.outputs[0]
+    return soma
+
+
 def luzes(lado, D):
     """grupo: luz recebida por uma superficie com a normal dada, somando as luzes de um lado do letreiro (escala de video)"""
-    g = grupo('Luzes ' + lado, entradas=(('Normal', 'NodeSocketVector'),)); N = Nos(g); n = N.no('NodeGroupInput').outputs[0]; soma = tuple(D['base']); col = bpy.data.collections.get('LUZES')
-    if col is None: col = bpy.data.collections.new('LUZES'); bpy.context.scene.collection.children.link(col)
-    for k, l in enumerate(D['luzes'], 1):
-        nome = 'LUZ_%s_%02d' % (lado.upper(), k); e = bpy.data.objects.new(nome, None); e.empty_display_type = 'SPHERE'; e.empty_display_size = .06; x, y, z = l['pos']; e.location = (x, -z, y); col.objects.link(e); q = N.no('ShaderNodeGroup', nome); q.node_tree = _luz_blinn()
-        for i, v in enumerate((soma, n, N.no('ShaderNodeTexCoord', 'posicao ' + nome, object=e).outputs['Object'], tuple(l['cor']), l['foco'], l['suave'])): N.liga(v, q.inputs[i])
-        soma = q.outputs[0]
-    s = N.no('NodeGroupOutput'); g.links.new(soma, s.inputs[0]); return g
+    g = grupo('Luzes ' + lado, entradas=(('Normal', 'NodeSocketVector'),)); N = Nos(g); soma = _acende(N, tuple(D['base']), N.no('NodeGroupInput').outputs[0], D['luzes'], lado.upper()); s = N.no('NodeGroupOutput'); g.links.new(soma, s.inputs[0]); return g
 
 
 def normal_do_chanfro(lado, angulos):
@@ -77,9 +84,12 @@ def normal_do_chanfro(lado, angulos):
     s = N.no('NodeGroupOutput'); g.links.new(N.vet('ADD', N.vet('SCALE', h, N.mat('SINE', a)), N.junta(0., N.mat('MULTIPLY', N.mat('COSINE', a), sg), 0.)), s.inputs[0]); return g
 
 
-def interior(dados):
-    """grupo: metal da frente e do verso visto por dentro da letra (escala de video)"""
-    g = grupo('Interior do metal'); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); s = N.no('NodeGroupOutput'); g.links.new(_estudio(N, dados['mapas'], ge.outputs['Position'], N.vet('MULTIPLY', ge.outputs['Incoming'], (-1, 1, -1), nome='raio refletido'), 0.), s.inputs[0]); return g
+def interior(D):
+    """grupo: as tampas da letra vistas por dentro, atraves do vidro (escala de video). A tampa de tras, vista por dentro, olha para
+    a frente do letreiro, e vice-versa: cada uma tem a sua luz de base e a sua curva de entrada. Por dentro o chanfro nao se destaca
+    da tampa: no original os dois tem a mesma luz"""
+    g = grupo('Interior do metal'); N = Nos(g); tras = N.mat('LESS_THAN', N.separa(N.no('ShaderNodeNewGeometry').outputs['Normal'])[1], 0., nome='e a tampa de tras'); n = N.junta(0., N.mat('MULTIPLY_ADD', tras, -2., 1.), 0.); q = lambda a, b: N.mat('ADD', N.mat('MULTIPLY', a, tras), N.mat('MULTIPLY', b, N.mat('SUBTRACT', 1., tras))); b = q(D['base_tras'], D['base_frente'])
+    luz = N.vet('SCALE', _acende(N, N.junta(b, b, b), n, D['luzes'], 'DENTRO', D['suave']), q(N.valor('interior_tras', 1.), N.valor('interior_frente', 1.))); s = N.no('NodeGroupOutput'); g.links.new(luz, s.inputs[0]); return g
 
 
 def linear_para_video():
@@ -130,32 +140,43 @@ def _rampa(N, t, zs, cores, nome):
     return N.vet('SCALE', r.outputs[0], mx)
 
 
-def arco_iris(nome, zs, fora, dentro, sombra):
+def _curva(N, x, Y, nome):
+    """curva editavel com pontos a distancias iguais entre x = 0 e x = 1"""
+    fc = N.no('ShaderNodeFloatCurve', nome, {1: x}); cv = fc.mapping.curves[0]; km = max(Y)
+    while len(cv.points) < len(Y): cv.points.new(.5, .5)
+    for i, v in enumerate(Y): cv.points[i].location = (i / (len(Y) - 1), v / km)
+    fc.mapping.update(); return N.mat('MULTIPLY', fc.outputs[0], km)
+
+
+def arco_iris(nome, zs, cores, sombra=None):
     """grupo: cor da parede pela altura; com 'sombra', muda tambem com a orientacao dela (valores medidos, escala de video)"""
-    g = grupo(nome); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); t = N.mat('DIVIDE', N.mat('SUBTRACT', N.separa(ge.outputs['Position'])[2], zs[0]), zs[-1] - zs[0], limita=True); cor = _rampa(N, t, zs, fora, 'arco-iris por altura')
-    if sombra:
-        n = N.separa(ge.outputs['Normal']); f = N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', N.mat('ARCTAN2', n[2], n[0]), 2 * math.pi), 1.)); fc = N.no('ShaderNodeFloatCurve', 'sombra por orientacao', {1: f}); cv = fc.mapping.curves[0]; K = sombra + [sombra[0]]; km = max(K)
-        while len(cv.points) < len(K): cv.points.new(.5, .5)
-        for i, v in enumerate(K): cv.points[i].location = (i / (len(K) - 1), v / km)
-        fc.mapping.update(); cor = N.vet('SCALE', cor, N.mat('MULTIPLY', fc.outputs[0], km))
-    if dentro: cor = N.mistura(ge.outputs['Backfacing'], cor, _rampa(N, t, zs, dentro, 'arco-iris por dentro'), nome='por fora / por dentro')
+    g = grupo(nome); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); cor = _rampa(N, N.mat('DIVIDE', N.mat('SUBTRACT', N.separa(ge.outputs['Position'])[2], zs[0]), zs[-1] - zs[0], limita=True), zs, cores, 'arco-iris por altura')
+    if sombra: n = N.separa(ge.outputs['Normal']); cor = N.vet('SCALE', cor, _curva(N, N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', N.mat('ARCTAN2', n[2], n[0]), 2 * math.pi), 1.)), sombra + [sombra[0]], 'sombra por orientacao'))
     s = N.no('NodeGroupOutput'); g.links.new(cor, s.inputs[0]); return g
 
 
 def _lateral(L):
-    m = material('LATERAL'); N = Nos(m.node_tree); ge = N.no('ShaderNodeNewGeometry'); dentro = ge.outputs['Backfacing']; au = _atributo(N, 'ouro')
+    """vidro: luz propria + transmissao x o que esta atras. No Blender isso e um Mix Shader com Fac = 1 - transmissao e emissao =
+    luz propria / Fac, que da a mesma conta"""
+    m = material('LATERAL'); N = Nos(m.node_tree); ge = N.no('ShaderNodeNewGeometry'); dentro = ge.outputs['Backfacing']; au = _atributo(N, 'ouro'); q = lambda u, v, t: N.mat('ADD', N.mat('MULTIPLY', u, N.mat('SUBTRACT', 1., t)), N.mat('MULTIPLY', v, t))
     # as cores acendem primeiro longe da camera e por ultimo na letra mais proxima
-    x = N.separa(ge.outputs['Position'])[0]; a, b, c = L['faixas_x']; q = lambda u, v, t: N.mat('ADD', N.mat('MULTIPLY', u, N.mat('SUBTRACT', 1., t)), N.mat('MULTIPLY', v, t)); liga = q(q(N.valor('acende_longe', 1.), N.valor('acende_meio', 1.), N.mat('DIVIDE', N.mat('SUBTRACT', x, a), b - a, limita=True)), N.valor('acende_perto', 1.), N.mat('DIVIDE', N.mat('SUBTRACT', x, b), c - b, limita=True))
-    cor = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris das laterais', L['z'], L['cor_fora'], L['cor_dentro'], L['sombra'])), liga); ouro = N.vet('SCALE', (.86, .71, .475), _luz_do_alto(N, .88, .30)); cor = N.mistura(au, cor, ouro, nome='colorida / ouro');
-    O = L['opacidade_fora']; frontal = N.mat('ABSOLUTE', N.vet('DOT_PRODUCT', ge.outputs['Incoming'], ge.outputs['True Normal'])); vidro = N.mat('MULTIPLY_ADD', frontal, O['de_frente'] - O['de_raspao'], O['de_raspao'], nome='opacidade pelo angulo'); opacas = N.valor('laterais_opacas', 0.); solido = N.mat('MAXIMUM', opacas, au); q1 = N.mat('MAXIMUM', vidro, solido); q2 = N.mat('MULTIPLY', N.mat('MAXIMUM', L['opacidade_dentro'], opacas), N.mat('SUBTRACT', 1., au)); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), q(q1, q2, dentro))
+    x, F = N.separa(ge.outputs['Position'])[0], L['faixas_x']; liga = N.valor('acende_longe', 1.)
+    for k, nome in enumerate(('acende_meio', 'acende_perto', 'acende_ultimo')): liga = q(liga, N.valor(nome, 1.), N.mat('DIVIDE', N.mat('SUBTRACT', x, F[k]), F[k + 1] - F[k], limita=True))
+    frontal = N.mat('ABSOLUTE', N.vet('DOT_PRODUCT', ge.outputs['Incoming'], ge.outputs['True Normal']), nome='1 = visto de frente, 0 = de raspao'); por = lambda k: q(_curva(N, frontal, L[k + '_fora'], k + ' por fora'), _curva(N, frontal, L[k + '_dentro'], k + ' por dentro'), dentro)
+    brilho = _acende(N, (0., 0., 0.), ge.outputs['Normal'], [dict(l, forca=l['fora']) for l in L['luzes']], 'PAREDE', L['suave']); cor = N.mistura(dentro, _grupo(N, arco_iris('Arco-iris por fora', L['z'], L['cor_fora'], L['sombra_fora'])), _grupo(N, arco_iris('Arco-iris por dentro', L['z'], L['cor_dentro'], L['sombra_dentro'])), nome='por fora / por dentro')
+    cor = N.vet('SCALE', N.vet('ADD', N.vet('SCALE', cor, por('emite')), N.vet('SCALE', brilho, N.mat('SUBTRACT', 1., dentro)), nome='arco-iris + brilho das luzes'), liga)
+    solido = N.mat('MAXIMUM', N.valor('laterais_opacas', 0.), au); fac = N.mat('MAXIMUM', N.mat('MAXIMUM', N.mat('SUBTRACT', 1., por('transmite')), solido), .001, nome='opacidade do vidro')
+    ouro = N.vet('SCALE', (.86, .71, .475), _luz_do_alto(N, .88, .30)); cor = N.mistura(au, N.vet('SCALE', cor, N.mat('DIVIDE', 1., fac)), ouro, nome='colorida / ouro'); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), N.mat('MULTIPLY', fac, N.mat('SUBTRACT', 1., N.mat('MULTIPLY', au, dentro))))
     b = N.no('ShaderNodeBsdfPrincipled', 'VIDRO PBR', {'Base Color': (0, 0, 0, 1), 'Roughness': .15, 'Specular IOR Level': 0., 'Emission Color': cor, 'Emission Strength': 1.}); return _fecha(m, N, op, b.outputs[0], cor)
 
 
-def _raios(F, sombra):
+def _raios(F, L):
     """fonte dos raios do fundo: letras OPACAS. As laterais e as faces da frente tem cada uma o seu arco-iris (medidos no fundo do
-    original); os chanfros e as costas sao pretos e escondem o que esta atras"""
+    original); os chanfros e as costas sao pretos e escondem o que esta atras. O canal LETRA_OPACA guarda a mesma letra solida com a
+    cor que ela tem vista atraves do vidro"""
     m = material('RAIOS_FONTE'); N = Nos(m.node_tree); y = N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1]
-    lat = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: laterais', F['z'], F['cor_laterais'], None, sombra)), N.mat('LESS_THAN', N.mat('ABSOLUTE', y), .1, nome='so laterais')); fac = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: faces', F['z'], F['cor_faces'], None, None)), N.mat('LESS_THAN', y, -.98, nome='so a frente'))
+    so = N.mat('LESS_THAN', N.mat('ABSOLUTE', y), .1, nome='so laterais'); O = L['opaca']; N.no('ShaderNodeOutputAOV', 'letra opaca atras do vidro', {'Color': N.vet('SCALE', _grupo(N, arco_iris('Arco-iris da letra opaca', L['z'], O['cor'], O['sombra'])), so)}, aov_name='LETRA_OPACA')
+    lat = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: laterais', F['z'], F['cor_laterais'], L['sombra_raios'])), so); fac = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: faces', F['z'], F['cor_faces'])), N.mat('LESS_THAN', y, -.98, nome='so a frente'))
     return _fecha(m, N, _atributo(N, 'fonte_raios'), N.no('ShaderNodeEmission', entradas={0: N.vet('ADD', lat, fac), 1: 1.}).outputs[0])
 
 
@@ -167,7 +188,7 @@ def _ouro_fonte():
 
 def criar(letras):
     D, L, Z = _dados('reflexos'), _dados('laterais'), _dados('luzes'); lados = ('frente', 'verso'); luz = {k: luzes(k, Z[k]) for k in lados}; normais = {k: normal_do_chanfro(k, Z[k]['angulos']) for k in lados}; ouro, it = reflexo('ouro', D['ouro']), interior(D['interior'])
-    M = dict(METAL=_metal('METAL', luz, it, ouro), CHANFRO=_metal('METAL_CHANFRO', luz, it, ouro, normais), LATERAL=_lateral(L), RAIOS=_raios(_dados('raios')['fonte'], L['sombra']), OURO_FONTE=_ouro_fonte())
+    M = dict(METAL=_metal('METAL', luz, it, ouro), CHANFRO=_metal('METAL_CHANFRO', luz, it, ouro, normais), LATERAL=_lateral(L), RAIOS=_raios(_dados('raios')['fonte'], L), OURO_FONTE=_ouro_fonte())
     for nome, ob in letras.items():
         esp = nome.startswith('ESPECIAL')
         for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., fonte_raios=0. if nome == 'ESPECIAL_L' else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)

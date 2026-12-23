@@ -18,6 +18,7 @@ def camadas(cena, M):
         vl = cena.view_layers.get(nome) or cena.view_layers.new(nome); vl.layer_collection.children[fora].exclude = True; vl.material_override = mat; vl.samples = am
         for c in vl.layer_collection.children:
             if c.name.startswith('CURVAS_FONTE'): c.exclude = True
+    a = cena.view_layers['FONTE_RAIOS'].aovs.add(); a.name = 'LETRA_OPACA'; a.type = 'COLOR'   # a letra solida que aparece atras do vidro
 
 
 def montar(compositor=True):
