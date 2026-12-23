@@ -26,5 +26,5 @@ def criar(letras, A=None):
     for nome, ob in letras.items():
         if nome.startswith('ESPECIAL'): anima(ob, '["opacidade"]', [(0, 0.), (E['opacidade'][0][0], 1.)], degrau=True)   # antes disso nao existe; a entrada suave da camada e no compositor
     abre(letras, E)
-    for arvore, nos in ((bpy.data.materials['LATERAL'].node_tree, ('acende_longe', 'acende_meio', 'acende_perto', 'acende_ultimo', 'laterais_opacas')), (bpy.data.node_groups['Interior do metal'], ('interior_tras', 'interior_frente'))):
+    for arvore, nos in ((bpy.data.node_groups['Entrada das cores'], ('acende_longe', 'acende_meio', 'acende_perto', 'acende_ultimo')), (bpy.data.materials['LATERAL'].node_tree, ('laterais_opacas',)), (bpy.data.materials['METAL_CHANFRO'].node_tree, ('canto_de_tras',)), (bpy.data.node_groups['Interior do metal'], ('interior_tras', 'interior_frente'))):
         for no in nos: anima(arvore.nodes[no].outputs[0], 'default_value', L[no])

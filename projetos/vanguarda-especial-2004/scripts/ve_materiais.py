@@ -120,9 +120,10 @@ def _fecha(m, N, fator, bsdf, cor=None):
     t = N.no('ShaderNodeBsdfTransparent'); mx = N.no('ShaderNodeMixShader', 'opacidade final', {0: fator, 1: t.outputs[0], 2: bsdf}); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(mx.outputs[0], o.inputs[0]); m.surface_render_method = 'BLENDED'; m.cycles.emission_sampling = 'NONE'; return m
 
 
-def _metal(nome, luz, dentro, ouro, normais=None, rug=.12):
+def _metal(nome, luz, dentro, ouro, normais=None, L=None, rug=.12):
     """metal das faces (normais=None) ou dos chanfros. Quatro peles, cada uma com o seu Principled: frente, verso, ouro cromado e
-    metal visto por dentro. Os nos Mix Shader escolhem uma so, e o Cycles calcula apenas a escolhida"""
+    metal visto por dentro. Os nos Mix Shader escolhem uma so, e o Cycles calcula apenas a escolhida. O chanfro de tras, visto
+    pela frente do letreiro, tem as suas proprias luzes e uma tinta com a cor da lateral, medidas no original (L = dados das laterais)"""
     m = material(nome); N = Nos(m.node_tree); ge = N.no('ShaderNodeNewGeometry'); costas = ge.outputs['Backfacing']; au = _atributo(N, 'ouro'); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), N.mat('SUBTRACT', 1., N.mat('MULTIPLY', costas, au))); opaco = N.mat('GREATER_THAN', op, .999)
     def pele(rotulo, cor, tinta=(1, 1, 1, 1)):   # translucida: so a emissao, para a transparencia sair sem ruido no Cycles
         b = N.no('ShaderNodeBsdfPrincipled', rotulo, {'Base Color': tinta, 'Metallic': 1., 'Roughness': rug, 'Emission Color': cor, 'Emission Strength': 1.}); return N.no('ShaderNodeMixShader', 'translucido / opaco', {0: opaco, 1: N.no('ShaderNodeEmission', entradas={0: cor, 1: 1.}).outputs[0], 2: b.outputs[0]}).outputs[0]
@@ -131,6 +132,8 @@ def _metal(nome, luz, dentro, ouro, normais=None, rug=.12):
     dourado = _grupo(N, luz['ouro'], _grupo(N, normais['ouro'])) if normais else _grupo(N, linear_para_video(), _grupo(N, ouro))
     if normais:
         fr = N.vet('SCALE', fr, N.mat('SUBTRACT', 1., N.mat('MULTIPLY_ADD', N.separa(ge.outputs['Incoming'])[1], 4., -.4, limita=True)), nome='some com a camera atras do letreiro')
+        O = L['opaca']; tinta = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris do canto de tras', L['z'], O['cor'], O['sombra'])), N.mat('MULTIPLY', _grupo(N, entrada_das_cores(L)), _atributo(N, 'tinta_do_canto')), nome='tinta da lateral')
+        ve = N.mistura(N.valor('canto_de_tras', 1.), ve, N.vet('ADD', _grupo(N, luz['canto'], _grupo(N, normais['verso'])), tinta), nome='canto de tras: visto por tras / pela frente')
     prata = escolhe('frente / verso', N.mat('GREATER_THAN', N.separa(ge.outputs['True Normal'])[1], 0.), pele('METAL FRENTE', fr), pele('METAL VERSO', ve)); fora = escolhe('prata / ouro cromado', au, prata, pele('OURO CROMADO', dourado, OURO)); return _fecha(m, N, op, escolhe('por fora / por dentro', costas, fora, pele('METAL POR DENTRO', _grupo(N, dentro))))
 
 
@@ -157,16 +160,22 @@ def arco_iris(nome, zs, cores, sombra=None):
     s = N.no('NodeGroupOutput'); g.links.new(cor, s.inputs[0]); return g
 
 
+def entrada_das_cores(L):
+    """grupo: quanto as cores das laterais ja acenderam. Elas acendem primeiro longe da camera e por ultimo na letra mais proxima"""
+    g = bpy.data.node_groups.get('Entrada das cores')
+    if g: return g
+    g = grupo('Entrada das cores', saidas=(('Fator', 'NodeSocketFloat'),)); N = Nos(g); x, F = N.separa(N.no('ShaderNodeNewGeometry').outputs['Position'])[0], L['faixas_x']; liga = N.valor('acende_longe', 1.)
+    for k, nome in enumerate(('acende_meio', 'acende_perto', 'acende_ultimo')): t = N.mat('DIVIDE', N.mat('SUBTRACT', x, F[k]), F[k + 1] - F[k], limita=True); liga = N.mat('ADD', N.mat('MULTIPLY', liga, N.mat('SUBTRACT', 1., t)), N.mat('MULTIPLY', N.valor(nome, 1.), t))
+    s = N.no('NodeGroupOutput'); g.links.new(liga, s.inputs[0]); return g
+
+
 def _lateral(L):
     """vidro: luz propria + transmissao x o que esta atras. No Blender isso e um Mix Shader com Fac = 1 - transmissao e emissao =
     luz propria / Fac, que da a mesma conta"""
     m = material('LATERAL'); N = Nos(m.node_tree); ge = N.no('ShaderNodeNewGeometry'); dentro = ge.outputs['Backfacing']; q = lambda u, v, t: N.mat('ADD', N.mat('MULTIPLY', u, N.mat('SUBTRACT', 1., t)), N.mat('MULTIPLY', v, t))
-    # as cores acendem primeiro longe da camera e por ultimo na letra mais proxima
-    x, F = N.separa(ge.outputs['Position'])[0], L['faixas_x']; liga = N.valor('acende_longe', 1.)
-    for k, nome in enumerate(('acende_meio', 'acende_perto', 'acende_ultimo')): liga = q(liga, N.valor(nome, 1.), N.mat('DIVIDE', N.mat('SUBTRACT', x, F[k]), F[k + 1] - F[k], limita=True))
     frontal = N.mat('ABSOLUTE', N.vet('DOT_PRODUCT', ge.outputs['Incoming'], ge.outputs['True Normal']), nome='1 = visto de frente, 0 = de raspao'); por = lambda k: q(_curva(N, frontal, L[k + '_fora'], k + ' por fora'), _curva(N, frontal, L[k + '_dentro'], k + ' por dentro'), dentro)
     brilho = _acende(N, (0., 0., 0.), ge.outputs['Normal'], [dict(l, forca=l['fora']) for l in L['luzes']], 'PAREDE', L['suave']); cor = N.mistura(dentro, _grupo(N, arco_iris('Arco-iris por fora', L['z'], L['cor_fora'], L['sombra_fora'])), _grupo(N, arco_iris('Arco-iris por dentro', L['z'], L['cor_dentro'], L['sombra_dentro'])), nome='por fora / por dentro')
-    cor = N.vet('SCALE', N.vet('ADD', N.vet('SCALE', cor, por('emite')), N.vet('SCALE', brilho, N.mat('SUBTRACT', 1., dentro)), nome='arco-iris + brilho das luzes'), liga)
+    cor = N.vet('SCALE', N.vet('ADD', N.vet('SCALE', cor, por('emite')), N.vet('SCALE', brilho, N.mat('SUBTRACT', 1., dentro)), nome='arco-iris + brilho das luzes'), _grupo(N, entrada_das_cores(L)))
     fac = N.mat('MAXIMUM', N.mat('MAXIMUM', N.mat('SUBTRACT', 1., por('transmite')), N.valor('laterais_opacas', 0.)), .001, nome='opacidade do vidro'); cor = N.vet('SCALE', cor, N.mat('DIVIDE', 1., fac)); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), fac)
     b = N.no('ShaderNodeBsdfPrincipled', 'VIDRO PBR', {'Base Color': (0, 0, 0, 1), 'Roughness': .15, 'Specular IOR Level': 0., 'Emission Color': cor, 'Emission Strength': 1.}); return _fecha(m, N, op, b.outputs[0], cor)
 
@@ -182,13 +191,16 @@ def _sem_lateral():
 
 
 def _raios(F, L):
-    """fonte dos raios do fundo: letras OPACAS. As laterais e as faces da frente tem cada uma o seu arco-iris (medidos no fundo do
-    original); os chanfros e as costas sao pretos e escondem o que esta atras. O canal LETRA_OPACA guarda a mesma letra solida com a
-    cor que ela tem vista atraves do vidro"""
-    m = material('RAIOS_FONTE'); N = Nos(m.node_tree); y = N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1]
-    so = N.mat('LESS_THAN', N.mat('ABSOLUTE', y), .1, nome='so laterais'); O = L['opaca']; N.no('ShaderNodeOutputAOV', 'letra opaca atras do vidro', {'Color': N.vet('SCALE', _grupo(N, arco_iris('Arco-iris da letra opaca', L['z'], O['cor'], O['sombra'])), so)}, aov_name='LETRA_OPACA')
-    lat = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: laterais', F['z'], F['cor_laterais'], L['sombra_raios'])), so); fac = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: faces', F['z'], F['cor_faces'])), N.mat('LESS_THAN', y, -.98, nome='so a frente'))
-    return _fecha(m, N, _atributo(N, 'fonte_raios'), N.no('ShaderNodeEmission', entradas={0: N.vet('ADD', lat, fac), 1: 1.}).outputs[0])
+    """fonte dos raios do fundo: letras OCAS, como caixas abertas na frente. As faces e os chanfros da frente sao invisiveis; aparecem
+    as paredes por fora, as paredes por dentro e a tampa de tras, cada parte com o seu arco-iris por altura (medidos no fundo do
+    original, onde letras macicas ou com a frente colorida erram mais). O contorno e o canal LETRA_OPACA (a mesma letra solida, com a
+    cor que ela tem vista atraves do vidro) nao mudam com isso: por dentro nada e invisivel, e a parede de dentro nao entra no canal"""
+    m = material('RAIOS_FONTE'); N = Nos(m.node_tree); g = N.no('ShaderNodeNewGeometry').outputs; fora = N.mat('SUBTRACT', 1., g['Backfacing'], nome='vista por fora')
+    parede = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.separa(g['True Normal'])[1]), .1, nome='so laterais'); O = L['opaca']; por_fora = N.mat('MULTIPLY', parede, fora, nome='parede por fora'); meio = json.load(open(os.path.join(RAIZ, 'dados', 'logo.json'), encoding='utf-8'))['VANGUARDA']['profundidade'] / 2
+    N.no('ShaderNodeOutputAOV', 'letra opaca atras do vidro', {'Color': N.vet('SCALE', _grupo(N, arco_iris('Arco-iris da letra opaca', L['z'], O['cor'], O['sombra'])), por_fora)}, aov_name='LETRA_OPACA')
+    frente = N.mat('MULTIPLY', N.mat('SUBTRACT', 1., parede), N.mat('LESS_THAN', N.separa(g['Position'])[1], meio), nome='face e chanfro da frente'); tampa = N.mat('SUBTRACT', N.mat('SUBTRACT', 1., parede), frente, nome='tampa de tras')
+    partes = [N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: ' + n, F['z'], F[c], so)), f) for n, c, so, f in (('paredes por fora', 'cor_fora', L['sombra_raios'], por_fora), ('paredes por dentro', 'cor_dentro', None, N.mat('SUBTRACT', N.mat('ADD', parede, frente), por_fora)), ('tampa de tras', 'cor_tampa', None, tampa))]
+    return _fecha(m, N, N.mat('MULTIPLY', _atributo(N, 'fonte_raios'), N.mat('SUBTRACT', 1., N.mat('MULTIPLY', frente, fora)), nome='a frente nao aparece'), N.no('ShaderNodeEmission', entradas={0: N.vet('ADD', N.vet('ADD', partes[0], partes[1]), partes[2]), 1: 1.}).outputs[0])
 
 
 def _ouro_fonte():
@@ -198,11 +210,11 @@ def _ouro_fonte():
 
 
 def criar(letras):
-    D, L, Z = _dados('reflexos'), _dados('laterais'), _dados('luzes'); lados = ('frente', 'verso'); luz = {k: luzes(k, Z[k]) for k in lados}; normais = {k: normal_do_chanfro(k, Z[k]) for k in lados}; luz['ouro'] = luzes('ouro', D['ouro']); normais['ouro'] = normal_do_chanfro('frente', D['ouro'], 'ouro'); ouro, it = reflexo('ouro', D['ouro']), interior(D['interior'])
-    M = dict(METAL=_metal('METAL', luz, it, ouro), CHANFRO=_metal('METAL_CHANFRO', luz, it, ouro, normais), LATERAL=_lateral(L), LATERAL_OURO=_lateral_ouro(luz['ouro']), SEM_LATERAL=_sem_lateral(), RAIOS=_raios(_dados('raios')['fonte'], L), OURO_FONTE=_ouro_fonte())
+    D, L, Z = _dados('reflexos'), _dados('laterais'), _dados('luzes'); lados = ('frente', 'verso'); luz = {k: luzes(k, Z[k]) for k in lados}; normais = {k: normal_do_chanfro(k, Z[k]) for k in lados}; luz['ouro'] = luzes('ouro', D['ouro']); normais['ouro'] = normal_do_chanfro('frente', D['ouro'], 'ouro'); luz['canto'] = luzes('canto', Z['canto']); ouro, it = reflexo('ouro', D['ouro']), interior(D['interior'])
+    M = dict(METAL=_metal('METAL', luz, it, ouro), CHANFRO=_metal('METAL_CHANFRO', luz, it, ouro, normais, L), LATERAL=_lateral(L), LATERAL_OURO=_lateral_ouro(luz['ouro']), SEM_LATERAL=_sem_lateral(), RAIOS=_raios(_dados('raios')['fonte'], L), OURO_FONTE=_ouro_fonte())
     for nome, ob in letras.items():
         esp = nome.startswith('ESPECIAL')
-        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., fonte_raios=0. if nome == 'ESPECIAL_L' else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
+        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., fonte_raios=0. if nome == 'ESPECIAL_L' else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0., tinta_do_canto=L['tinta_do_canto'].get(nome, L['tinta_do_canto']['*'])).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
         for i, k in enumerate(('METAL', 'SEM_LATERAL' if nome == 'ESPECIAL_A' else 'LATERAL_OURO' if esp else 'LATERAL', 'CHANFRO')): ob.data.materials[i] = M[k]
         ob.visible_glossy = ob.visible_diffuse = ob.visible_transmission = False   # no original uma letra nao aparece refletida na outra
     w = bpy.context.scene.world or bpy.data.worlds.new('ESTUDIO_ESCURO'); bpy.context.scene.world = w; w.use_nodes = True

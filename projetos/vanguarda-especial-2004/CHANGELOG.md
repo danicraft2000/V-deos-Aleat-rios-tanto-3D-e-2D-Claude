@@ -1,0 +1,48 @@
+# Histórico de mudanças
+
+Horários de Brasília.
+
+## 23/12/2026, noite: quina de trás, fundo e documentação
+
+- Fundo de raios coloridos refeito: as letras que geram os raios agora são ocas, como caixas abertas na frente, com três tabelas de cor (paredes por fora, paredes por dentro e tampa de trás). O erro do fundo caiu cerca de 13%.
+- Raios dourados reajustados sobre o fundo novo.
+- Quina de trás das letras, vista pela frente do letreiro, com luzes próprias e um pouco da cor da lateral, como no original.
+- Documentação técnica, hipóteses das laterais, AGENTS.md, CLAUDE.md e este histórico.
+
+## 23/12/2026, 13:12: quinas das letras
+
+- Quina da frente com corte reto e quina de trás arredondada, medidas em close.
+- Chanfros dos três A corrigidos: saíam com 55 e 40 graus em vez de 45.
+- Luzes da frente e das costas ajustadas de novo sobre a forma certa.
+- Sumiram as linhas soltas dos chanfros da frente quando a câmera está atrás do letreiro.
+
+## 23/12/2026, 10:58: entrada de ESPECIAL
+
+- ESPECIAL e o último A dourado entram como imagem sólida, do quadro 262 ao 304.
+- C, I e L com o pequeno desvio próprio que têm no original durante a abertura.
+- O render só calcula as camadas que aparecem em cada trecho, com imagem idêntica.
+
+## 23/12/2026, 09:52: câmera e ouro
+
+- Câmera refinada contra os 361 quadros: erro mediano de 1,25 para 0,83 pixel.
+- Ouro de ESPECIAL refeito: chanfro, profundidade e laterais marrom-escuras medidos no original.
+- Raios dourados com ponto de luz que anda.
+
+## 23/12/2026, 07:56 e 07:58: vidro das laterais
+
+- Vidro colorido com cor e transparência medidas por ângulo, por fora e por dentro.
+- Metal visto por dentro com luzes próprias.
+- Câmera corrigida entre os quadros 100 e 155 (chegava a 7% de erro de tamanho em volta do 126).
+- Colagem do vidro como em 2004, com recorte limpo.
+- Script que junta os quadros em vídeo com o áudio original e confere cada arquivo.
+
+## 23/12/2026, 00:48 a 06:57: metal e raios
+
+- Mapas de reflexo trocados por luzes editáveis, recuperadas do original.
+- Contornos de A, V e N corrigidos pela medida nos quadros.
+- Raios coloridos e dourados em cascata.
+- Script de render que retoma de onde parou.
+
+## 22/12/2026, 22:46 a 23:28: primeira versão
+
+- Letras 3D a partir das fontes do cliente, câmera recuperada do original, metal, laterais coloridas, título ESPECIAL e compositor.

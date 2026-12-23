@@ -28,5 +28,37 @@ def montar(compositor=True):
     return sc, L, M
 
 
+AJUDA = """VANGUARDA ESPECIAL 2004 - como usar este arquivo
+
+O arquivo abre na camada EDICAO, que mostra as 17 letras juntas. Ela so serve para editar: nao entra no render.
+Render: aba Output, escolha a pasta e use Render > Render Animation. O compositor ja monta tudo. 361 quadros, 3840 x 2160.
+Quadro do Blender = quadro do video original + 1.
+
+Letras: colecoes LETRAS_VANGUARDA, LETRAS_ESPECIAL e ULTIMO_A_OURO. Os chanfros sao dois modificadores Bevel em cada letra.
+Luzes do metal: colecao LUZES. Cada Empty e uma luz; arrastar o Empty muda o reflexo. LUZ_FRENTE acende o que se ve pela frente,
+    LUZ_VERSO o que se ve por tras, LUZ_OURO o ouro, LUZ_DENTRO o metal visto atraves do vidro.
+Camera: objeto CAMERA, com a curva medida no video de 2004 (Graph Editor).
+Raios, fundo e clarao: aba Compositing, em molduras numeradas de 1 a 5.
+Desenho das letras: colecao CURVAS_FONTE (desligada; ligue no Outliner).
+Cor: a cena usa a transformacao Raw, na escala de video. Trocar para AgX ou Standard muda todas as cores.
+"""
+CORES = dict(METAL=(.62, .62, .64), METAL_CHANFRO=(.85, .85, .87), LATERAL=(.95, .33, .06), LATERAL_OURO=(.45, .25, .06))   # so para a tela de edicao
+
+
+def para_editar(cena, quadro=331):
+    """deixa o .blend pronto para abrir e mexer: camada EDICAO com tudo a vista (fora do render), camera na tela e um texto de ajuda"""
+    vl = cena.view_layers.new('EDICAO (nao renderiza)'); vl.use = False
+    for c in vl.layer_collection.children: c.exclude = c.name.startswith('CURVAS_FONTE')
+    for nome, cor in CORES.items(): bpy.data.materials[nome].diffuse_color = cor + (1,)
+    bpy.data.texts.new('LEIA-ME').write(AJUDA); cena.frame_set(quadro)
+    for w in bpy.context.window_manager.windows: w.scene = cena; w.view_layer = vl
+    for tela in bpy.data.screens:
+        for area in tela.areas:
+            for e in area.spaces:
+                if e.type == 'VIEW_3D': e.region_3d.view_perspective = 'CAMERA'; e.shading.type = 'SOLID'; e.shading.color_type = 'MATERIAL'; e.overlay.show_relationship_lines = False
+                if e.type == 'TEXT_EDITOR': e.text = bpy.data.texts['LEIA-ME']
+    return vl
+
+
 if __name__ == '__main__':
-    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; s = a[a.index('--saida') + 1] if '--saida' in a else os.path.join(RAIZ, 'blend', 'vanguarda_especial_2004.blend'); montar(); os.makedirs(os.path.dirname(s), exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=s, compress=True); print('salvo:', s, '%.1f MB' % (os.path.getsize(s) / 1e6))
+    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; s = a[a.index('--saida') + 1] if '--saida' in a else os.path.join(RAIZ, 'blend', 'vanguarda_especial_2004.blend'); sc, _, _ = montar(); para_editar(sc); os.makedirs(os.path.dirname(s), exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=s, compress=True); print('salvo:', s, '%.1f MB' % (os.path.getsize(s) / 1e6))
