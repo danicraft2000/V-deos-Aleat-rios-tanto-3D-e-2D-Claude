@@ -33,8 +33,10 @@ def achatar(contorno, grau=2., livre=0.):
     return [p for p, k in zip(R, fica) if k], [q for q, k in zip(viva, fica) if k]
 
 
-def malha(nome, contornos, prof, grau=2., escala=1., chanfro=0., verso=1.):
-    """verso: largura do chanfro de tras em relacao ao da frente (vai no peso da aresta)"""
+PESOS = ('bevel_weight_edge', 'peso_do_chanfro_de_tras')   # arestas da frente e de tras: cada uma tem o seu modificador Bevel
+
+
+def malha(nome, contornos, prof, grau=2., escala=1., chanfro=0.):
     C = [achatar(c, grau, 2.2 * chanfro / escala) for c in contornos]; C = [([p * escala for p in P], q) for P, q in C]; v2, ed = [], []
     for P, _ in C: o = len(v2); v2 += P; ed += [(o + i, o + (i + 1) % len(P)) for i in range(len(P))]
     vo, _, faces, ov, _, _ = delaunay_2d_cdt(v2, ed, [], 5, 1e-7)
@@ -49,7 +51,7 @@ def malha(nome, contornos, prof, grau=2., escala=1., chanfro=0., verso=1.):
                 if (a.y > p.y) != (b.y > p.y) and p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x: d = not d
         return d
     faces = [q for q in faces if dentro(sum((v2[ordem[k]] for k in q), Vector((0, 0))) / len(q))]
-    bm = bmesh.new(); f = [bm.verts.new((p.x, p.y, 0)) for p in v2]; t = [bm.verts.new((p.x, p.y, -prof)) for p in v2]; uv = bm.loops.layers.uv.new('UVMap'); peso = bm.edges.layers.float.new('bevel_weight_edge')
+    bm = bmesh.new(); f = [bm.verts.new((p.x, p.y, 0)) for p in v2]; t = [bm.verts.new((p.x, p.y, -prof)) for p in v2]; uv = bm.loops.layers.uv.new('UVMap'); pesos = [bm.edges.layers.float.new(n) for n in PESOS]
     for q in faces:
         i = [ordem[k] for k in q]
         if sum(v2[i[k - 1]].x * v2[i[k]].y - v2[i[k]].x * v2[i[k - 1]].y for k in range(len(i))) < 0: i.reverse()
@@ -66,7 +68,7 @@ def malha(nome, contornos, prof, grau=2., escala=1., chanfro=0., verso=1.):
             compr += L
         for i in range(n):
             a, b = o + i, o + (i + 1) % n
-            for v, w in ((f, 1.), (t, verso)): e = bm.edges.get((v[a], v[b])); e[peso] = w; e.smooth = False
+            for v, peso in zip((f, t), pesos): e = bm.edges.get((v[a], v[b])); e[peso] = 1.; e.smooth = False
             if q[i]: bm.edges.get((f[a], t[a])).smooth = False
         o += n
     bm.normal_update(); internas = [e for e in bm.edges if len(e.link_faces) == 2 and all(q.material_index == 0 for q in e.link_faces)]
@@ -104,18 +106,21 @@ def vazio(nome, pai=None, tam=.3):
     o = bpy.data.objects.new(nome, None); o.empty_display_size = tam; bpy.context.scene.collection.objects.link(o); o.parent = pai; return o
 
 
-def chanfrar(ob, largura, segmentos):
-    m = ob.modifiers.new('Chanfro', 'BEVEL'); m.width = largura; m.segments = segmentos; m.limit_method = 'WEIGHT'; m.profile = .5; m.harden_normals = True; m.material = 2; m.use_clamp_overlap = False; m.miter_outer = m.miter_inner = 'MITER_SHARP'; m.offset_type = 'OFFSET'; return m
+def chanfrar(ob, frente, tras):
+    """dois modificadores Bevel, editaveis a qualquer momento. frente e tras: (largura, segmentos). Em VANGUARDA a quina da frente e um
+    corte reto e a de tras e arredondada, como medido no original (docs)"""
+    for nome, peso, (largura, segmentos) in (('Chanfro da frente', PESOS[0], frente), ('Chanfro de tras', PESOS[1], tras)):
+        m = ob.modifiers.new(nome, 'BEVEL'); m.width = largura; m.segments = segmentos; m.limit_method = 'WEIGHT'; m.edge_weight = peso; m.profile = .5; m.harden_normals = True; m.material = 2; m.use_clamp_overlap = False; m.miter_outer = m.miter_inner = 'MITER_SHARP'; m.offset_type = 'OFFSET'; m.loop_slide = False
 
 
-def criar(logo_json=None, segmentos=1, grau=.6):
+def criar(logo_json=None, grau=.6):
     """monta as 17 letras a partir de dados/logo.json; devolve (LOGO, dict nome -> objeto)"""
     J = json.load(open(logo_json or os.path.join(RAIZ, 'dados', 'logo.json'), encoding='utf-8')); K = json.load(open(os.path.join(RAIZ, 'dados', 'contornos.json'), encoding='utf-8')); logo = vazio('LOGO'); logo.rotation_euler = (math.pi / 2, 0, 0); obj = {}; cf = colecao('CURVAS_FONTE (origem editavel)'); feitas = {}
     for grupo in ('VANGUARDA', 'ESPECIAL'):
         if grupo not in J: continue
         g = J[grupo]; col = colecao('LETRAS_' + grupo)
         for L in g['letras']:
-            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e, ch, L.get('chanfro_verso', g.get('chanfro_verso', 1.))); ob = bpy.data.objects.new(L['nome'], me); (colecao('ULTIMO_A_OURO') if L['nome'] == 'ESPECIAL_A' else col).objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, ch, segmentos); ob['profundidade'] = pr; ob['chanfro_frente'] = ch; ob['chanfro_verso'] = ch * L.get('chanfro_verso', g.get('chanfro_verso', 1.))
+            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); cv = ch * g.get('chanfro_verso', 1.); me = malha(L['nome'], ct, pr, grau, e, ch); ob = bpy.data.objects.new(L['nome'], me); (colecao('ULTIMO_A_OURO') if L['nome'] == 'ESPECIAL_A' else col).objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, (ch, 1), (cv, g.get('chanfro_verso_segmentos', 1))); ob['profundidade'] = pr; ob['chanfro_frente'] = ch; ob['chanfro_verso'] = cv
             for _ in range(3): me.materials.append(bpy.data.materials.get('_vazio') or bpy.data.materials.new('_vazio'))
             obj[L['nome']] = ob; ck = (pe, L['letra'])
             if ck not in feitas:

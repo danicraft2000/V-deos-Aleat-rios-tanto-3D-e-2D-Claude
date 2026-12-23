@@ -17,7 +17,8 @@
    {"nome": "R", "letra": "R", "x": 0.7265, "y": -0.3679},
    {"nome": "D", "letra": "D", "x": -0.2945, "y": -1.138},
    {"nome": "A3", "letra": "A", "x": 0.3332, "y": -1.138}
-  ]
+  ],
+  "chanfro_verso_segmentos": 8
  },
  "ESPECIAL": {
   "peso": "demi",

@@ -79,11 +79,14 @@ def luzes(lado, D):
     g = grupo('Luzes ' + lado, entradas=(('Normal', 'NodeSocketVector'),)); N = Nos(g); soma = _acende(N, tuple(D['base']), N.no('NodeGroupInput').outputs[0], D['luzes'], lado.upper(), D.get('suave')); s = N.no('NodeGroupOutput'); g.links.new(soma, s.inputs[0]); return g
 
 
-def normal_do_chanfro(lado, angulos, nome=None):
-    """grupo: o chanfro e plano, mas a normal gira da face ate a lateral (sombreamento suave de 2004). E isso que desenha o fio
-    claro-escuro-claro nas bordas do original. angulos: inclinacao junto da face e junto da lateral, medida a partir da face"""
+def normal_do_chanfro(lado, D, nome=None):
+    """grupo: normal do chanfro, que gira da face ate a lateral (sombreamento suave de 2004). D['angulos'] = inclinacao em graus, a
+    partir da face, em pontos igualmente espacados do chanfro. D['perfil'] 'redondo' = quina arredondada: a posicao e contada ao longo do
+    arco, tirada da profundidade exata, e o brilho fica liso com qualquer numero de segmentos. Sem perfil = corte reto"""
     g = grupo('Normal do chanfro ' + (nome or lado), saidas=(('Normal', 'NodeSocketVector'),)); N = Nos(g); sg = 1. if lado == 'verso' else -1.; z = N.separa(N.no('ShaderNodeTexCoord', 'coordenada da letra').outputs['Object'])[2]; prof = N.mat('MULTIPLY', z, -1.) if lado == 'frente' else N.mat('ADD', z, _atributo(N, 'profundidade'))
-    t = N.mat('DIVIDE', prof, _atributo(N, 'chanfro_' + lado), limita=True); a0, a1 = (math.radians(v) for v in angulos); a = N.mat('MULTIPLY_ADD', t, a1 - a0, a0, nome='giro da normal'); h = N.vet('NORMALIZE', N.vet('MULTIPLY', N.no('ShaderNodeNewGeometry').outputs['True Normal'], (1, 0, 1)))
+    t = N.mat('DIVIDE', prof, _atributo(N, 'chanfro_' + lado), limita=True); t = N.mat('DIVIDE', N.mat('ARCCOSINE', N.mat('SUBTRACT', 1., t)), math.pi / 2, nome='posicao no arco') if D.get('perfil') == 'redondo' else t; A = [math.radians(v) for v in D['angulos']]; n = len(A) - 1; a = A[0]
+    for k in range(n): a = N.mat('MULTIPLY_ADD', N.mat('MULTIPLY_ADD', t, float(n), -float(k), limita=True), A[k + 1] - A[k], a, nome='giro da normal, trecho %d' % (k + 1))
+    h = N.vet('NORMALIZE', N.vet('MULTIPLY', N.no('ShaderNodeNewGeometry').outputs['True Normal'], (1, 0, 1)))
     s = N.no('NodeGroupOutput'); g.links.new(N.vet('ADD', N.vet('SCALE', h, N.mat('SINE', a)), N.junta(0., N.mat('MULTIPLY', N.mat('COSINE', a), sg), 0.)), s.inputs[0]); return g
 
 
@@ -91,7 +94,7 @@ def interior(D):
     """grupo: as tampas da letra vistas por dentro, atraves do vidro (escala de video). A tampa de tras, vista por dentro, olha para
     a frente do letreiro, e vice-versa: cada uma tem a sua luz de base e a sua curva de entrada. Por dentro o chanfro nao se destaca
     da tampa: no original os dois tem a mesma luz"""
-    g = grupo('Interior do metal'); N = Nos(g); tras = N.mat('LESS_THAN', N.separa(N.no('ShaderNodeNewGeometry').outputs['Normal'])[1], 0., nome='e a tampa de tras'); n = N.junta(0., N.mat('MULTIPLY_ADD', tras, -2., 1.), 0.); q = lambda a, b: N.mat('ADD', N.mat('MULTIPLY', a, tras), N.mat('MULTIPLY', b, N.mat('SUBTRACT', 1., tras))); b = q(D['base_tras'], D['base_frente'])
+    g = grupo('Interior do metal'); N = Nos(g); tras = N.mat('LESS_THAN', N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1], 0., nome='e a tampa de tras'); n = N.junta(0., N.mat('MULTIPLY_ADD', tras, -2., 1.), 0.); q = lambda a, b: N.mat('ADD', N.mat('MULTIPLY', a, tras), N.mat('MULTIPLY', b, N.mat('SUBTRACT', 1., tras))); b = q(D['base_tras'], D['base_frente'])
     luz = N.vet('SCALE', _acende(N, N.junta(b, b, b), n, D['luzes'], 'DENTRO', D['suave']), q(N.valor('interior_tras', 1.), N.valor('interior_frente', 1.))); s = N.no('NodeGroupOutput'); g.links.new(luz, s.inputs[0]); return g
 
 
@@ -127,8 +130,8 @@ def _metal(nome, luz, dentro, ouro, normais=None, rug=.12):
     fr, ve = (_grupo(N, luz[k], _grupo(N, normais[k]) if normais else (0, y, 0)) for k, y in (('frente', -1.), ('verso', 1.)))
     dourado = _grupo(N, luz['ouro'], _grupo(N, normais['ouro'])) if normais else _grupo(N, linear_para_video(), _grupo(N, ouro))
     if normais:
-        fr = N.vet('SCALE', fr, N.mat('SUBTRACT', 1., N.mat('MULTIPLY', N.mat('MULTIPLY_ADD', N.separa(ge.outputs['Incoming'])[1], 4., -.4, limita=True), .85)), nome='some com a camera atras do letreiro')
-    prata = escolhe('frente / verso', N.mat('GREATER_THAN', N.separa(ge.outputs['Normal'])[1], 0.), pele('METAL FRENTE', fr), pele('METAL VERSO', ve)); fora = escolhe('prata / ouro cromado', au, prata, pele('OURO CROMADO', dourado, OURO)); return _fecha(m, N, op, escolhe('por fora / por dentro', costas, fora, pele('METAL POR DENTRO', _grupo(N, dentro))))
+        fr = N.vet('SCALE', fr, N.mat('SUBTRACT', 1., N.mat('MULTIPLY_ADD', N.separa(ge.outputs['Incoming'])[1], 4., -.4, limita=True)), nome='some com a camera atras do letreiro')
+    prata = escolhe('frente / verso', N.mat('GREATER_THAN', N.separa(ge.outputs['True Normal'])[1], 0.), pele('METAL FRENTE', fr), pele('METAL VERSO', ve)); fora = escolhe('prata / ouro cromado', au, prata, pele('OURO CROMADO', dourado, OURO)); return _fecha(m, N, op, escolhe('por fora / por dentro', costas, fora, pele('METAL POR DENTRO', _grupo(N, dentro))))
 
 
 def _rampa(N, t, zs, cores, nome):
@@ -195,7 +198,7 @@ def _ouro_fonte():
 
 
 def criar(letras):
-    D, L, Z = _dados('reflexos'), _dados('laterais'), _dados('luzes'); lados = ('frente', 'verso'); luz = {k: luzes(k, Z[k]) for k in lados}; normais = {k: normal_do_chanfro(k, Z[k]['angulos']) for k in lados}; luz['ouro'] = luzes('ouro', D['ouro']); normais['ouro'] = normal_do_chanfro('frente', D['ouro']['angulos'], 'ouro'); ouro, it = reflexo('ouro', D['ouro']), interior(D['interior'])
+    D, L, Z = _dados('reflexos'), _dados('laterais'), _dados('luzes'); lados = ('frente', 'verso'); luz = {k: luzes(k, Z[k]) for k in lados}; normais = {k: normal_do_chanfro(k, Z[k]) for k in lados}; luz['ouro'] = luzes('ouro', D['ouro']); normais['ouro'] = normal_do_chanfro('frente', D['ouro'], 'ouro'); ouro, it = reflexo('ouro', D['ouro']), interior(D['interior'])
     M = dict(METAL=_metal('METAL', luz, it, ouro), CHANFRO=_metal('METAL_CHANFRO', luz, it, ouro, normais), LATERAL=_lateral(L), LATERAL_OURO=_lateral_ouro(luz['ouro']), SEM_LATERAL=_sem_lateral(), RAIOS=_raios(_dados('raios')['fonte'], L), OURO_FONTE=_ouro_fonte())
     for nome, ob in letras.items():
         esp = nome.startswith('ESPECIAL')
