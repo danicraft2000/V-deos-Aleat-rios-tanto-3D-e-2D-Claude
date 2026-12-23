@@ -12,7 +12,7 @@ RAIOS_FONTE e OURO_FONTE: usados so nas camadas que alimentam os raios no compos
 Nada disso depende de lampadas nem de rebatimentos, entao Eevee e Cycles dao a mesma cor, sem ruido.
 
 Propriedades animaveis em cada letra (painel Object > Custom Properties):
-    opacidade 0..1   ouro 0..1 (prata -> ouro)
+    opacidade 0..1   ouro 0..1 (prata -> ouro)   fonte_raios 0..1 (quanto a letra alimenta os raios; o L de ESPECIAL nao emite)
 """
 import bpy, json, math, os
 from ve_nos import Nos, grupo, material
@@ -138,8 +138,9 @@ def _raios(F, sombra):
 
 
 def _ouro_fonte():
-    """silhueta para os raios dourados: ESPECIAL em vermelho, ultimo A em verde (os dois canais usados no compositor)"""
-    m = material('OURO_FONTE'); N = Nos(m.node_tree); a = _atributo(N, 'eh_o_A'); y = N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1]; e = N.no('ShaderNodeEmission', entradas={0: N.junta(N.mat('SUBTRACT', 1., a), a, 0.), 1: 1.}); return _fecha(m, N, N.mat('MAXIMUM', N.mat('LESS_THAN', y, -.1), a), e.outputs[0])
+    """fonte dos raios dourados: silhueta da frente das letras, ESPECIAL em vermelho e o ultimo A em verde. Soma sem esconder o
+    que esta atras: no comeco as letras de ESPECIAL estao umas sobre as outras e por cima do A"""
+    m = material('OURO_FONTE'); N = Nos(m.node_tree); a = _atributo(N, 'eh_o_A'); frente = N.mat('LESS_THAN', N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1], -.1, nome='so a frente'); e = N.no('ShaderNodeEmission', entradas={0: N.junta(N.mat('SUBTRACT', 1., a), a, 0.), 1: N.mat('MULTIPLY', frente, _atributo(N, 'fonte_raios'))}); t = N.no('ShaderNodeBsdfTransparent'); s = N.no('ShaderNodeAddShader', 'soma sem esconder', {0: e.outputs[0], 1: t.outputs[0]}); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(s.outputs[0], o.inputs[0]); m.surface_render_method = 'BLENDED'; m.cycles.emission_sampling = 'NONE'; return m
 
 
 def criar(letras):
@@ -147,7 +148,7 @@ def criar(letras):
     M = dict(METAL=_metal('METAL', G['frente'], G['verso'], it, G['ouro'], .12), CHANFRO=_metal('METAL_CHANFRO', G['chanfro_frente'], G['chanfro_verso'], it, G['ouro'], .12, True), LATERAL=_lateral(L), RAIOS=_raios(_dados('raios')['fonte'], L['sombra']), OURO_FONTE=_ouro_fonte())
     for nome, ob in letras.items():
         esp = nome.startswith('ESPECIAL')
-        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., fonte_raios=0. if esp else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
+        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., fonte_raios=0. if nome == 'ESPECIAL_L' else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
         for i, k in enumerate(('METAL', 'LATERAL', 'CHANFRO')): ob.data.materials[i] = M[k]
         ob.visible_glossy = ob.visible_diffuse = ob.visible_transmission = False   # no original uma letra nao aparece refletida na outra
     w = bpy.context.scene.world or bpy.data.worlds.new('ESTUDIO_ESCURO'); bpy.context.scene.world = w; w.use_nodes = True

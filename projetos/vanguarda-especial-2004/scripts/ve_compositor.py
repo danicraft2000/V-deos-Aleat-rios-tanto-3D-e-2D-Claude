@@ -1,16 +1,19 @@
-"""Compositor da vinheta. Refaz a montagem de 2004 em cinco camadas, de baixo para cima:
+"""Compositor da vinheta. Refaz a montagem de 2004 em camadas, de baixo para cima:
 
   1. FUNDO: raios coloridos que saem das laterais das letras (zoom radial em cascata + brilho largo)
   2. LETRAS: VANGUARDA renderizada em 3D
-  3. RAIOS DOURADOS: raios da palavra ESPECIAL e do ultimo A, coloridos pela intensidade (vermelho > laranja > branco).
-     Passam por cima de VANGUARDA: sao eles que tingem o metal de laranja e deixam o D "fantasma".
+  3. RAIOS DOURADOS, em duas camadas independentes que passam por cima de VANGUARDA:
+       a) da palavra ESPECIAL: bloco branco-rosado e riscos que abrem para a esquerda
+       b) do ultimo A: branco cheio na haste e na travessa, halo laranja e um veu avermelhado na tela inteira
+     Cada uma tem o seu ponto de luz, FIXO no letreiro, e a sua escala de cor pela intensidade (vermelho > laranja > branco).
   4. OURO: ESPECIAL e o ultimo A em 3D
-  5. GLARE / LENS FLARE do clarao
+  5. SAIDA
 
 O programa de 2004 misturava as camadas na escala de video (sRGB), nao em luz linear. Aqui a conta e a mesma: os materiais
 ja saem na escala de video e a cena usa a transformacao de cor "Raw", que grava os valores sem converter.
 Os numeros vem de dados/raios.json, medidos quadro a quadro no original."""
 import bpy, json, os
+import ve_camera
 from ve_nos import Nos
 from ve_curvas import anima
 
@@ -41,32 +44,44 @@ class Comp(Nos):
 
     def centro(s, nome, c): return s.junta(s.curva(nome + ': x', [(q, x) for q, x, y in c]), s.curva(nome + ': y', [(q, 1. - y) for q, x, y in c]))
 
+    def soma(s, imagens, curvas, nome):
+        """soma das imagens, cada uma com a sua forca animada; curvas = [(titulo, curva), ...]"""
+        t = None
+        for im, (n, c) in zip(imagens, curvas): v = s.vet('SCALE', im, s.curva('%s: %s' % (nome, n), c)); t = v if t is None else s.vet('ADD', t, v)
+        return t
+
+
+def ponto_na_tela(ponto, quadros):
+    """trajeto na tela (x, y de 0 a 1, y para baixo) de um ponto fixo do letreiro"""
+    cv, _ = ve_camera.carregar(); return [(q,) + ve_camera.projeta(cv, tuple(ponto) + (0.,), q) for q in quadros]
+
 
 def rampa(no, pos, cores, opac):
-    cr = no.color_ramp; cr.interpolation = 'LINEAR'; e = cr.elements
+    """escala de cor pela intensidade; devolve o fator que recupera cores acima de 1 (a rampa do Blender guarda ate 1)"""
+    mx = max(1., max(max(c) for c in cores)); cr = no.color_ramp; cr.interpolation = 'LINEAR'; e = cr.elements
     while len(e) > 1: e.remove(e[-1])
-    for k, (p, c, a) in enumerate(zip(pos, cores, opac)): q = e[0] if k == 0 else e.new(p); q.position = p; q.color = tuple(c) + (a,)
+    for k, (p, c, a) in enumerate(zip(pos, cores, opac)): q = e[0] if k == 0 else e.new(p); q.position = p; q.color = tuple(v / mx for v in c) + (a,)
+    return mx
 
 
-def criar(cena, R=None):
-    R = R or json.load(open(os.path.join(RAIZ, 'dados', 'raios.json'), encoding='utf-8')); nt = bpy.data.node_groups.new('COMPOSITOR', 'CompositorNodeTree'); cena.compositing_node_group = nt; nt.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N = Comp(nt, 220); F = R['fundo']; O = R['ouro']; K = lambda: len(nt.nodes)
+def criar(cena, R=None, largura=RW):
+    """largura: tamanho em que os raios sao calculados"""
+    global RW, RH
+    RW, RH = largura, largura * 9 // 16; R = R or json.load(open(os.path.join(RAIZ, 'dados', 'raios.json'), encoding='utf-8')); nt = bpy.data.node_groups.new('COMPOSITOR', 'CompositorNodeTree'); cena.compositing_node_group = nt; nt.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N = Comp(nt, 220); F = R['fundo']; O = R['ouro']; K = lambda: len(nt.nodes)
     # 1. fundo
-    k = K(); src = N.reduz(N.rl(cena, 'FONTE_RAIOS')['Image']); c = N.centro('centro dos raios coloridos', F['centro']); b = N.zoom(src, c, *F['base']); soma = N.vet('SCALE', b, F['pesos'][0])
-    for (e, n), p in zip(F['zooms'], F['pesos'][1:]): soma = N.vet('ADD', soma, N.vet('SCALE', N.zoom(b, c, e, n), p))
-    fundo = N.vet('ADD', N.vet('SCALE', soma, N.curva('forca dos raios', F['raios'])), N.vet('SCALE', N.desfoca(src, F['brilho_sigma'] * RW, 'brilho largo'), N.curva('forca do brilho largo', F['brilho']))); fundo = N.amplia(N.vet('MINIMUM', fundo, (1, 1, 1), nome='satura no branco')); N.moldura('1. FUNDO: raios coloridos das laterais', k)
+    k = K(); src = N.reduz(N.rl(cena, 'FONTE_RAIOS')['Image']); c = N.centro('centro dos raios coloridos', F['centro']); b = N.zoom(src, c, *F['base']); Z = [b] + [N.zoom(b, c, e, n) for e, n in F['zooms']] + [N.desfoca(src, F['brilho_sigma'] * RW, 'brilho largo')]
+    fundo = N.amplia(N.vet('MINIMUM', N.soma(Z, list(F['forca'].items()), 'fundo'), (1, 1, 1), nome='satura no branco')); N.moldura('1. FUNDO: raios coloridos das laterais', k)
     # 2. letras
     k = K(); im = N.sobre(N.rl(cena, 'LETRAS'), fundo, 'VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
-    # 3. raios dourados (vermelho da fonte = ESPECIAL, verde = ultimo A)
-    k = K(); src = N.reduz(N.rl(cena, 'FONTE_OURO')['Image']); c = N.centro('centro dos raios dourados', O['centro']); b = N.zoom(src, c, *O['base']); Z = [N.zoom(b, c, e, n) for e, n in O['zooms']]; H = N.desfoca(src, O['halo_sigma'] * RW, 'halo do A'); total = None
-    def nucleo(p):
-        v = None
-        for im_, q in zip([b] + Z, p):
-            if q > 0: w = N.vet('SCALE', im_, q); v = w if v is None else N.vet('ADD', v, w)
-        return v
-    for nome, im_, ge, ga in (('curto', nucleo(O['curto']), O['curto_especial'], O['curto_a']), ('longo', nucleo(O['longo']), O['longo_especial'], O['longo_a']), ('halo', H, [(0, 0.)], O['halo_a'])):
-        w = N.vet('DOT_PRODUCT', im_, N.junta(N.curva('raio %s de ESPECIAL' % nome, ge), N.curva('raio %s do A' % nome, ga), 0.)); total = w if total is None else N.mat('ADD', total, w)
-    total = N.amplia(total); rp = N.no('ShaderNodeValToRGB', 'cor e opacidade pela intensidade', {0: N.mat('DIVIDE', total, O['intensidade'][-1])}); rampa(rp, [v / O['intensidade'][-1] for v in O['intensidade']], O['cor'], O['opacidade']); im = N.mistura(N.mat('MULTIPLY', rp.outputs[1], N.curva('opacidade dos raios dourados', O['forca'])), im, rp.outputs[0], nome='raios sobre VANGUARDA'); N.moldura('3. RAIOS DOURADOS de ESPECIAL e do ultimo A', k)
+    # 3. raios dourados (na fonte: vermelho = ESPECIAL, verde = ultimo A)
+    k = K(); src = N.desfoca(N.reduz(N.vet('MINIMUM', N.rl(cena, 'FONTE_OURO')['Image'], (1, 1, 1), nome='junta as letras sobrepostas')), O['suaviza'] * RW, 'suaviza a fonte'); N.moldura('3. RAIOS DOURADOS: fonte', k); topo = O['intensidade'][-1]
+    for canal, chave, nome in ((0, 'palavra', 'palavra'), (1, 'a', 'ultimo A')):
+        k = K(); D = O[chave]; c = N.centro('ponto de luz: ' + nome, ponto_na_tela(D['centro'], range(236, 361, 2))); Z = [N.zoom(src, c, e, n) for e, n in D['raios']] + [N.desfoca(src, s * RW, 'brilho') for s in D['brilhos']]
+        t = N.separa(N.amplia(N.soma(Z, [('raio x%.2f' % e, f) for (e, n), f in zip(D['raios'], D['forca'])] + [('brilho', f) for f in D['forca'][len(D['raios']):]], nome)))[canal]
+        if 'veu' in D: t = N.mat('ADD', t, N.curva(nome + ': veu na tela inteira', D['veu']))
+        rp = N.no('ShaderNodeValToRGB', nome + ': cor e opacidade pela intensidade', {0: N.mat('DIVIDE', t, topo, limita=True)}); mx = rampa(rp, [v / topo for v in O['intensidade']], D['rampa']['cor'], D['rampa']['opacidade']); f = N.curva(nome + ': entrada da camada', D['opacidade'])
+        im = N.vet('ADD', N.vet('SCALE', im, N.mat('SUBTRACT', 1., N.mat('MULTIPLY', rp.outputs[1], f))), N.vet('SCALE', rp.outputs[0], N.mat('MULTIPLY', f, mx)), nome='raios (%s) sobre VANGUARDA' % nome); N.moldura('3. RAIOS DOURADOS: ' + nome, k)
     # 4. ouro
     k = K(); im = N.sobre(N.rl(cena, 'OURO'), im, 'ESPECIAL sobre tudo'); N.moldura('4. ESPECIAL e ultimo A em ouro', k)
-    # 6. saida
-    k = K(); im = N.vet('SCALE', im, N.curva('luz geral', R['luz_geral'], degrau=True)); im = N.vet('MINIMUM', N.vet('MAXIMUM', im, (0, 0, 0)), (1, 1, 1)); im = N.no('CompositorNodeSetAlpha', 'fundo opaco', {'Image': im, 'Alpha': 1., 'Type': 'Replace Alpha'}).outputs[0]; s = N.no('NodeGroupOutput'); nt.links.new(im, s.inputs[0]); N.moldura('6. SAIDA (escala de video)', k); return nt
+    # 5. saida
+    k = K(); im = N.vet('SCALE', im, N.curva('luz geral', R['luz_geral'], degrau=True)); im = N.vet('MINIMUM', N.vet('MAXIMUM', im, (0, 0, 0)), (1, 1, 1)); im = N.no('CompositorNodeSetAlpha', 'fundo opaco', {'Image': im, 'Alpha': 1., 'Type': 'Replace Alpha'}).outputs[0]; s = N.no('NodeGroupOutput'); nt.links.new(im, s.inputs[0]); N.moldura('5. SAIDA (escala de video)', k); return nt

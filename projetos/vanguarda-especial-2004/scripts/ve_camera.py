@@ -60,3 +60,8 @@ def criar(arq=None):
 def pose(cv, i):
     """(R 3x3 mundo->camera em eixos do video, C, f em px/720 linhas) no quadro i do video, eixos do logo"""
     v = cv.valor(i); y, p = np.radians(v[3]), np.radians(v[4]); d = np.array([np.sin(y) * np.cos(p), np.sin(p), -np.cos(y) * np.cos(p)]); h = np.array([-d[2], 0, d[0]]); h /= np.linalg.norm(h); u = np.cross(h, d); return np.array([h, -u, d]), v[:3], float(np.exp(v[5]))
+
+
+def projeta(cv, ponto, i):
+    """ponto do logo (x, y, z) -> posicao na tela 16:9 no quadro i do video: x, y de 0 a 1, com y para baixo"""
+    R, C, f = pose(cv, i); X = (np.array(ponto, float) - C) @ R.T; return float((X[0] / X[2] * f + 640.) / 1280.), float((X[1] / X[2] * f + 360.) / 720.)
