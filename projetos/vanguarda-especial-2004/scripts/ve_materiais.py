@@ -131,11 +131,13 @@ def _rampa(N, t, zs, cores, nome):
 
 
 def arco_iris(nome, zs, fora, dentro, sombra):
-    """grupo: cor da lateral pela altura; por fora muda tambem com a orientacao da parede (valores medidos, escala de video)"""
-    g = grupo(nome); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); t = N.mat('DIVIDE', N.mat('SUBTRACT', N.separa(ge.outputs['Position'])[2], zs[0]), zs[-1] - zs[0], limita=True); n = N.separa(ge.outputs['Normal']); f = N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', N.mat('ARCTAN2', n[2], n[0]), 2 * math.pi), 1.)); fc = N.no('ShaderNodeFloatCurve', 'sombra por orientacao', {1: f}); cv = fc.mapping.curves[0]; K = sombra + [sombra[0]]; km = max(K)
-    while len(cv.points) < len(K): cv.points.new(.5, .5)
-    for i, v in enumerate(K): cv.points[i].location = (i / (len(K) - 1), v / km)
-    fc.mapping.update(); cor = N.vet('SCALE', _rampa(N, t, zs, fora, 'arco-iris por altura'), N.mat('MULTIPLY', fc.outputs[0], km))
+    """grupo: cor da parede pela altura; com 'sombra', muda tambem com a orientacao dela (valores medidos, escala de video)"""
+    g = grupo(nome); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); t = N.mat('DIVIDE', N.mat('SUBTRACT', N.separa(ge.outputs['Position'])[2], zs[0]), zs[-1] - zs[0], limita=True); cor = _rampa(N, t, zs, fora, 'arco-iris por altura')
+    if sombra:
+        n = N.separa(ge.outputs['Normal']); f = N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', N.mat('ARCTAN2', n[2], n[0]), 2 * math.pi), 1.)); fc = N.no('ShaderNodeFloatCurve', 'sombra por orientacao', {1: f}); cv = fc.mapping.curves[0]; K = sombra + [sombra[0]]; km = max(K)
+        while len(cv.points) < len(K): cv.points.new(.5, .5)
+        for i, v in enumerate(K): cv.points[i].location = (i / (len(K) - 1), v / km)
+        fc.mapping.update(); cor = N.vet('SCALE', cor, N.mat('MULTIPLY', fc.outputs[0], km))
     if dentro: cor = N.mistura(ge.outputs['Backfacing'], cor, _rampa(N, t, zs, dentro, 'arco-iris por dentro'), nome='por fora / por dentro')
     s = N.no('NodeGroupOutput'); g.links.new(cor, s.inputs[0]); return g
 
@@ -150,8 +152,11 @@ def _lateral(L):
 
 
 def _raios(F, sombra):
-    """fonte dos raios do fundo: letras translucidas com o arco-iris (cores proprias, medidas no fundo do original)"""
-    m = material('RAIOS_FONTE'); N = Nos(m.node_tree); e = N.no('ShaderNodeEmission', entradas={0: N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios', F['z'], F['cor'], None, sombra)), N.valor('acende', 1.)), 1: 1.}); lt = N.mat('LESS_THAN', N.mat('ABSOLUTE', N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1]), .1, nome='so laterais'); return _fecha(m, N, N.mat('MULTIPLY', N.mat('ADD', N.mat('MULTIPLY', lt, F['alfa_laterais'] - F['alfa_faces']), F['alfa_faces']), _atributo(N, 'fonte_raios')), e.outputs[0])
+    """fonte dos raios do fundo: letras OPACAS. As laterais e as faces da frente tem cada uma o seu arco-iris (medidos no fundo do
+    original); os chanfros e as costas sao pretos e escondem o que esta atras"""
+    m = material('RAIOS_FONTE'); N = Nos(m.node_tree); y = N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1]
+    lat = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: laterais', F['z'], F['cor_laterais'], None, sombra)), N.mat('LESS_THAN', N.mat('ABSOLUTE', y), .1, nome='so laterais')); fac = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris dos raios: faces', F['z'], F['cor_faces'], None, None)), N.mat('LESS_THAN', y, -.98, nome='so a frente'))
+    return _fecha(m, N, _atributo(N, 'fonte_raios'), N.no('ShaderNodeEmission', entradas={0: N.vet('ADD', lat, fac), 1: 1.}).outputs[0])
 
 
 def _ouro_fonte():

@@ -13,5 +13,4 @@ def criar(letras, A=None):
         if not nome.startswith('ESPECIAL'): continue
         anima(ob, '["opacidade"]', E['opacidade'])
         if nome != 'ESPECIAL_A': x = ob.location.x; anima(ob, 'location', [(q, E['centro'] + e * (x - E['centro'])) for q, e in E['abertura']], 0)   # as letras se abrem a partir do A
-    for mat, nos in (('LATERAL', {k: L[k] for k in ('acende_longe', 'acende_meio', 'acende_perto', 'laterais_opacas')}), ('RAIOS_FONTE', dict(acende=L['acende_raios']))):
-        for no, c in nos.items(): anima(bpy.data.materials[mat].node_tree.nodes[no].outputs[0], 'default_value', c)
+    for no in ('acende_longe', 'acende_meio', 'acende_perto', 'laterais_opacas'): anima(bpy.data.materials['LATERAL'].node_tree.nodes[no].outputs[0], 'default_value', L[no])
