@@ -8,7 +8,8 @@
   3. RAIOS DOURADOS, em duas camadas independentes que passam por cima de VANGUARDA:
        a) da palavra ESPECIAL: bloco branco-rosado e riscos que abrem para a esquerda
        b) do ultimo A: branco cheio na haste e na travessa, halo laranja e um veu avermelhado na tela inteira
-     Cada uma tem o seu ponto de luz, FIXO no letreiro, e a sua escala de cor pela intensidade (vermelho > laranja > branco).
+     Cada uma tem o seu ponto de luz, preso ao letreiro, que anda devagar (o "source point" animado dos efeitos de raios de
+     2004), e a sua escala de cor pela intensidade (vermelho > laranja > branco).
   4. OURO: ESPECIAL e o ultimo A em 3D
   5. SAIDA
 
@@ -18,7 +19,7 @@ Os numeros vem de dados/raios.json, medidos quadro a quadro no original."""
 import bpy, json, os
 import ve_camera
 from ve_nos import Nos
-from ve_curvas import anima
+from ve_curvas import anima, valor
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RW, RH = 960, 540                    # os raios sao calculados neste tamanho e ampliados: mesmo resultado em 720p e em 4K
@@ -68,8 +69,8 @@ class Comp(Nos):
 
 
 def ponto_na_tela(ponto, quadros):
-    """trajeto na tela (x, y de 0 a 1, y para baixo) de um ponto fixo do letreiro"""
-    cv, _ = ve_camera.carregar(); return [(q,) + ve_camera.projeta(cv, tuple(ponto) + (0.,), q) for q in quadros]
+    """trajeto na tela (x, y de 0 a 1, y para baixo) de um ponto do plano do letreiro. ponto = [[quadro, x, y], ...]"""
+    cv, _ = ve_camera.carregar(); x, y = ([[p[0], p[k]] for p in ponto] for k in (1, 2)); return [(q,) + ve_camera.projeta(cv, (valor(x, q), valor(y, q), 0.), q) for q in quadros]
 
 
 def rampa(no, pos, cores, opac):
