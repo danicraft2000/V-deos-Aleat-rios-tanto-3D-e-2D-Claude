@@ -13,5 +13,5 @@ def criar(letras, A=None):
         x = ob.location.x; anima(ob, 'location', [(q, E['centro'] + e * (x - E['centro'])) for q, e in E['abertura']], 0); anima(ob, '["opacidade"]', E['opacidade'])
     # o ultimo A troca de camada (VANGUARDA -> ESPECIAL) antes de comecar a brilhar: e a mesma letra, no mesmo lugar
     t = F['troca']; anima(letras[ult], '["opacidade"]', [(0, 1.), (t, 0.)], degrau=True); a = letras['ESPECIAL_A']; anima(a, '["opacidade"]', [(0, 0.), (t, 1.)], degrau=True); anima(a, '["quente"]', F['quente']); anima(a, '["ouro"]', F['ouro'])
-    for mat, nos in (('LATERAL', dict(acende=L['acende'], forca_brilho=L['brilho'], opacidade_laterais=L['opacidade'])), ('RAIOS_FONTE', dict(acende=L['acende_raios']))):
+    for mat, nos in (('LATERAL', {k: L[k] for k in ('acende_longe', 'acende_meio', 'acende_perto', 'laterais_opacas')}), ('RAIOS_FONTE', dict(acende=L['acende_raios']))):
         for no, c in nos.items(): anima(bpy.data.materials[mat].node_tree.nodes[no].outputs[0], 'default_value', c)

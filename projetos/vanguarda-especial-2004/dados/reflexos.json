@@ -110,5 +110,48 @@
     "arquivo": "reflexo_chanfro_verso_infinito.exr"
    }
   ]
+ },
+ "ouro": {
+  "angulo": 0,
+  "mapas": [
+   {
+    "arquivo": "reflexo_ouro.exr",
+    "y": -2.0,
+    "limites": [
+     -2.2535370696142802,
+     2.1873176889563126,
+     -1.8654971510528622,
+     -0.18597445050733863
+    ]
+   }
+  ]
+ },
+ "interior": {
+  "escala": "video",
+  "mapas": [
+   {
+    "arquivo": "interior_frente.exr",
+    "y": 0.55,
+    "limites": [
+     -2.479310344827586,
+     2.279310344827586,
+     -1.988095238095238,
+     1.888095238095238
+    ]
+   },
+   {
+    "arquivo": "interior_verso.exr",
+    "y": -0.4,
+    "limites": [
+     -2.479310344827586,
+     2.279310344827586,
+     -1.988095238095238,
+     1.888095238095238
+    ]
+   },
+   {
+    "arquivo": "interior_ambiente.exr"
+   }
+  ]
  }
 }

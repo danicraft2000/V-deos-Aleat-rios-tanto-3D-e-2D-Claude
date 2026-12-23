@@ -14,8 +14,10 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANG_VIVA = math.radians(14.)            # quina com angulo maior que isto = aresta viva
 
 
-def achatar(contorno, grau=2.):
-    """segmentos M/L/Q (unidades da fonte) -> pontos em unidades da cena + marcador de quina"""
+def achatar(contorno, grau=2., livre=0.):
+    """segmentos M/L/Q (unidades da fonte) -> pontos em unidades da cena + marcador de quina.
+    livre: distancia em volta de cada quina sem pontos de curva; sem isso o chanfro passa por cima do ponto vizinho e a face
+    se cruza (acontecia nas pontas do S, do C e do G)"""
     P, at = [], None
     for s in contorno:
         if s[0] == 'M': at = Vector(s[1]); P.append(at); continue
@@ -27,11 +29,13 @@ def achatar(contorno, grau=2.):
     for i, p in enumerate(Q):
         a, b = p - Q[i - 1], Q[(i + 1) % len(Q)] - p
         if a.angle(b, 0) > 1e-3: R.append(p / 1000.)
-    return R, [(R[i] - R[i - 1]).angle(R[(i + 1) % len(R)] - R[i], 0) > ANG_VIVA for i in range(len(R))]
+    viva = [(R[i] - R[i - 1]).angle(R[(i + 1) % len(R)] - R[i], 0) > ANG_VIVA for i in range(len(R))]; quinas = [p for p, q in zip(R, viva) if q]; fica = [q or all((p - k).length > livre for k in quinas) for p, q in zip(R, viva)]
+    return [p for p, k in zip(R, fica) if k], [q for q, k in zip(viva, fica) if k]
 
 
-def malha(nome, contornos, prof, grau=2., escala=1.):
-    C = [achatar(c, grau) for c in contornos]; C = [([p * escala for p in P], q) for P, q in C]; v2, ed = [], []
+def malha(nome, contornos, prof, grau=2., escala=1., chanfro=0., verso=1.):
+    """verso: largura do chanfro de tras em relacao ao da frente (vai no peso da aresta)"""
+    C = [achatar(c, grau, 2.2 * chanfro / escala) for c in contornos]; C = [([p * escala for p in P], q) for P, q in C]; v2, ed = [], []
     for P, _ in C: o = len(v2); v2 += P; ed += [(o + i, o + (i + 1) % len(P)) for i in range(len(P))]
     vo, _, faces, ov, _, _ = delaunay_2d_cdt(v2, ed, [], 5, 1e-7)
     if len(vo) != len(v2): raise RuntimeError('vertices extras em ' + nome)
@@ -62,7 +66,7 @@ def malha(nome, contornos, prof, grau=2., escala=1.):
             compr += L
         for i in range(n):
             a, b = o + i, o + (i + 1) % n
-            for v in (f, t): e = bm.edges.get((v[a], v[b])); e[peso] = 1.; e.smooth = False
+            for v, w in ((f, 1.), (t, verso)): e = bm.edges.get((v[a], v[b])); e[peso] = w; e.smooth = False
             if q[i]: bm.edges.get((f[a], t[a])).smooth = False
         o += n
     bm.normal_update(); internas = [e for e in bm.edges if len(e.link_faces) == 2 and all(q.material_index == 0 for q in e.link_faces)]
@@ -111,7 +115,7 @@ def criar(logo_json=None, segmentos=1, grau=2.):
         if grupo not in J: continue
         g = J[grupo]; col = colecao('LETRAS_' + grupo)
         for L in g['letras']:
-            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e); ob = bpy.data.objects.new(L['nome'], me); col.objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, ch, segmentos)
+            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e, ch, L.get('chanfro_verso', g.get('chanfro_verso', 1.))); ob = bpy.data.objects.new(L['nome'], me); col.objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, ch, segmentos)
             for _ in range(3): me.materials.append(bpy.data.materials.get('_vazio') or bpy.data.materials.new('_vazio'))
             obj[L['nome']] = ob; ck = (pe, L['letra'])
             if ck not in feitas:

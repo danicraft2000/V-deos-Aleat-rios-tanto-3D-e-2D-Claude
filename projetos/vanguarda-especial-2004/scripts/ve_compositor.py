@@ -7,8 +7,8 @@
   4. OURO: ESPECIAL e o ultimo A em 3D
   5. GLARE / LENS FLARE do clarao
 
-O programa de 2004 misturava as camadas na escala de video (sRGB), nao em luz linear. Aqui a mistura e feita na mesma
-escala e so no fim volta para luz linear, por isso a cena usa a transformacao de cor "Standard".
+O programa de 2004 misturava as camadas na escala de video (sRGB), nao em luz linear. Aqui a conta e a mesma: os materiais
+ja saem na escala de video e a cena usa a transformacao de cor "Raw", que grava os valores sem converter.
 Os numeros vem de dados/raios.json, medidos quadro a quadro no original."""
 import bpy, json, os
 from ve_nos import Nos
@@ -32,11 +32,9 @@ class Comp(Nos):
 
     def desfoca(s, im, sigma, nome=None): return s.no('CompositorNodeBlur', nome or 'desfoque', {'Image': im, 'Size': (3. * sigma, 3. * sigma), 'Type': 'Fast Gaussian'}).outputs[0]
 
-    def cor(s, im, de, para): return s.no('CompositorNodeConvertColorSpace', '%s > %s' % (de, para), {'Image': im}, from_color_space=de, to_color_space=para).outputs[0]
-
-    def video(s, im, alfa):
-        """camada 3D (linear, alfa pre-multiplicado) -> cor na escala de video, sem alfa"""
-        return s.cor(s.vet('SCALE', im, s.mat('DIVIDE', 1., s.mat('MAXIMUM', alfa, 1e-4))), 'Linear Rec.709', 'sRGB')
+    def sobre(s, camada, fundo, nome):
+        """poe a camada 3D (alfa ja multiplicado) sobre o fundo, na escala de video"""
+        return s.vet('ADD', camada['Image'], s.vet('SCALE', fundo, s.mat('SUBTRACT', 1., camada['Alpha'])), nome=nome)
 
     def curva(s, nome, c, degrau=False):
         v = s.no('ShaderNodeValue', nome); anima(v.outputs[0], 'default_value', c, degrau=degrau); return v.outputs[0]
@@ -57,7 +55,7 @@ def criar(cena, R=None):
     for (e, n), p in zip(F['zooms'], F['pesos'][1:]): soma = N.vet('ADD', soma, N.vet('SCALE', N.zoom(b, c, e, n), p))
     fundo = N.vet('ADD', N.vet('SCALE', soma, N.curva('forca dos raios', F['raios'])), N.vet('SCALE', N.desfoca(src, F['brilho_sigma'] * RW, 'brilho largo'), N.curva('forca do brilho largo', F['brilho']))); fundo = N.amplia(N.vet('MINIMUM', fundo, (1, 1, 1), nome='satura no branco')); N.moldura('1. FUNDO: raios coloridos das laterais', k)
     # 2. letras
-    k = K(); L = N.rl(cena, 'LETRAS'); im = N.mistura(L['Alpha'], fundo, N.video(L['Image'], L['Alpha']), nome='VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
+    k = K(); im = N.sobre(N.rl(cena, 'LETRAS'), fundo, 'VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
     # 3. raios dourados (vermelho da fonte = ESPECIAL, verde = ultimo A)
     k = K(); src = N.reduz(N.rl(cena, 'FONTE_OURO')['Image']); c = N.centro('centro dos raios dourados', O['centro']); b = N.zoom(src, c, *O['base']); Z = [N.zoom(b, c, e, n) for e, n in O['zooms']]; H = N.desfoca(src, O['halo_sigma'] * RW, 'halo do A'); total = None
     def nucleo(p):
@@ -69,6 +67,6 @@ def criar(cena, R=None):
         w = N.vet('DOT_PRODUCT', im_, N.junta(N.curva('raio %s de ESPECIAL' % nome, ge), N.curva('raio %s do A' % nome, ga), 0.)); total = w if total is None else N.mat('ADD', total, w)
     total = N.amplia(total); rp = N.no('ShaderNodeValToRGB', 'cor e opacidade pela intensidade', {0: N.mat('DIVIDE', total, O['intensidade'][-1])}); rampa(rp, [v / O['intensidade'][-1] for v in O['intensidade']], O['cor'], O['opacidade']); im = N.mistura(N.mat('MULTIPLY', rp.outputs[1], N.curva('opacidade dos raios dourados', O['forca'])), im, rp.outputs[0], nome='raios sobre VANGUARDA'); N.moldura('3. RAIOS DOURADOS de ESPECIAL e do ultimo A', k)
     # 4. ouro
-    k = K(); L = N.rl(cena, 'OURO'); im = N.mistura(L['Alpha'], im, N.video(L['Image'], L['Alpha']), nome='ESPECIAL sobre tudo'); N.moldura('4. ESPECIAL e ultimo A em ouro', k)
+    k = K(); im = N.sobre(N.rl(cena, 'OURO'), im, 'ESPECIAL sobre tudo'); N.moldura('4. ESPECIAL e ultimo A em ouro', k)
     # 6. saida
-    k = K(); im = N.vet('SCALE', im, N.curva('luz geral', R['luz_geral'], degrau=True)); im = N.cor(N.vet('MINIMUM', N.vet('MAXIMUM', im, (0, 0, 0)), (1, 1, 1)), 'sRGB', 'Linear Rec.709'); im = N.no('CompositorNodeSetAlpha', 'fundo opaco', {'Image': im, 'Alpha': 1., 'Type': 'Replace Alpha'}).outputs[0]; s = N.no('NodeGroupOutput'); nt.links.new(im, s.inputs[0]); N.moldura('6. SAIDA: escala de video > luz linear', k); return nt
+    k = K(); im = N.vet('SCALE', im, N.curva('luz geral', R['luz_geral'], degrau=True)); im = N.vet('MINIMUM', N.vet('MAXIMUM', im, (0, 0, 0)), (1, 1, 1)); im = N.no('CompositorNodeSetAlpha', 'fundo opaco', {'Image': im, 'Alpha': 1., 'Type': 'Replace Alpha'}).outputs[0]; s = N.no('NodeGroupOutput'); nt.links.new(im, s.inputs[0]); N.moldura('6. SAIDA (escala de video)', k); return nt
