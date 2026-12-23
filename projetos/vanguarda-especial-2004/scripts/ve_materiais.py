@@ -36,6 +36,7 @@ def _estudio(N, mapas, P, R, sinal):
     for m in mapas:
         if 'y' in m:
             x0, x1, z0, z1 = m['limites']; s = sinal or (1. if m['y'] > 0 else -1.); t = N.mat('DIVIDE', N.mat('SUBTRACT', m['y'], p[1]), r[1]); u = N.mat('MULTIPLY_ADD', N.mat('MULTIPLY_ADD', t, r[0], p[0]), 1 / (x1 - x0), -x0 / (x1 - x0)); v = N.mat('MULTIPLY_ADD', N.mat('MULTIPLY_ADD', t, r[2], p[2]), 1 / (z1 - z0), -z0 / (z1 - z0))
+            if m.get('prende_direita'): u = N.mat('MINIMUM', u, .997, nome='painel continua a direita')   # o 16:9 mostra mais R do que o 4:3
             tx = N.no('ShaderNodeTexImage', 'painel y=%.2f' % m['y'], {0: N.junta(u, v)}, image=_imagem(m['arquivo']), extension='CLIP', interpolation='Cubic'); c = N.vet('SCALE', tx.outputs[0], N.mat('GREATER_THAN', N.mat('MULTIPLY', r[1], s), .03))
         else: c = N.no('ShaderNodeTexEnvironment', 'ambiente', {0: R}, image=_imagem(m['arquivo']), interpolation='Cubic').outputs[0]
         soma = c if soma is None else N.vet('ADD', soma, c)
@@ -51,9 +52,12 @@ def reflexo(nome, dados):
 
 
 def chanfro_aceso(lado, D):
-    """grupo: brilho do chanfro sob as luzes pontuais de dados/luzes.json (escala de video). Cada luz e um Empty da colecao
-    LUZES_CHANFRO: arrastar o Empty muda o brilho na hora"""
-    g = grupo('Chanfro aceso ' + lado); N = Nos(g); sg = 1. if lado == 'verso' else -1.; ge = N.no('ShaderNodeNewGeometry'); a = math.radians(D['angulo']); h = N.vet('NORMALIZE', N.vet('MULTIPLY', ge.outputs['True Normal'], (1, 0, 1))); n = N.vet('ADD', N.vet('SCALE', h, math.cos(a)), (0, sg * math.sin(a), 0), nome='normal do chanfro'); R = N.vet('REFLECT', N.vet('SCALE', ge.outputs['Incoming'], -1.), n, nome='raio refletido'); soma = N.vet('ADD', D['base'], (0, 0, 0), nome='base'); col = bpy.data.collections.get('LUZES_CHANFRO')
+    """grupo: brilho do chanfro sob as luzes pontuais de dados/luzes.json (escala de video). O chanfro e plano, mas a normal gira
+    da face ate a lateral (sombreamento suave de 2004): e isso que desenha o fio claro-escuro-claro nas bordas. Cada luz e um
+    Empty da colecao LUZES_CHANFRO: arrastar o Empty muda o brilho na hora"""
+    g = grupo('Chanfro aceso ' + lado); N = Nos(g); sg = 1. if lado == 'verso' else -1.; ge = N.no('ShaderNodeNewGeometry'); z = N.separa(N.no('ShaderNodeTexCoord', 'coordenada da letra').outputs['Object'])[2]
+    prof = N.mat('MULTIPLY', z, -1.) if lado == 'frente' else N.mat('ADD', z, _atributo(N, 'profundidade')); t = N.mat('DIVIDE', prof, _atributo(N, 'chanfro_' + lado), limita=True); a0, a1 = (math.radians(v) for v in D['angulos']); a = N.mat('MULTIPLY_ADD', t, a1 - a0, a0, nome='giro da normal'); h = N.vet('NORMALIZE', N.vet('MULTIPLY', ge.outputs['True Normal'], (1, 0, 1)))
+    n = N.vet('ADD', N.vet('SCALE', h, N.mat('SINE', a)), N.junta(0., N.mat('MULTIPLY', N.mat('COSINE', a), sg), 0.), nome='normal do chanfro'); R = N.vet('REFLECT', N.vet('SCALE', ge.outputs['Incoming'], -1.), n, nome='raio refletido'); soma = N.vet('ADD', D['base'], (0, 0, 0), nome='base'); col = bpy.data.collections.get('LUZES_CHANFRO')
     if col is None: col = bpy.data.collections.new('LUZES_CHANFRO'); bpy.context.scene.collection.children.link(col)
     for k, l in enumerate(D['luzes'], 1):
         nome = 'LUZ_%s_%02d' % (lado.upper(), k); e = bpy.data.objects.new(nome, None); e.empty_display_type = 'SPHERE'; e.empty_display_size = .06; x, y, z = l['pos']; e.location = (x, -z, y); col.objects.link(e)
