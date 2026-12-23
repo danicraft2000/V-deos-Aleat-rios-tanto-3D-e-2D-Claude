@@ -5,7 +5,7 @@ METAL (faces) e METAL_CHANFRO: metal polido (Principled BSDF, metalico 1) reflet
     ambiente no infinito, para a frente e para o verso. O reflexo e calculado com a posicao real de cada ponto
     (paralaxe correta), por isso corre pelas letras quando a camera anda. Funciona igual no Eevee e no Cycles.
 LATERAL: plastico translucido e brilhante, com o arco-iris medido por altura.
-RAIOS_FONTE: so as laterais, translucidas e sem as faces; alimenta os raios do fundo no compositor.
+RAIOS_FONTE e OURO_FONTE: usados so nas camadas que alimentam os raios no compositor, nunca aparecem direto.
 
 Propriedades animaveis em cada letra (painel Object > Custom Properties):
     opacidade 0..1   ouro 0..1 (prata -> ouro)   quente 0..1 (metal -> branco incandescente)
@@ -57,9 +57,9 @@ def _metal(nome, frente, verso, rug, ganho_ouro=1.):
     b = N.no('ShaderNodeBsdfPrincipled', 'METAL PBR', {'Base Color': tinta, 'Metallic': 1., 'Roughness': rug, 'Emission Color': cor, 'Emission Strength': 1.}); return _fecha(m, N, _atributo(N, 'opacidade'), b.outputs[0])
 
 
-def arco_iris(L):
+def arco_iris(L, nome='Arco-iris das laterais'):
     """grupo: cor da lateral pela altura e pela orientacao da parede (valores medidos, escala de video)"""
-    g = grupo('Arco-iris das laterais'); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); z = N.separa(ge.outputs['Position'])[2]; zs = L['z']; t = N.mat('DIVIDE', N.mat('SUBTRACT', z, zs[0]), zs[-1] - zs[0], limita=True); r = N.no('ShaderNodeValToRGB', 'arco-iris por altura', {0: t}); cr = r.color_ramp; cr.interpolation = 'LINEAR'; e = cr.elements; mx = max(1., max(max(c) for c in L['cor']))
+    g = grupo(nome); N = Nos(g); ge = N.no('ShaderNodeNewGeometry'); z = N.separa(ge.outputs['Position'])[2]; zs = L['z']; t = N.mat('DIVIDE', N.mat('SUBTRACT', z, zs[0]), zs[-1] - zs[0], limita=True); r = N.no('ShaderNodeValToRGB', 'arco-iris por altura', {0: t}); cr = r.color_ramp; cr.interpolation = 'LINEAR'; e = cr.elements; mx = max(1., max(max(c) for c in L['cor']))
     while len(e) > 1: e.remove(e[-1])
     for k, (zz, c) in enumerate(zip(zs, L['cor'])): x = (zz - zs[0]) / (zs[-1] - zs[0]); q = e[0] if k == 0 else e.new(x); q.position = x; q.color = tuple(v / mx for v in c) + (1,)
     n = N.separa(ge.outputs['Normal']); f = N.mat('FRACT', N.mat('ADD', N.mat('DIVIDE', N.mat('ARCTAN2', n[2], n[0]), 2 * math.pi), 1.)); fc = N.no('ShaderNodeFloatCurve', 'sombra por orientacao', {1: f}); cv = fc.mapping.curves[0]; K = L['sombra']; K = K + [K[0]]; km = max(K)
@@ -81,15 +81,21 @@ def _lateral(L, ai, brilho):
     b = N.no('ShaderNodeBsdfPrincipled', 'PLASTICO PBR', {'Base Color': (0, 0, 0, 1), 'Roughness': .15, 'Specular IOR Level': 0., 'Emission Color': v.outputs[0], 'Emission Strength': 1.}); mn = N.mistura(_atributo(N, 'ouro'), (0, 0, 0, 1), (1, 1, 1, 1)); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), N.mat('MAXIMUM', N.valor('opacidade_laterais', 1.), mn)); return _fecha(m, N, op, b.outputs[0])
 
 
-def _raios(ai, alfa=.5):
-    m = material('RAIOS_FONTE'); N = Nos(m.node_tree); gi = N.no('ShaderNodeGroup', 'arco-iris'); gi.node_tree = ai; e = N.no('ShaderNodeEmission', entradas={0: N.vet('SCALE', gi.outputs[0], N.valor('acende', 1.)), 1: 1.}); return _fecha(m, N, N.mat('MULTIPLY', N.mat('MULTIPLY', _so_laterais(N), _atributo(N, 'fonte_raios')), N.valor('alfa', alfa)), e.outputs[0])
+def _raios(F, sombra):
+    """fonte dos raios do fundo: letras translucidas com o arco-iris (cores proprias, medidas no fundo do original)"""
+    m = material('RAIOS_FONTE'); N = Nos(m.node_tree); gi = N.no('ShaderNodeGroup', 'arco-iris dos raios'); gi.node_tree = arco_iris(dict(z=F['z'], cor=F['cor'], sombra=sombra), 'Arco-iris dos raios'); e = N.no('ShaderNodeEmission', entradas={0: N.vet('SCALE', gi.outputs[0], N.valor('acende', 1.)), 1: 1.}); lt = _so_laterais(N); return _fecha(m, N, N.mat('MULTIPLY', N.mat('ADD', N.mat('MULTIPLY', lt, F['alfa_laterais'] - F['alfa_faces']), F['alfa_faces']), _atributo(N, 'fonte_raios')), e.outputs[0])
+
+
+def _ouro_fonte():
+    """silhueta para os raios dourados: ESPECIAL em vermelho, ultimo A em verde (os dois canais usados no compositor)"""
+    m = material('OURO_FONTE'); N = Nos(m.node_tree); a = _atributo(N, 'eh_o_A'); y = N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1]; e = N.no('ShaderNodeEmission', entradas={0: N.junta(N.mat('SUBTRACT', 1., a), a, 0.), 1: 1.}); return _fecha(m, N, N.mat('MAXIMUM', N.mat('LESS_THAN', y, -.1), a), e.outputs[0])
 
 
 def criar(letras):
-    D = json.load(open(os.path.join(RAIZ, 'dados', 'reflexos.json'), encoding='utf-8')); L = json.load(open(os.path.join(RAIZ, 'dados', 'laterais.json'), encoding='utf-8')); G = {k: reflexo(k, D[k]) for k in ('frente', 'verso', 'chanfro_frente', 'chanfro_verso')}; ai = arco_iris(L); GL = reflexo('lateral', L['brilho']); M = dict(METAL=_metal('METAL', G['frente'], G['verso'], .12), CHANFRO=_metal('METAL_CHANFRO', G['chanfro_frente'], G['chanfro_verso'], .12), LATERAL=_lateral(L, ai, GL), RAIOS=_raios(ai))
+    D = json.load(open(os.path.join(RAIZ, 'dados', 'reflexos.json'), encoding='utf-8')); L = json.load(open(os.path.join(RAIZ, 'dados', 'laterais.json'), encoding='utf-8')); G = {k: reflexo(k, D[k]) for k in ('frente', 'verso', 'chanfro_frente', 'chanfro_verso')}; ai = arco_iris(L); GL = reflexo('lateral', L['brilho']); M = dict(METAL=_metal('METAL', G['frente'], G['verso'], .12), CHANFRO=_metal('METAL_CHANFRO', G['chanfro_frente'], G['chanfro_verso'], .12), LATERAL=_lateral(L, ai, GL), RAIOS=_raios(json.load(open(os.path.join(RAIZ, 'dados', 'raios.json'), encoding='utf-8'))['fonte'], L['sombra']), OURO_FONTE=_ouro_fonte())
     for nome, ob in letras.items():
         esp = nome.startswith('ESPECIAL')
-        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., quente=0., fonte_raios=0. if esp else 1.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
+        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., quente=0., fonte_raios=0. if esp else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
         for i, k in enumerate(('METAL', 'LATERAL', 'CHANFRO')): ob.data.materials[i] = M[k]
     w = bpy.context.scene.world or bpy.data.worlds.new('ESTUDIO_ESCURO'); bpy.context.scene.world = w; w.use_nodes = True
     for n in w.node_tree.nodes:
