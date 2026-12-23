@@ -10,7 +10,8 @@
        b) do ultimo A: branco cheio na haste e na travessa, halo laranja e um veu avermelhado na tela inteira
      Cada uma tem o seu ponto de luz, preso ao letreiro, que anda devagar (o "source point" animado dos efeitos de raios de
      2004), e a sua escala de cor pela intensidade (vermelho > laranja > branco).
-  4. OURO: ESPECIAL e o ultimo A em 3D
+  4. OURO: a palavra ESPECIAL e, por cima dela, o ultimo A. Cada um e uma imagem solida que aparece por inteiro (nao se ve uma
+     letra atraves da outra), com a mesma curva de entrada
   5. SAIDA
 
 O programa de 2004 misturava as camadas na escala de video (sRGB), nao em luz linear. Aqui a conta e a mesma: os materiais
@@ -23,7 +24,7 @@ from ve_curvas import anima, valor
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RW, RH = 960, 540                    # os raios sao calculados neste tamanho e ampliados: mesmo resultado em 720p e em 4K
-CAMADAS = ('LETRAS', 'OURO', 'FONTE_RAIOS', 'FONTE_OURO')
+CAMADAS = ('LETRAS', 'OURO', 'OURO_A', 'FONTE_RAIOS', 'FONTE_OURO')
 
 
 class Comp(Nos):
@@ -46,9 +47,9 @@ class Comp(Nos):
 
     def desfoca(s, im, sigma, nome=None): return s.no('CompositorNodeBlur', nome or 'desfoque', {'Image': im, 'Size': (3. * sigma, 3. * sigma), 'Type': 'Fast Gaussian'}).outputs[0]
 
-    def sobre(s, camada, fundo, nome):
-        """poe a camada 3D (alfa ja multiplicado) sobre o fundo, na escala de video"""
-        return s.vet('ADD', camada['Image'], s.vet('SCALE', fundo, s.mat('SUBTRACT', 1., camada['Alpha'])), nome=nome)
+    def sobre(s, camada, fundo, nome, entrada):
+        """poe a camada 3D (alfa ja multiplicado) sobre o fundo, na escala de video; entrada = opacidade da camada inteira"""
+        return s.vet('ADD', s.vet('SCALE', camada['Image'], entrada), s.vet('SCALE', fundo, s.mat('SUBTRACT', 1., s.mat('MULTIPLY', camada['Alpha'], entrada))), nome=nome)
 
     def cola_reta(s, camada, opaca, contorno, fundo, nome):
         """letra de vidro sobre a letra opaca (as duas tem o mesmo contorno) e tudo isso sobre o fundo"""
@@ -99,6 +100,6 @@ def criar(cena, R=None, largura=RW):
         rp = N.no('ShaderNodeValToRGB', nome + ': cor e opacidade pela intensidade', {0: N.mat('DIVIDE', t, topo, limita=True)}); mx = rampa(rp, [v / topo for v in O['intensidade']], D['rampa']['cor'], D['rampa']['opacidade']); f = N.curva(nome + ': entrada da camada', D['opacidade'])
         im = N.vet('ADD', N.vet('SCALE', im, N.mat('SUBTRACT', 1., N.mat('MULTIPLY', rp.outputs[1], f))), N.vet('SCALE', rp.outputs[0], N.mat('MULTIPLY', f, mx)), nome='raios (%s) sobre VANGUARDA' % nome); N.moldura('3. RAIOS DOURADOS: ' + nome, k)
     # 4. ouro
-    k = K(); im = N.sobre(N.rl(cena, 'OURO'), im, 'ESPECIAL sobre tudo'); N.moldura('4. ESPECIAL e ultimo A em ouro', k)
+    k = K(); f = N.curva('entrada do ouro', json.load(open(os.path.join(RAIZ, 'dados', 'animacao.json'), encoding='utf-8'))['especial']['opacidade']); im = N.sobre(N.rl(cena, 'OURO'), im, 'ESPECIAL sobre os raios', f); im = N.sobre(N.rl(cena, 'OURO_A'), im, 'ultimo A sobre ESPECIAL', f); N.moldura('4. ESPECIAL e ultimo A em ouro', k)
     # 5. saida
     k = K(); im = N.vet('SCALE', im, N.curva('luz geral', R['luz_geral'], degrau=True)); im = N.vet('MINIMUM', N.vet('MAXIMUM', im, (0, 0, 0)), (1, 1, 1)); im = N.no('CompositorNodeSetAlpha', 'fundo opaco', {'Image': im, 'Alpha': 1., 'Type': 'Replace Alpha'}).outputs[0]; s = N.no('NodeGroupOutput'); nt.links.new(im, s.inputs[0]); N.moldura('5. SAIDA (escala de video)', k); return nt

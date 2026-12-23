@@ -12,13 +12,12 @@ QUADROS, FPS = 361, 30
 
 
 def camadas(cena, M):
-    """quatro camadas de render: letras, ouro e as duas fontes de raios. LETRAS e FONTE_RAIOS usam as mesmas amostras, porque a
+    """cinco camadas de render: letras, ESPECIAL em ouro, o ultimo A em ouro e as duas fontes de raios. LETRAS e FONTE_RAIOS usam as mesmas amostras, porque a
     montagem divide o alfa de uma pelo da outra no contorno"""
-    vl = cena.view_layers[0]; vl.name = 'LETRAS'; V, E = 'LETRAS_VANGUARDA', 'LETRAS_ESPECIAL'
-    for nome, fora, mat, am in (('LETRAS', E, None, 0), ('OURO', V, None, 0), ('FONTE_RAIOS', E, M['RAIOS'], 0), ('FONTE_OURO', V, M['OURO_FONTE'], 4)):
-        vl = cena.view_layers.get(nome) or cena.view_layers.new(nome); vl.layer_collection.children[fora].exclude = True; vl.material_override = mat; vl.samples = am
-        for c in vl.layer_collection.children:
-            if c.name.startswith('CURVAS_FONTE'): c.exclude = True
+    vl = cena.view_layers[0]; vl.name = 'LETRAS'; V, E, A = 'LETRAS_VANGUARDA', 'LETRAS_ESPECIAL', 'ULTIMO_A_OURO'
+    for nome, fora, mat, am in (('LETRAS', (E, A), None, 0), ('OURO', (V, A), None, 0), ('OURO_A', (V, E), None, 0), ('FONTE_RAIOS', (E, A), M['RAIOS'], 0), ('FONTE_OURO', (V,), M['OURO_FONTE'], 4)):
+        vl = cena.view_layers.get(nome) or cena.view_layers.new(nome); vl.material_override = mat; vl.samples = am
+        for c in vl.layer_collection.children: c.exclude = c.name in fora or c.name.startswith('CURVAS_FONTE')
     a = cena.view_layers['FONTE_RAIOS'].aovs.add(); a.name = 'LETRA_OPACA'; a.type = 'COLOR'   # a letra solida que aparece atras do vidro
 
 

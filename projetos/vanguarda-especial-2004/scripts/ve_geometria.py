@@ -115,7 +115,7 @@ def criar(logo_json=None, segmentos=1, grau=.6):
         if grupo not in J: continue
         g = J[grupo]; col = colecao('LETRAS_' + grupo)
         for L in g['letras']:
-            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e, ch, L.get('chanfro_verso', g.get('chanfro_verso', 1.))); ob = bpy.data.objects.new(L['nome'], me); col.objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, ch, segmentos); ob['profundidade'] = pr; ob['chanfro_frente'] = ch; ob['chanfro_verso'] = ch * L.get('chanfro_verso', g.get('chanfro_verso', 1.))
+            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e, ch, L.get('chanfro_verso', g.get('chanfro_verso', 1.))); ob = bpy.data.objects.new(L['nome'], me); (colecao('ULTIMO_A_OURO') if L['nome'] == 'ESPECIAL_A' else col).objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, ch, segmentos); ob['profundidade'] = pr; ob['chanfro_frente'] = ch; ob['chanfro_verso'] = ch * L.get('chanfro_verso', g.get('chanfro_verso', 1.))
             for _ in range(3): me.materials.append(bpy.data.materials.get('_vazio') or bpy.data.materials.new('_vazio'))
             obj[L['nome']] = ob; ck = (pe, L['letra'])
             if ck not in feitas:

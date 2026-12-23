@@ -191,7 +191,7 @@ def _raios(F, L):
 def _ouro_fonte():
     """fonte dos raios dourados: silhueta da frente das letras, ESPECIAL em vermelho e o ultimo A em verde. Soma sem esconder o
     que esta atras: no comeco as letras de ESPECIAL estao umas sobre as outras e por cima do A"""
-    m = material('OURO_FONTE'); N = Nos(m.node_tree); a = _atributo(N, 'eh_o_A'); frente = N.mat('LESS_THAN', N.separa(N.no('ShaderNodeNewGeometry').outputs['True Normal'])[1], -.1, nome='so a frente'); e = N.no('ShaderNodeEmission', entradas={0: N.junta(N.mat('SUBTRACT', 1., a), a, 0.), 1: N.mat('MULTIPLY', frente, _atributo(N, 'fonte_raios'))}); t = N.no('ShaderNodeBsdfTransparent'); s = N.no('ShaderNodeAddShader', 'soma sem esconder', {0: e.outputs[0], 1: t.outputs[0]}); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(s.outputs[0], o.inputs[0]); m.surface_render_method = 'BLENDED'; m.cycles.emission_sampling = 'NONE'; return m
+    m = material('OURO_FONTE'); N = Nos(m.node_tree); a = _atributo(N, 'eh_o_A'); g = N.no('ShaderNodeNewGeometry').outputs; frente = N.mat('MULTIPLY', N.mat('LESS_THAN', N.separa(g['True Normal'])[1], -.1), N.mat('SUBTRACT', 1., g['Backfacing']), nome='so a frente'); e = N.no('ShaderNodeEmission', entradas={0: N.junta(N.mat('SUBTRACT', 1., a), a, 0.), 1: N.mat('MULTIPLY', frente, _atributo(N, 'fonte_raios'))}); t = N.no('ShaderNodeBsdfTransparent'); s = N.no('ShaderNodeAddShader', 'soma sem esconder', {0: e.outputs[0], 1: t.outputs[0]}); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(s.outputs[0], o.inputs[0]); m.surface_render_method = 'BLENDED'; m.cycles.emission_sampling = 'NONE'; return m
 
 
 def criar(letras):

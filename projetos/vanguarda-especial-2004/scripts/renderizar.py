@@ -7,13 +7,13 @@
 Os arquivos vao para quadros/<largura>/0000.png ... 0360.png (numero = quadro do video original; no Blender e o numero + 1).
 Cada quadro e gravado com nome provisorio e so recebe o nome final quando esta inteiro.
 """
-import argparse, os, subprocess, sys, time
+import argparse, json, os, subprocess, sys, time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); QUADROS = 361
 
 
 def opcoes():
-    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; p = argparse.ArgumentParser(); p.add_argument('--largura', type=int, default=1280); p.add_argument('--amostras', type=int, default=8); p.add_argument('--quadros', default='0:%d' % QUADROS, help='trechos inicio:fim (fim fora) ou quadros soltos, separados por virgula'); p.add_argument('--pasta'); p.add_argument('--processos', type=int, default=1); p.add_argument('--fios', type=int, default=0, help='fios por processo (0 = divide os nucleos)'); p.add_argument('--raios', type=int, default=960, help='largura em que o compositor calcula os raios'); p.add_argument('--parte', type=int, default=-1, help='uso interno')
+    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; p = argparse.ArgumentParser(); p.add_argument('--largura', type=int, default=1280); p.add_argument('--amostras', type=int, default=8); p.add_argument('--quadros', default='0:%d' % QUADROS, help='trechos inicio:fim (fim fora) ou quadros soltos, separados por virgula'); p.add_argument('--pasta'); p.add_argument('--processos', type=int, default=1); p.add_argument('--fios', type=int, default=0, help='fios por processo (0 = divide os nucleos)'); p.add_argument('--raios', type=int, default=960, help='largura em que o compositor calcula os raios'); p.add_argument('--todas', action='store_true', help='renderiza todas as camadas em todos os quadros (para conferir)'); p.add_argument('--parte', type=int, default=-1, help='uso interno')
     o = p.parse_args(a); o.pasta = o.pasta or os.path.join(RAIZ, 'quadros', str(o.largura)); o.lista = []
     for t in o.quadros.split(','): q = t.split(':'); o.lista += list(range(int(q[0]), int(q[1]))) if len(q) > 1 else [int(q[0])]
     return o
@@ -34,12 +34,26 @@ def prepara(cena, o):
     if o.fios: r.threads_mode = 'FIXED'; r.threads = o.fios
 
 
+def ligadas(i):
+    """camadas de render que fazem falta no quadro i do video. As outras sairiam vazias: desligar poupa tempo e a imagem e igual
+    ponto a ponto (conferido com --todas). O ouro so aparece no fim e os raios coloridos so depois que as laterais acendem"""
+    from ve_curvas import valor
+    d = lambda n: json.load(open(os.path.join(RAIZ, 'dados', n + '.json'), encoding='utf-8')); R, E = d('raios'), d('animacao')['especial']; perto = lambda c: any(abs(valor(c, q)) > 0 for q in (i - 1, i, i + 1))
+    L = {'LETRAS'}
+    if perto(R['letra_opaca']) or any(perto(c) for c in R['fundo']['forca'].values()): L.add('FONTE_RAIOS')
+    if perto(E['opacidade']): L |= {'OURO', 'OURO_A'}
+    if perto(R['ouro']['a']['opacidade']) or perto(R['ouro']['palavra']['opacidade']): L.add('FONTE_OURO')
+    return L
+
+
 def trabalha(o):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bpy, montar_cena, ve_compositor
     cena, _, _ = montar_cena.montar(compositor=False); ve_compositor.criar(cena, largura=o.raios); cena.render.use_compositing = True; prepara(cena, o); minha = o.lista if o.parte < 0 else o.lista[o.parte::o.processos]
     for i in minha:
         if inteiro(arquivo(o, i)): continue
-        p = os.path.join(o.pasta, '.p%d_%04d.png' % (o.parte, i)); cena.frame_set(i + 1); cena.render.filepath = p; bpy.ops.render.render(write_still=True)
+        p = os.path.join(o.pasta, '.p%d_%04d.png' % (o.parte, i)); fica = ligadas(i)
+        for vl in cena.view_layers: vl.use = o.todas or vl.name in fica
+        cena.frame_set(i + 1); cena.render.filepath = p; bpy.ops.render.render(write_still=True)
         if not inteiro(p): raise RuntimeError('quadro %d nao foi gravado' % i)
         os.replace(p, arquivo(o, i))
 
