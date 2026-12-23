@@ -1,0 +1,66 @@
+{
+ "unidade": "1 = 1000 unidades da fonte (altura da maiuscula = 0,74)",
+ "VANGUARDA": {
+  "peso": "bold",
+  "escala": 1.0,
+  "profundidade": 0.1807,
+  "chanfro": 0.0095,
+  "z": 0.0,
+  "letras": [
+   {
+    "nome": "V",
+    "letra": "V",
+    "x": -1.0585,
+    "y": 0.4
+   },
+   {
+    "nome": "A1",
+    "letra": "A",
+    "x": -0.5799,
+    "y": 0.4
+   },
+   {
+    "nome": "N",
+    "letra": "N",
+    "x": 0.1258,
+    "y": 0.4
+   },
+   {
+    "nome": "G",
+    "letra": "G",
+    "x": -1.4029,
+    "y": -0.3693
+   },
+   {
+    "nome": "U",
+    "letra": "U",
+    "x": -0.5909,
+    "y": -0.3693
+   },
+   {
+    "nome": "A2",
+    "letra": "A",
+    "x": 0.0202,
+    "y": -0.3693
+   },
+   {
+    "nome": "R",
+    "letra": "R",
+    "x": 0.7271,
+    "y": -0.3693
+   },
+   {
+    "nome": "D",
+    "letra": "D",
+    "x": -0.2914,
+    "y": -1.1394
+   },
+   {
+    "nome": "A3",
+    "letra": "A",
+    "x": 0.3327,
+    "y": -1.1394
+   }
+  ]
+ }
+}
