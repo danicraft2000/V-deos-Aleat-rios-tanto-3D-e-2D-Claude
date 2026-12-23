@@ -108,7 +108,7 @@ def chanfrar(ob, largura, segmentos):
     m = ob.modifiers.new('Chanfro', 'BEVEL'); m.width = largura; m.segments = segmentos; m.limit_method = 'WEIGHT'; m.profile = .5; m.harden_normals = True; m.material = 2; m.use_clamp_overlap = False; m.miter_outer = m.miter_inner = 'MITER_SHARP'; m.offset_type = 'OFFSET'; return m
 
 
-def criar(logo_json=None, segmentos=1, grau=2.):
+def criar(logo_json=None, segmentos=1, grau=.6):
     """monta as 17 letras a partir de dados/logo.json; devolve (LOGO, dict nome -> objeto)"""
     J = json.load(open(logo_json or os.path.join(RAIZ, 'dados', 'logo.json'), encoding='utf-8')); K = json.load(open(os.path.join(RAIZ, 'dados', 'contornos.json'), encoding='utf-8')); logo = vazio('LOGO'); logo.rotation_euler = (math.pi / 2, 0, 0); obj = {}; cf = colecao('CURVAS_FONTE (origem editavel)'); feitas = {}
     for grupo in ('VANGUARDA', 'ESPECIAL'):

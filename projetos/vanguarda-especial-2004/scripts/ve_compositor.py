@@ -29,6 +29,13 @@ class Comp(Nos):
         """media de 2^amostras+1 copias da imagem, ampliadas de 1 ate 'escala' em volta do centro"""
         return s.no('CompositorNodeDBlur', nome or 'raio x%.2f' % escala, {'Image': im, 'Samples': amostras, 'Center': centro, 'Scale': escala}).outputs[0]
 
+    def cascata(s, fonte, centro, raios):
+        """raios = [[entrada, escala, amostras], ...]; entrada -1 = fonte, ou o indice de um raio anterior: o zoom de um zoom
+        termina suave e nao mostra as copias"""
+        Z = []
+        for q, e, n in raios: Z.append(s.zoom(fonte if q < 0 else Z[q], centro, e, n))
+        return Z
+
     def reduz(s, im): return s.no('CompositorNodeScale', 'reduz para %dx%d' % (RW, RH), {'Image': im, 'Type': 'Absolute', 'X': float(RW), 'Y': float(RH), 'Interpolation': 'Anisotropic'}).outputs[0]
 
     def amplia(s, im): return s.no('CompositorNodeScale', 'amplia para o render', {'Image': im, 'Type': 'Render Size', 'Frame Type': 'Stretch', 'Interpolation': 'Bicubic'}).outputs[0]
@@ -76,8 +83,8 @@ def criar(cena, R=None, largura=RW):
     # 3. raios dourados (na fonte: vermelho = ESPECIAL, verde = ultimo A)
     k = K(); src = N.desfoca(N.reduz(N.vet('MINIMUM', N.rl(cena, 'FONTE_OURO')['Image'], (1, 1, 1), nome='junta as letras sobrepostas')), O['suaviza'] * RW, 'suaviza a fonte'); N.moldura('3. RAIOS DOURADOS: fonte', k); topo = O['intensidade'][-1]
     for canal, chave, nome in ((0, 'palavra', 'palavra'), (1, 'a', 'ultimo A')):
-        k = K(); D = O[chave]; c = N.centro('ponto de luz: ' + nome, ponto_na_tela(D['centro'], range(236, 361, 2))); Z = [N.zoom(src, c, e, n) for e, n in D['raios']] + [N.desfoca(src, s * RW, 'brilho') for s in D['brilhos']]
-        t = N.separa(N.amplia(N.soma(Z, [('raio x%.2f' % e, f) for (e, n), f in zip(D['raios'], D['forca'])] + [('brilho', f) for f in D['forca'][len(D['raios']):]], nome)))[canal]
+        k = K(); D = O[chave]; c = N.centro('ponto de luz: ' + nome, ponto_na_tela(D['centro'], range(236, 361, 2))); Z = N.cascata(src, c, D['raios']) + [N.desfoca(src, s * RW, 'brilho') for s in D['brilhos']]
+        t = N.separa(N.amplia(N.soma(Z, [('raio x%.2f' % e, f) for (q, e, n), f in zip(D['raios'], D['forca'])] + [('brilho', f) for f in D['forca'][len(D['raios']):]], nome)))[canal]
         if 'veu' in D: t = N.mat('ADD', t, N.curva(nome + ': veu na tela inteira', D['veu']))
         rp = N.no('ShaderNodeValToRGB', nome + ': cor e opacidade pela intensidade', {0: N.mat('DIVIDE', t, topo, limita=True)}); mx = rampa(rp, [v / topo for v in O['intensidade']], D['rampa']['cor'], D['rampa']['opacidade']); f = N.curva(nome + ': entrada da camada', D['opacidade'])
         im = N.vet('ADD', N.vet('SCALE', im, N.mat('SUBTRACT', 1., N.mat('MULTIPLY', rp.outputs[1], f))), N.vet('SCALE', rp.outputs[0], N.mat('MULTIPLY', f, mx)), nome='raios (%s) sobre VANGUARDA' % nome); N.moldura('3. RAIOS DOURADOS: ' + nome, k)
