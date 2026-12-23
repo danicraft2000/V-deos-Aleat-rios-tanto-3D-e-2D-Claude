@@ -12,9 +12,10 @@ QUADROS, FPS = 361, 30
 
 
 def camadas(cena, M):
-    """quatro camadas de render: letras, ouro e as duas fontes de raios"""
+    """quatro camadas de render: letras, ouro e as duas fontes de raios. LETRAS e FONTE_RAIOS usam as mesmas amostras, porque a
+    montagem divide o alfa de uma pelo da outra no contorno"""
     vl = cena.view_layers[0]; vl.name = 'LETRAS'; V, E = 'LETRAS_VANGUARDA', 'LETRAS_ESPECIAL'
-    for nome, fora, mat, am in (('LETRAS', E, None, 0), ('OURO', V, None, 0), ('FONTE_RAIOS', E, M['RAIOS'], 4), ('FONTE_OURO', V, M['OURO_FONTE'], 4)):
+    for nome, fora, mat, am in (('LETRAS', E, None, 0), ('OURO', V, None, 0), ('FONTE_RAIOS', E, M['RAIOS'], 0), ('FONTE_OURO', V, M['OURO_FONTE'], 4)):
         vl = cena.view_layers.get(nome) or cena.view_layers.new(nome); vl.layer_collection.children[fora].exclude = True; vl.material_override = mat; vl.samples = am
         for c in vl.layer_collection.children:
             if c.name.startswith('CURVAS_FONTE'): c.exclude = True

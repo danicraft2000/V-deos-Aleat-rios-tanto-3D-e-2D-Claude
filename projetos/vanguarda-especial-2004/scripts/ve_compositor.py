@@ -1,9 +1,10 @@
 """Compositor da vinheta. Refaz a montagem de 2004 em camadas, de baixo para cima:
 
-  1. FUNDO: raios coloridos que saem das laterais das letras (zoom radial em cascata + brilho largo) e, por cima deles, a propria
-     imagem que gera os raios: as letras solidas. Ela so aparece atraves do vidro das laterais
-  2. LETRAS: VANGUARDA renderizada em 3D, colada com alfa "reto": a cor e multiplicada pelo alfa mais uma vez. Era o engano comum
-     de montagem em 2004, e o original so se explica assim (o vidro sobre o fundo fica mais apagado do que sobre o metal)
+  1. FUNDO: raios coloridos que saem das laterais das letras (zoom radial em cascata + brilho largo)
+  2. LETRAS: VANGUARDA renderizada em 3D sobre a imagem que gera os raios (as mesmas letras, solidas), que por isso aparece
+     atraves do vidro das laterais. A colagem usa alfa "reto": a cor e multiplicada pelo alfa mais uma vez. Era um engano comum de
+     montagem em 2004, e o original so se explica assim (o vidro sobre o fundo e mais apagado do que sobre o metal). Aqui isso vale
+     so dentro do contorno da letra, para o recorte continuar limpo em 4K
   3. RAIOS DOURADOS, em duas camadas independentes que passam por cima de VANGUARDA:
        a) da palavra ESPECIAL: bloco branco-rosado e riscos que abrem para a esquerda
        b) do ultimo A: branco cheio na haste e na travessa, halo laranja e um veu avermelhado na tela inteira
@@ -48,7 +49,11 @@ class Comp(Nos):
         """poe a camada 3D (alfa ja multiplicado) sobre o fundo, na escala de video"""
         return s.vet('ADD', camada['Image'], s.vet('SCALE', fundo, s.mat('SUBTRACT', 1., camada['Alpha'])), nome=nome)
 
-    def cola_reta(s, camada, fundo, nome): return s.vet('ADD', s.vet('SCALE', camada['Image'], camada['Alpha'], nome='alfa reto: cor x alfa'), s.vet('SCALE', fundo, s.mat('SUBTRACT', 1., camada['Alpha'])), nome=nome)
+    def cola_reta(s, camada, opaca, contorno, fundo, nome):
+        """letra de vidro sobre a letra opaca (as duas tem o mesmo contorno) e tudo isso sobre o fundo"""
+        t = s.mat('DIVIDE', camada['Alpha'], s.mat('MAXIMUM', contorno, .0001), nome='alfa dentro do contorno', limita=True)
+        letra = s.vet('ADD', s.vet('SCALE', camada['Image'], t, nome='alfa reto: cor x alfa'), s.vet('SCALE', opaca, s.mat('SUBTRACT', 1., t)), nome='vidro sobre a letra opaca')
+        return s.vet('ADD', letra, s.vet('SCALE', fundo, s.mat('SUBTRACT', 1., contorno)), nome=nome)
 
     def curva(s, nome, c, degrau=False):
         v = s.no('ShaderNodeValue', nome); anima(v.outputs[0], 'default_value', c, degrau=degrau); return v.outputs[0]
@@ -81,9 +86,9 @@ def criar(cena, R=None, largura=RW):
     RW, RH = largura, largura * 9 // 16; R = R or json.load(open(os.path.join(RAIZ, 'dados', 'raios.json'), encoding='utf-8')); nt = bpy.data.node_groups.new('COMPOSITOR', 'CompositorNodeTree'); cena.compositing_node_group = nt; nt.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor'); N = Comp(nt, 220); F = R['fundo']; O = R['ouro']; K = lambda: len(nt.nodes)
     # 1. fundo
     k = K(); fonte = N.rl(cena, 'FONTE_RAIOS'); src = N.reduz(fonte['Image']); c = N.centro('centro dos raios coloridos', F['centro']); b = N.zoom(src, c, *F['base']); Z = [b] + [N.zoom(b, c, e, n) for e, n in F['zooms']] + [N.desfoca(src, F['brilho_sigma'] * RW, 'brilho largo')]
-    fundo = N.amplia(N.vet('MINIMUM', N.soma(Z, list(F['forca'].items()), 'fundo'), (1, 1, 1), nome='satura no branco')); fundo = N.vet('ADD', N.vet('SCALE', fonte['LETRA_OPACA'], N.curva('letra opaca: entrada', R['letra_opaca'])), N.vet('SCALE', fundo, N.mat('SUBTRACT', 1., fonte['Alpha'])), nome='letra opaca sobre os raios'); N.moldura('1. FUNDO: raios coloridos das laterais', k)
+    fundo = N.amplia(N.vet('MINIMUM', N.soma(Z, list(F['forca'].items()), 'fundo'), (1, 1, 1), nome='satura no branco')); N.moldura('1. FUNDO: raios coloridos das laterais', k)
     # 2. letras
-    k = K(); im = N.cola_reta(N.rl(cena, 'LETRAS'), fundo, 'VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
+    k = K(); im = N.cola_reta(N.rl(cena, 'LETRAS'), N.vet('SCALE', fonte['LETRA_OPACA'], N.curva('letra opaca: entrada', R['letra_opaca'])), fonte['Alpha'], fundo, 'VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
     # 3. raios dourados (na fonte: vermelho = ESPECIAL, verde = ultimo A)
     k = K(); src = N.desfoca(N.reduz(N.vet('MINIMUM', N.rl(cena, 'FONTE_OURO')['Image'], (1, 1, 1), nome='junta as letras sobrepostas')), O['suaviza'] * RW, 'suaviza a fonte'); N.moldura('3. RAIOS DOURADOS: fonte', k); topo = O['intensidade'][-1]
     for canal, chave, nome in ((0, 'palavra', 'palavra'), (1, 'a', 'ultimo A')):
