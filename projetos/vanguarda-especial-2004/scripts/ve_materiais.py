@@ -12,7 +12,7 @@ RAIOS_FONTE e OURO_FONTE: usados so nas camadas que alimentam os raios no compos
 Nada disso depende de lampadas nem de rebatimentos, entao Eevee e Cycles dao a mesma cor, sem ruido.
 
 Propriedades animaveis em cada letra (painel Object > Custom Properties):
-    opacidade 0..1   ouro 0..1 (prata -> ouro)   quente 0..1 (metal -> branco incandescente)
+    opacidade 0..1   ouro 0..1 (prata -> ouro)
 """
 import bpy, json, math, os
 from ve_nos import Nos, grupo, material
@@ -101,7 +101,7 @@ def _metal(nome, frente, verso, dentro, ouro, rug, chanfro=False):
     else: fr, ve = v(_grupo(N, frente)), v(_grupo(N, verso))
     cor = N.mistura(N.mat('GREATER_THAN', y, 0.), fr, ve, nome='frente / verso'); au = _grupo(N, ouro)
     if chanfro: au = N.vet('SCALE', au, _luz_do_alto(N, .90, .60))
-    cor = N.mistura(au_, cor, v(au), nome='prata / ouro cromado'); cor = N.mistura(_atributo(N, 'quente'), cor, (1.06, 1.06, 1.05, 1), nome='incandescente'); cor = N.mistura(ge.outputs['Backfacing'], cor, _grupo(N, dentro), nome='por fora / por dentro')
+    cor = N.mistura(au_, cor, v(au), nome='prata / ouro cromado'); cor = N.mistura(ge.outputs['Backfacing'], cor, _grupo(N, dentro), nome='por fora / por dentro')
     b = N.no('ShaderNodeBsdfPrincipled', 'METAL PBR', {'Base Color': tinta, 'Metallic': 1., 'Roughness': rug, 'Emission Color': cor, 'Emission Strength': 1.}); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), N.mat('SUBTRACT', 1., N.mat('MULTIPLY', ge.outputs['Backfacing'], au_))); return _fecha(m, N, op, b.outputs[0], cor)
 
 
@@ -124,11 +124,11 @@ def arco_iris(nome, zs, fora, dentro, sombra):
 
 
 def _lateral(L):
-    m = material('LATERAL'); N = Nos(m.node_tree); ge = N.no('ShaderNodeNewGeometry'); dentro = ge.outputs['Backfacing']; au, qu = _atributo(N, 'ouro'), _atributo(N, 'quente')
+    m = material('LATERAL'); N = Nos(m.node_tree); ge = N.no('ShaderNodeNewGeometry'); dentro = ge.outputs['Backfacing']; au = _atributo(N, 'ouro')
     # as cores acendem primeiro longe da camera e por ultimo na letra mais proxima
     x = N.separa(ge.outputs['Position'])[0]; a, b, c = L['faixas_x']; q = lambda u, v, t: N.mat('ADD', N.mat('MULTIPLY', u, N.mat('SUBTRACT', 1., t)), N.mat('MULTIPLY', v, t)); liga = q(q(N.valor('acende_longe', 1.), N.valor('acende_meio', 1.), N.mat('DIVIDE', N.mat('SUBTRACT', x, a), b - a, limita=True)), N.valor('acende_perto', 1.), N.mat('DIVIDE', N.mat('SUBTRACT', x, b), c - b, limita=True))
-    cor = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris das laterais', L['z'], L['cor_fora'], L['cor_dentro'], L['sombra'])), liga); ouro = N.vet('SCALE', (.86, .71, .475), _luz_do_alto(N, .88, .30)); cor = N.mistura(au, cor, ouro, nome='colorida / ouro'); cor = N.mistura(qu, cor, (1.05, 1.04, .98, 1), nome='incandescente')
-    O = L['opacidade_fora']; frontal = N.mat('ABSOLUTE', N.vet('DOT_PRODUCT', ge.outputs['Incoming'], ge.outputs['True Normal'])); vidro = N.mat('MULTIPLY_ADD', frontal, O['de_frente'] - O['de_raspao'], O['de_raspao'], nome='opacidade pelo angulo'); opacas = N.valor('laterais_opacas', 0.); solido = N.mat('MAXIMUM', opacas, N.mat('MAXIMUM', au, qu)); q1 = N.mat('MAXIMUM', vidro, solido); q2 = N.mat('MULTIPLY', N.mat('MAXIMUM', L['opacidade_dentro'], opacas), N.mat('SUBTRACT', 1., au)); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), q(q1, q2, dentro))
+    cor = N.vet('SCALE', _grupo(N, arco_iris('Arco-iris das laterais', L['z'], L['cor_fora'], L['cor_dentro'], L['sombra'])), liga); ouro = N.vet('SCALE', (.86, .71, .475), _luz_do_alto(N, .88, .30)); cor = N.mistura(au, cor, ouro, nome='colorida / ouro');
+    O = L['opacidade_fora']; frontal = N.mat('ABSOLUTE', N.vet('DOT_PRODUCT', ge.outputs['Incoming'], ge.outputs['True Normal'])); vidro = N.mat('MULTIPLY_ADD', frontal, O['de_frente'] - O['de_raspao'], O['de_raspao'], nome='opacidade pelo angulo'); opacas = N.valor('laterais_opacas', 0.); solido = N.mat('MAXIMUM', opacas, au); q1 = N.mat('MAXIMUM', vidro, solido); q2 = N.mat('MULTIPLY', N.mat('MAXIMUM', L['opacidade_dentro'], opacas), N.mat('SUBTRACT', 1., au)); op = N.mat('MULTIPLY', _atributo(N, 'opacidade'), q(q1, q2, dentro))
     b = N.no('ShaderNodeBsdfPrincipled', 'VIDRO PBR', {'Base Color': (0, 0, 0, 1), 'Roughness': .15, 'Specular IOR Level': 0., 'Emission Color': cor, 'Emission Strength': 1.}); return _fecha(m, N, op, b.outputs[0], cor)
 
 
@@ -147,7 +147,7 @@ def criar(letras):
     M = dict(METAL=_metal('METAL', G['frente'], G['verso'], it, G['ouro'], .12), CHANFRO=_metal('METAL_CHANFRO', G['chanfro_frente'], G['chanfro_verso'], it, G['ouro'], .12, True), LATERAL=_lateral(L), RAIOS=_raios(_dados('raios')['fonte'], L['sombra']), OURO_FONTE=_ouro_fonte())
     for nome, ob in letras.items():
         esp = nome.startswith('ESPECIAL')
-        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., quente=0., fonte_raios=0. if esp else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
+        for k, v in dict(opacidade=0. if esp else 1., ouro=1. if esp else 0., fonte_raios=0. if esp else 1., eh_o_A=1. if nome == 'ESPECIAL_A' else 0.).items(): ob[k] = float(v); ob.id_properties_ui(k).update(min=0., max=1., soft_min=0., soft_max=1.)
         for i, k in enumerate(('METAL', 'LATERAL', 'CHANFRO')): ob.data.materials[i] = M[k]
         ob.visible_glossy = ob.visible_diffuse = ob.visible_transmission = False   # no original uma letra nao aparece refletida na outra
     w = bpy.context.scene.world or bpy.data.worlds.new('ESTUDIO_ESCURO'); bpy.context.scene.world = w; w.use_nodes = True
