@@ -104,16 +104,16 @@ def chanfrar(ob, largura, segmentos):
     m = ob.modifiers.new('Chanfro', 'BEVEL'); m.width = largura; m.segments = segmentos; m.limit_method = 'WEIGHT'; m.profile = .5; m.harden_normals = True; m.material = 2; m.use_clamp_overlap = False; m.miter_outer = m.miter_inner = 'MITER_SHARP'; m.offset_type = 'OFFSET'; return m
 
 
-def criar(logo_json=None, segmentos=3, grau=2.):
+def criar(logo_json=None, segmentos=1, grau=2.):
     """monta as 17 letras a partir de dados/logo.json; devolve (LOGO, dict nome -> objeto)"""
     J = json.load(open(logo_json or os.path.join(RAIZ, 'dados', 'logo.json'), encoding='utf-8')); K = json.load(open(os.path.join(RAIZ, 'dados', 'contornos.json'), encoding='utf-8')); logo = vazio('LOGO'); logo.rotation_euler = (math.pi / 2, 0, 0); obj = {}; cf = colecao('CURVAS_FONTE (origem editavel)'); feitas = {}
     for grupo in ('VANGUARDA', 'ESPECIAL'):
         if grupo not in J: continue
         g = J[grupo]; col = colecao('LETRAS_' + grupo)
         for L in g['letras']:
-            ct = K[g['peso']]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e); ob = bpy.data.objects.new(L['nome'], me); col.objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = g['peso']; chanfrar(ob, ch, segmentos)
+            pe = L.get('peso', g['peso']); ct = K[pe]['letras'][L['letra']]['contornos']; e = L.get('escala', g['escala']); pr = L.get('profundidade', g['profundidade']); ch = L.get('chanfro', g['chanfro']); me = malha(L['nome'], ct, pr, grau, e); ob = bpy.data.objects.new(L['nome'], me); col.objects.link(ob); ob.parent = logo; ob.location = (L['x'], L['y'], L.get('z', g['z'])); ob['letra'] = L['letra']; ob['peso'] = pe; chanfrar(ob, ch, segmentos)
             for _ in range(3): me.materials.append(bpy.data.materials.get('_vazio') or bpy.data.materials.new('_vazio'))
-            obj[L['nome']] = ob; ck = (g['peso'], L['letra'])
+            obj[L['nome']] = ob; ck = (pe, L['letra'])
             if ck not in feitas:
                 oc = bpy.data.objects.new('CURVA_%s_%s' % ck, curva('CURVA_%s_%s' % ck, ct, pr, ch, e)); cf.objects.link(oc); oc.location = (len(feitas) * .8 - 4, 0, -3); oc.rotation_euler = (math.pi / 2, 0, 0); feitas[ck] = oc
     cf.hide_render = True; lc = bpy.context.view_layer.layer_collection.children.get(cf.name)

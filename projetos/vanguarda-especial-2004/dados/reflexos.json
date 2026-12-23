@@ -1,0 +1,114 @@
+{
+ "frente": {
+  "angulo": 0,
+  "mapas": [
+   {
+    "arquivo": "reflexo_frente_perto.exr",
+    "y": -0.35,
+    "limites": [
+     -1.873412524453169,
+     1.3885889779769391,
+     -1.1263089770253583,
+     1.5465852794347676
+    ]
+   },
+   {
+    "arquivo": "reflexo_frente_longe.exr",
+    "y": -2.0,
+    "limites": [
+     -7.669347995916334,
+     2.433622636309365,
+     -1.9377128968265382,
+     5.919859462599265
+    ]
+   },
+   {
+    "arquivo": "reflexo_frente_infinito.exr"
+   }
+  ]
+ },
+ "verso": {
+  "angulo": 0,
+  "mapas": [
+   {
+    "arquivo": "reflexo_verso_perto.exr",
+    "y": 0.6807,
+    "limites": [
+     -2.105561441817186,
+     1.6320581150816627,
+     -0.9328831349778752,
+     2.6970950441771104
+    ]
+   },
+   {
+    "arquivo": "reflexo_verso_longe.exr",
+    "y": 1.4807000000000001,
+    "limites": [
+     -5.400299672847176,
+     4.251548854288723,
+     -1.184261713836039,
+     6.094320087778541
+    ]
+   },
+   {
+    "arquivo": "reflexo_verso_infinito.exr"
+   }
+  ]
+ },
+ "chanfro_frente": {
+  "angulo": 50,
+  "mapas": [
+   {
+    "arquivo": "reflexo_chanfro_frente_perto.exr",
+    "y": -0.15,
+    "limites": [
+     -2.4690708846099167,
+     2.9532114573864687,
+     -2.591205100675769,
+     1.9496855438699128
+    ]
+   },
+   {
+    "arquivo": "reflexo_chanfro_frente_longe.exr",
+    "y": -0.6,
+    "limites": [
+     -7.643422390924137,
+     10.796852339696024,
+     -11.017405770052024,
+     6.868795837957235
+    ]
+   },
+   {
+    "arquivo": "reflexo_chanfro_frente_infinito.exr"
+   }
+  ]
+ },
+ "chanfro_verso": {
+  "angulo": 55,
+  "mapas": [
+   {
+    "arquivo": "reflexo_chanfro_verso_perto.exr",
+    "y": 0.3307,
+    "limites": [
+     -1.889836834113355,
+     1.269961564102078,
+     -1.1349360882582693,
+     2.41494490863758
+    ]
+   },
+   {
+    "arquivo": "reflexo_chanfro_verso_longe.exr",
+    "y": 0.7807,
+    "limites": [
+     -5.7365680926484846,
+     4.625707573067641,
+     -3.166101671020809,
+     8.525571779725844
+    ]
+   },
+   {
+    "arquivo": "reflexo_chanfro_verso_infinito.exr"
+   }
+  ]
+ }
+}

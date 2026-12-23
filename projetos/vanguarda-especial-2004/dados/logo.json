@@ -62,5 +62,67 @@
     "y": -1.1394
    }
   ]
+ },
+ "ESPECIAL": {
+  "peso": "demi",
+  "escala": 0.5631,
+  "profundidade": 0.102,
+  "chanfro": 0.0055,
+  "z": 0.004,
+  "letras": [
+   {
+    "nome": "ESPECIAL_E1",
+    "letra": "E",
+    "x": -1.3844,
+    "y": -0.9759
+   },
+   {
+    "nome": "ESPECIAL_S",
+    "letra": "S",
+    "x": -1.089,
+    "y": -0.9759
+   },
+   {
+    "nome": "ESPECIAL_P",
+    "letra": "P",
+    "x": -0.7975,
+    "y": -0.9759
+   },
+   {
+    "nome": "ESPECIAL_E2",
+    "letra": "E",
+    "x": -0.4747,
+    "y": -0.9759
+   },
+   {
+    "nome": "ESPECIAL_C",
+    "letra": "C",
+    "x": -0.1837,
+    "y": -0.9759
+   },
+   {
+    "nome": "ESPECIAL_I",
+    "letra": "I",
+    "x": 0.2734,
+    "y": -0.9759
+   },
+   {
+    "nome": "ESPECIAL_A",
+    "letra": "A",
+    "peso": "bold",
+    "escala": 1.0,
+    "profundidade": 0.1807,
+    "chanfro": 0.0095,
+    "x": 0.3327,
+    "y": -1.1394,
+    "z": 0.0
+   },
+   {
+    "nome": "ESPECIAL_L",
+    "letra": "L",
+    "x": 1.0507,
+    "y": -0.9759
+   }
+  ]
  }
 }
