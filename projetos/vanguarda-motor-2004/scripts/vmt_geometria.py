@@ -1,0 +1,373 @@
+"""Malhas da Vanguarda Motor 2004: letras, pistoes, bielas, virabrequim, pinos e aneis de trava.
+
+Tudo e gerado por codigo, com arcos finos (nada de low poly), cantos vivos marcados e chanfros reais.
+"""
+import json, os
+import bpy, bmesh
+import numpy as np
+from mathutils.geometry import tessellate_polygon
+from mathutils import Vector
+import vmt_base as B
+
+CONT = json.load(open(os.path.join(B.RAIZ, 'dados', 'contornos.json')))['letras']
+
+
+# ------------------------------------------------------------------ utilidades
+def malha(nome, V, F, vivas=(), colecao=None, material=None):
+    me = bpy.data.meshes.new(nome); me.from_pydata([tuple(map(float, v)) for v in V], [], [tuple(int(i) for i in f) for f in F]); me.validate(clean_customdata=False)
+    me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    if len(vivas):
+        viv = {(min(a, b), max(a, b)) for a, b in vivas}; e = np.empty(len(me.edges) * 2, int); me.edges.foreach_get('vertices', e); e = np.sort(e.reshape(-1, 2), 1)
+        me.edges.foreach_set('use_edge_sharp', [(int(a), int(b)) in viv for a, b in e])
+    me.update(); o = bpy.data.objects.new(nome, me)
+    (colecao or bpy.context.scene.collection).objects.link(o)
+    if material is not None: me.materials.append(material)
+    return o
+
+
+class Contorno:
+    """anel de pontos com deslocamento em esquadria: P, vetor de esquadria M, canto vivo?"""
+    def __init__(s, P, M, vivo): s.P, s.M, s.vivo = np.asarray(P, float), np.asarray(M, float), np.asarray(vivo, bool)
+    def __len__(s): return len(s.P)
+    def recuo(s, d): return s.P - s.M * d
+
+
+def _esq(n1, n2):
+    k = 1 + n1 @ n2; return (n1 + n2) / max(k, .15)
+
+
+def _refinar(p, n, k, fechado=False):
+    """multiplica por k os pontos de um trecho curvo.  Hermite cubico: passa pelos mesmos pontos e tangentes, so alisa o reflexo em 4K"""
+    if k < 2 or len(p) < 3: return p, n
+    p, n = np.asarray(p, float), np.asarray(n, float); a, na, b, nb = (p, n, np.roll(p, -1, 0), np.roll(n, -1, 0)) if fechado else (p[:-1], n[:-1], p[1:], n[1:]); h = np.linalg.norm(b - a, axis=1)[:, None]; t = lambda m: np.stack([m[:, 1], -m[:, 0]], 1); s = np.sign(((b - a) * t(na)).sum()); ta, tb = s * h * t(na), s * h * t(nb); P, N = [], []
+    for u in np.arange(k) / k:
+        d = (6 * u * u - 6 * u) * a + (3 * u * u - 4 * u + 1) * ta + (6 * u - 6 * u * u) * b + (3 * u * u - 2 * u) * tb; d = s * d / np.linalg.norm(d, axis=1)[:, None]; P.append((2 * u ** 3 - 3 * u * u + 1) * a + (u ** 3 - 2 * u * u + u) * ta + (3 * u * u - 2 * u ** 3) * b + (u ** 3 - u * u) * tb); N.append(np.stack([-d[:, 1], d[:, 0]], 1))
+    P, N = [np.stack(q, 1).reshape(-1, 2) for q in (P, N)]; return (P, N) if fechado else (np.vstack([P, p[-1:]]), np.vstack([N, n[-1:]]))
+
+
+def contornos_letra(ch, escala=1., fino=1):
+    out = []
+    for c in CONT[ch]['contornos']:
+        P, M, v = [], [], []; T = [(np.array(t['p']), np.array(t['n'])) for t in c['trechos']]
+        if c['fechado']:
+            p, n = _refinar(*T[0], fino, True); out.append(Contorno(p * escala, n * 1., np.zeros(len(p)))); continue
+        T = [_refinar(p, n, fino) for p, n in T]
+        for i, (p, n) in enumerate(T):
+            na = T[i - 1][1][-1]; P.append(p[0]); M.append(_esq(na, n[0])); v.append(True)
+            P += list(p[1:-1]); M += list(n[1:-1]); v += [False] * (len(p) - 2)
+        out.append(Contorno(np.array(P) * escala, M, v))
+    return out
+
+
+def contorno_livre(P, ang=20.):
+    """poligono (sentido horario = solido) ja com os arcos amostrados"""
+    P = np.asarray(P, float); d = np.roll(P, -1, 0) - P; d /= np.linalg.norm(d, axis=1)[:, None]; n = np.stack([-d[:, 1], d[:, 0]], 1); na = np.roll(n, 1, 0)
+    c = (na * n).sum(1); return Contorno(P, [_esq(a, b) for a, b in zip(na, n)], np.degrees(np.arccos(np.clip(c, -1, 1))) > ang)
+
+
+def filetar(P, R, passo=2.5):
+    """arredonda os cantos de um poligono; R = raio por vertice"""
+    P = np.asarray(P, float); n = len(P); out = []
+    for i in range(n):
+        r = R[i] if np.ndim(R) else R; a, b, c = P[i - 1], P[i], P[(i + 1) % n]; u = (a - b) / np.linalg.norm(a - b); w = (c - b) / np.linalg.norm(c - b)
+        ang = np.arccos(np.clip(u @ w, -1, 1))
+        if r <= 0 or np.pi - ang < .02: out.append(b); continue
+        t = min(r / np.tan(ang / 2), .49 * np.linalg.norm(a - b), .49 * np.linalg.norm(c - b)); r = t * np.tan(ang / 2); bis = (u + w) / np.linalg.norm(u + w); o = b + bis * r / np.sin(ang / 2)
+        p0, p1 = b + u * t - o, b + w * t - o; a0 = np.arctan2(p0[1], p0[0]); da = (np.arctan2(p1[1], p1[0]) - a0 + np.pi) % (2 * np.pi) - np.pi; k = max(3, int(abs(np.degrees(da)) / passo) + 1)
+        out += [o + r * np.array([np.cos(a0 + da * q), np.sin(a0 + da * q)]) for q in np.linspace(0, 1, k)]
+    Q = [out[0]]
+    for p in out[1:]:
+        if np.linalg.norm(p - Q[-1]) > 1e-6: Q.append(p)
+    if np.linalg.norm(Q[0] - Q[-1]) < 1e-6: Q.pop()
+    return np.array(Q)
+
+
+def area(P): return .5 * float(np.sum(P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1]))
+def horario(P): P = np.asarray(P, float); return P if area(P) < 0 else P[::-1]
+def anti(P): P = np.asarray(P, float); return P if area(P) > 0 else P[::-1]
+def circulo(c, r, n=256): a = np.linspace(0, 2 * np.pi, n, endpoint=False); return np.column_stack([c[0] + r * np.cos(a), c[1] + r * np.sin(a)])
+
+
+def tampa(aneis2d, indices, para_cima=True):
+    """triangula a face plana entre um contorno externo e seus furos"""
+    laco = [[Vector((p[0], p[1], 0)) for p in a] for a in aneis2d]; idx = np.concatenate(indices); T = tessellate_polygon(laco); Q = np.concatenate(aneis2d); F = []
+    for a, b, c in T:
+        A, Bb, C = Q[a], Q[b], Q[c]; s = (Bb[0] - A[0]) * (C[1] - A[1]) - (Bb[1] - A[1]) * (C[0] - A[0])
+        if abs(s) < 1e-14: continue
+        t = (idx[a], idx[b], idx[c]); F.append(t if (s > 0) == para_cima else t[::-1])
+    return F
+
+
+def solido(nome, conts, perfis, tampa_ini=True, tampa_fim=True, **k):
+    """varre os contornos por um perfil [(recuo, z, vivo)], de z alto para z baixo"""
+    V, F, viva = [], [], []; n0 = 0; topo, base = [], []
+    perf = perfis if isinstance(perfis[0], list) else [perfis] * len(conts)
+    for c, pf in zip(conts, perf):
+        m = len(c); L = []
+        for d, z, vv in pf:
+            p = c.recuo(d); V += [(a, b, z) for a, b in p]; idx = np.arange(n0, n0 + m); n0 += m; L.append(idx)
+            if vv: viva += list(zip(idx, np.roll(idx, -1)))
+        for A, Bb in zip(L[:-1], L[1:]):
+            A1, B1 = np.roll(A, -1), np.roll(Bb, -1); F += list(zip(A, A1, B1, Bb)); viva += [(a, b) for a, b, v in zip(A, Bb, c.vivo) if v]
+        topo.append((c.recuo(pf[0][0]), L[0])); base.append((c.recuo(pf[-1][0]), L[-1]))
+    if tampa_ini: F += tampa([a for a, _ in topo], [i for _, i in topo], True)
+    if tampa_fim: F += tampa([a for a, _ in base], [i for _, i in base], False)
+    return malha(nome, V, F, viva, **k)
+
+
+# ------------------------------------------------------------------ letras e pistoes
+def _chanfro45(bv, r=(.05, .17)):
+    """chanfro de 45 graus: faixa plana, quase viva junto da face (r[0]) e levemente arredondada na borda de fora (r[1])"""
+    lado = lambda r: [(bv - r * np.sin(a), -r * (1 - np.cos(a))) for a in np.radians([0, 22.5, 45])]; return lado(r[0] * bv) + [(-z, -d) for d, z in lado(r[1] * bv)[::-1]]
+
+
+def perfil(prof, bv=B.CHANFRO, canaletas=(), largura=.0102, fundo=.0115, seg=6, reto=False):
+    """chanfro redondo na coroa, canaletas de anel e chanfro na base; lacos de apoio mantem as faces planas"""
+    s = [(bv + .0035, 0., False)] + ([(d, z, False) for d, z in _chanfro45(bv)] if reto else [(bv * (1 - np.sin(a)), -bv * (1 - np.cos(a)), False) for a in np.linspace(0, np.pi / 2, seg + 1)]) + [(0., -bv - .0035, False)]
+    mb = .0014
+    for z in canaletas:
+        s += [(0., -z + mb + .002, False), (0., -z + mb, False), (mb * .3, -z + mb * .3, False), (mb, -z, False), (fundo, -z, True), (fundo, -z - largura, True), (mb, -z - largura, False), (mb * .3, -z - largura - mb * .3, False), (0., -z - largura - mb, False), (0., -z - largura - mb - .002, False)]
+    s += [(0., -prof + bv + .0035, False)] + [(bv * (1 - np.cos(a)), -prof + bv * (1 - np.sin(a)), False) for a in np.linspace(0, np.pi / 2, seg + 1)] + [(bv + .0035, -prof, False)]
+    return s
+
+
+def letra(k, pistao=False, colecao=None, material=None, escala=1., sufixo=''):
+    ch = B.GLIFO[k]; prof = (B.PT['profundidade_G'] if (pistao and k == 'G') else B.PROF) * escala
+    can = [B.PT['canaletas'][i] for i in range(3)] if pistao else ()
+    nome = ('PISTAO_' if pistao else 'LETRA_') + B.NOME[k] + sufixo
+    return solido(nome, contornos_letra(ch, escala, 4 if pistao else 2), perfil(prof, B.CHANFRO if pistao else B.CHANFRO_LETRA, can, B.PT['largura_canaleta'], reto=not pistao), colecao=colecao, material=material)
+
+
+def curva_editavel(k, colecao):
+    """contorno Bezier original de cada letra (editavel no Blender)"""
+    ch = B.GLIFO[k]; cu = bpy.data.curves.new('CONTORNO_' + B.NOME[k], 'CURVE'); cu.dimensions = '2D'; cu.fill_mode = 'FRONT'
+    for c in CONT[ch]['bezier']:
+        s = cu.splines.new('BEZIER'); s.bezier_points.add(len(c) - 1); s.use_cyclic_u = True
+        for bp, (e, p, d) in zip(s.bezier_points, c):
+            bp.handle_left_type = bp.handle_right_type = 'FREE'; bp.co = (*p, 0); bp.handle_left = (*e, 0); bp.handle_right = (*d, 0)
+    o = bpy.data.objects.new('CONTORNO_' + B.NOME[k], cu); colecao.objects.link(o); return o
+
+
+def torneado(nome, perf, n=384, eixo='X', **k):
+    """solido de revolucao em torno de X: perfil [(x, raio, vivo)]"""
+    V, F, viva = [], [], []; a = np.linspace(0, 2 * np.pi, n, endpoint=False); L = []
+    for x, r, vv in perf:
+        i0 = len(V)
+        if r <= 0: V.append((x, 0, 0)); L.append(np.array([i0])); continue
+        V += [(x, r * np.cos(t), r * np.sin(t)) for t in a]; idx = np.arange(i0, i0 + n); L.append(idx)
+        if vv: viva += list(zip(idx, np.roll(idx, -1)))
+    for A, C in zip(L[:-1], L[1:]):
+        if len(A) == 1: F += [(A[0], q, p) for p, q in zip(C, np.roll(C, -1))]
+        elif len(C) == 1: F += [(p, q, C[0]) for p, q in zip(A, np.roll(A, -1))]
+        else: F += list(zip(A, np.roll(A, -1), np.roll(C, -1), C))
+    o = malha(nome, V, F, viva, **k); bm = bmesh.new(); bm.from_mesh(o.data)
+    if perf[0][:2] == perf[-1][:2]: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
+
+
+def juntar(nome, objs, colecao=None):
+    """une varias malhas em um objeto so (mantem as arestas vivas)"""
+    bm = bmesh.new(); mats = []
+    for o in objs:
+        m = o.data.materials[0] if o.data.materials else None
+        if m is not None and m not in mats: mats.append(m)
+        me = o.data.copy(); me.transform(o.matrix_basis); n = len(me.polygons)
+        me.materials.clear()
+        for x in mats: me.materials.append(x)
+        me.polygons.foreach_set('material_index', np.full(n, mats.index(m) if m is not None else 0, np.int32))
+        bm.from_mesh(me); bpy.data.meshes.remove(me)
+    me = bpy.data.meshes.new(nome); bm.to_mesh(me); bm.free()
+    for o in objs: m = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(m)
+    for m in mats: me.materials.append(m)
+    r = bpy.data.objects.new(nome, me); (colecao or bpy.context.scene.collection).objects.link(r); return r
+
+
+# ------------------------------------------------------------------ furo do pino no pistao G
+def furar(o, colecao_corte=None):
+    """furo do pino (eixo X) com rebaixo circular na parede esquerda do G"""
+    y, z, r, R = B.PT['pino_y'], -B.PINO, B.PT['raio_furo'], B.PT['raio_rebaixo']
+    c = torneado('CORTE_furo_pino_G', [(-.2, 0, 0), (-.2, R, 1), (.0665, R, 1), (.0665, r + .004, 1), (.0705, r, 0), (.62, r, 1), (.62, 0, 0)], n=256)
+    c.location = (0, y, z); bpy.context.view_layer.update()
+    m = o.modifiers.new('Furo do pino', 'BOOLEAN'); m.object = c; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'
+    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    velho = o.data; o.modifiers.clear(); o.data = me; bpy.data.meshes.remove(velho); me.set_sharp_from_angle(angle=np.radians(24.))
+    for p in me.polygons: p.use_smooth = True
+    if colecao_corte is not None:
+        for q in list(c.users_collection): q.objects.unlink(c)
+        colecao_corte.objects.link(c); c.display_type = 'WIRE'; c.hide_render = True
+    else: bpy.data.objects.remove(c)
+    return o
+
+
+# ------------------------------------------------------------------ biela
+XB0, XB1 = .250, .385            # faces da biela em X (relativas a origem da letra)
+RB_FURO, RB_CHANFRO, RB_LINHA = .262, .286, .330
+MEIA_CAPA, ALT_CAPA = .345, .284
+
+
+def _placa(nome, fora, furos, x0, x1, bv, rec=None, colecao=None, material=None):
+    """placa no plano (u, s) extrudada em X.  u = direita vista pela camera (-Y); s = ao longo da biela (Z)"""
+    C = [contorno_livre(horario(fora))] + [contorno_livre(anti(f)) for f in furos]; seg = 4
+    pf = [(bv + .004, 0., False)] + [(bv * (1 - np.sin(a)), -bv * (1 - np.cos(a)), False) for a in np.linspace(0, np.pi / 2, seg + 1)]
+    H = x1 - x0; pf = pf + [(0., -bv - .004, False), (0., -H + bv + .004, False)] + [(d, -H - z, v) for d, z, v in pf[::-1]]
+    if rec is None: o = solido(nome, C, pf)
+    else:
+        o = solido(nome, C, pf, tampa_ini=False, tampa_fim=False); me = o.data; bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+        borda, piso, prof = rec; borda, piso = anti(borda), anti(piso)
+        for z, s in ((0., 1), (-H, -1)):
+            an, ix = [], []; n0 = len(bm.verts); vs = []
+            for c in C: p = c.recuo(bv + .004); an.append(p); vs.append([bm.verts.new((a, b, z)) for a, b in p])
+            vs.append([bm.verts.new((a, b, z)) for a, b in borda]); an.append(borda); vp = [bm.verts.new((a, b, z - s * prof)) for a, b in piso]
+            tudo = [v for g in vs for v in g]; ini = np.cumsum([0] + [len(g) for g in vs]); ix = [np.arange(ini[i], ini[i + 1]) for i in range(len(vs))]
+            for t in tampa(an, ix, s > 0): bm.faces.new([tudo[i] for i in t])
+            m = len(borda)
+            for i in range(m):
+                q = [vs[-1][i], vs[-1][(i + 1) % m], vp[(i + 1) % m], vp[i]]; bm.faces.new(q if s < 0 else q[::-1])
+            for t in tampa([piso], [np.arange(m)], s > 0): bm.faces.new([vp[i] for i in t])
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        for f in bm.faces: f.smooth = True
+        bm.to_mesh(me); bm.free(); me.set_sharp_from_angle(angle=np.radians(22.))
+    me = o.data; co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)   # (u, s, z) -> (x, y, z)
+    me.vertices.foreach_set('co', np.column_stack([x0 - co[:, 2], -co[:, 0], co[:, 1]]).ravel()); me.update()
+    for q in list(o.users_collection): q.objects.unlink(o)
+    (colecao or bpy.context.scene.collection).objects.link(o)
+    if material is not None: me.materials.append(material)
+    return o
+
+
+def biela(nome, colecao, mat, mat_parafuso=None):
+    """origem no centro do munhao; +Z local aponta para o pino.  Comprimento nominal 1,315"""
+    L = 1.315; hw, hs = MEIA_CAPA, ALT_CAPA
+    dir_ = [(hw, -hs), (hw, hs), (.252, hs), (.196, .335), (.163, .42), (.136, .60), (.118, .95), (.108, 1.10)]
+    R = [.012, .012, .05, .10, .20, .4, .4, .0]
+    a = np.radians(np.linspace(-32, 212, 144)); re = .196; olho = [(re * np.cos(t), L + re * np.sin(t)) for t in a]
+    # contorno anti-horario pela direita: capa, haste direita, olho, haste esquerda
+    P = dir_ + olho + [(-x, y) for x, y in dir_[::-1]]; RR = R + [0.] * len(olho) + R[::-1]; fora = filetar(P, np.array(RR), 5.)
+    wp = lambda s: np.interp(s, [.37, 1.15], [.1045, .070])
+    b0, b1, t0, t1, pr = .3712, .4001, 1.105, 1.085, .0125
+    borda = filetar([(-wp(b0), b0), (wp(b0), b0), (wp(t0), t0), (-wp(t0), t0)], .010, 12.); piso = filetar([(-wp(b1) + .0042, b1), (wp(b1) - .0042, b1), (wp(t1) - .0042, t1), (-wp(t1) + .0042, t1)], .0085, 12.)
+    assert len(borda) == len(piso), (len(borda), len(piso))
+    corpo = _placa(nome + '_corpo', fora, [circulo((0, 0), RB_FURO, 192), circulo((0, L), .1385, 128)], XB0, XB1, .0075, rec=(borda, piso, pr), material=mat)
+    partes = [corpo]
+    # filete circular em torno do mancal (linha fina visivel nos quadros 49 a 56)
+    for x, s in ((XB0, -1), (XB1, 1)):
+        q = [(.0, RB_LINHA - .0045, 0), (s * .0022, RB_LINHA - .0022, 0), (s * .0022, RB_LINHA + .0022, 0), (.0, RB_LINHA + .0045, 0)]; an = []
+        an = [torneado('fil', [(x + d, r, v) for d, r, v in q], n=256, material=mat)]
+        bm = bmesh.new(); bm.from_mesh(an[0].data)   # so onde existe metal atras
+        def dentro(v): u, w = -v.y, v.z; return (abs(u) < hw - .010 and -hs + .010 < w < hs - .012) or (w >= hs - .012 and abs(u) < np.interp(w, [.284, .335, .42], [.235, .185, .155]))
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not dentro(v.co)], context='VERTS'); bm.to_mesh(an[0].data); bm.free(); partes += an
+    # parafusos da capa: cabecas em cima, porcas embaixo, faceando a biela
+    for su in (-1, 1):
+        for nome2, u0, u1, z0, z1 in (('cab', .258, .3425, hs - .004, hs + .036), ('por', .272, .3300, -hs - .040, -hs + .004)):
+            p = filetar([(su * u0, z0), (su * u1, z0), (su * u1, z1), (su * u0, z1)], .006, 30.); partes.append(_placa('paraf', p, [], XB0 + .002, XB1 - .002, .005, material=mat_parafuso or mat))
+    o = juntar(nome, partes, colecao)
+    # haste com ajuste fino de comprimento (a troca de curso do original e absorvida aqui, sempre < 5%)
+    o.shape_key_add(name='Base'); sk = o.shape_key_add(name='comprimento')
+    for i, v in enumerate(o.data.vertices): sk.data[i].co = v.co + Vector((0, 0, .1 * float(np.clip((v.co.z - .42) / (1.06 - .42), 0, 1))))
+    sk.slider_min, sk.slider_max = -1., 1.; return o
+
+
+# ------------------------------------------------------------------ virabrequim
+XW0, ESP_W = .051, .139
+DOBRA = -.040                                # dobra entre alma e contrapeso (vista nos quadros 24 a 38)
+R_COLAR, R_EIXO, L_COLAR, L_EIXO, R_MUNHAO = .159, .094, .120, .276, .262
+
+
+def contorno_contrapeso():
+    """alma + contrapeso: v = sentido do munhao, u = direita.  Leque com arco continuo (no original era facetado)"""
+    d = [(.205, .415), (.205, .135), (.405, .004)]; Rf = [.022, .085, .030]; rc, vc = .452, -.018
+    a0 = np.arctan2(-.135 - vc, .432); arco = [(rc * np.cos(t), vc + rc * np.sin(t)) for t in np.linspace(a0, -np.pi - a0, 193)]
+    P = d + arco + [(-x, y) for x, y in d[::-1]]; RR = Rf + [.05] + [0.] * (len(arco) - 2) + [.05] + Rf[::-1]
+    return filetar(P, np.array(RR), 4.)
+
+
+def alma(nome, x0, x1, mat, frente=True):
+    """placa do virabrequim com chanfro largo; a face do contrapeso e levemente inclinada (faceta vista nos quadros 24 a 38)"""
+    fora = contorno_contrapeso(); C = [contorno_livre(horario(fora))]; H = x1 - x0; bv = .017
+    pf = [(bv + .004, 0., False), (bv, 0., False), (bv * .62, -bv * .22, False), (bv * .22, -bv * .62, False), (0., -bv, False), (0., -bv - .004, False)]
+    pf = pf + [(d, -H - z, v) for d, z, v in pf[::-1]]
+    o = solido(nome, C, pf, tampa_ini=False, tampa_fim=False); me = o.data; bm = bmesh.new(); bm.from_mesh(me)
+    Q = C[0].recuo(bv + .004)
+    for z, s in ((0., 1), (-H, -1)):
+        acima, abaixo = _dividir(Q, DOBRA)
+        for P in (acima, abaixo):
+            vs = [bm.verts.new((a, b, z)) for a, b in P]
+            for t in tampa([P], [np.arange(len(P))], s > 0): bm.faces.new([vs[i] for i in t])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    inc = np.tan(np.radians(3.2))
+    for v in bm.verts:
+        if v.co.y < DOBRA - 1e-5:                # contrapeso afina em direcao a borda
+            if v.co.z > -H / 2: v.co.z -= inc * (DOBRA - v.co.y)
+            else: v.co.z += inc * (DOBRA - v.co.y)
+    for f in bm.faces: f.smooth = True
+    bm.to_mesh(me); bm.free(); me.set_sharp_from_angle(angle=np.radians(2.2)); _suavizar_chanfro(me)
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); me.vertices.foreach_set('co', np.column_stack([x0 - co[:, 2], -co[:, 0], co[:, 1]]).ravel()); me.update(); me.materials.append(mat); return o
+
+
+def _suavizar_chanfro(me):
+    """arestas da borda ficam lisas; so a dobra entre alma e contrapeso continua viva"""
+    bm = bmesh.new(); bm.from_mesh(me)
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            plana = [abs(f.normal.z) > .99 for f in e.link_faces]
+            if not all(plana): e.smooth = bool(e.calc_face_angle(0) < np.radians(40))
+    bm.to_mesh(me); bm.free()
+
+
+def _dividir(P, v0):
+    """corta o poligono na horizontal v = v0"""
+    def lado(sg):
+        out = []; n = len(P)
+        for i in range(n):
+            a, b = P[i], P[(i + 1) % n]; da, db = sg * (a[1] - v0), sg * (b[1] - v0)
+            if da >= 0: out.append(a)
+            if da * db < 0: t = da / (da - db); out.append(a + t * (b - a))
+        return np.array(out)
+    return lado(1), lado(-1)
+
+
+def virabrequim(colecao, mat, mat_eixo=None):
+    """peca unica: nariz, colar, quatro bracos (almas + munhoes) e munhoes centrais. Origem no eixo, X = 0 na origem do G"""
+    partes = []; me_ = mat_eixo or mat; c = .010
+    partes.append(torneado('nariz', [(XW0 - L_COLAR - L_EIXO, 0, 0), (XW0 - L_COLAR - L_EIXO, R_EIXO - .016, 0), (XW0 - L_COLAR - L_EIXO, R_EIXO - c, 1), (XW0 - L_COLAR - L_EIXO + c, R_EIXO, 0), (XW0 - L_COLAR - L_EIXO + c + .004, R_EIXO, 0), (XW0 - L_COLAR - .004, R_EIXO, 0), (XW0 - L_COLAR + .001, R_EIXO, 1)], material=me_))
+    partes.append(torneado('colar', [(XW0 - L_COLAR, R_EIXO - .01, 0), (XW0 - L_COLAR, R_COLAR - c - .004, 0), (XW0 - L_COLAR, R_COLAR - c, 1), (XW0 - L_COLAR + c, R_COLAR, 0), (XW0 - L_COLAR + c + .004, R_COLAR, 0), (XW0 + .004, R_COLAR, 0)], material=me_))
+    ox = {k: B.D['disposicao'][k][0] for k in B.CILINDROS}; fim = None
+    for k in B.CILINDROS:
+        o = ox[k]; g = np.radians(B.VB['fase_graus'][k]); xa, xb = o + XW0, o + XW0 + ESP_W; xc = o + XB0 + XB1 - XW0 - ESP_W; xd = o + XB0 + XB1 - XW0; grupo = []
+        grupo += [alma('alma1_' + k, xa, xb, mat), alma('alma2_' + k, xc, xd, mat)]
+        m = torneado('munhao_' + k, [(xb - .004, R_MUNHAO - .012, 0), (xb + .0005, R_MUNHAO - .012, 1), (xb + .0125, R_MUNHAO, 0), (xb + .016, R_MUNHAO, 0), (xc - .016, R_MUNHAO, 0), (xc - .0125, R_MUNHAO, 0), (xc - .0005, R_MUNHAO - .012, 1), (xc + .004, R_MUNHAO - .012, 0)], material=me_)
+        for v in m.data.vertices: v.co.z += B.RAIO
+        # tampas do munhao que aparecem acima da alma
+        t = [torneado('tampa', [(xb + .0005 * s, 0, 0), (xb + .0005 * s, R_MUNHAO - .012, 1)] if s > 0 else [(xc - .0005, R_MUNHAO - .012, 1), (xc - .0005, 0, 0)], material=me_) for s in (1, -1)]
+        for q in t:
+            for v in q.data.vertices: v.co.z += B.RAIO
+        grupo += [m] + t
+        for q in grupo:
+            q.data.transform(__import__('mathutils').Matrix.Rotation(g, 4, 'X')); q.data.update()
+        partes += grupo
+        if fim is not None: partes.append(torneado('central_' + k, [(fim - .004, R_COLAR, 0), (fim + .004, R_COLAR, 0), (xa - .004, R_COLAR, 0), (xa + .004, R_COLAR, 0)], material=me_))
+        fim = xd
+    partes.append(torneado('flange', [(fim - .004, R_COLAR, 0), (fim + .004, R_COLAR, 0), (fim + .11, R_COLAR, 0), (fim + .12, R_COLAR - c, 1), (fim + .12, 0, 0)], material=me_))
+    return juntar('VIRABREQUIM', partes, colecao)
+
+
+# ------------------------------------------------------------------ pino oco e aneis de trava
+def pino(nome, x0, x1, colecao, mat):
+    R, r, c = .1372, .1165, .006
+    p = [(x0, r + .0035, 0), (x0, R - c, 1), (x0 + c, R, 0), (x0 + c + .003, R, 0), (x1 - c - .003, R, 0), (x1 - c, R, 0), (x1, R - c, 1), (x1, r + .0035, 1), (x1 - .0035, r, 0), (x1 - .007, r, 0), (x0 + .007, r, 0), (x0 + .0035, r, 1), (x0, r + .0035, 0)]
+    o = torneado(nome, p, n=256, material=mat)
+    for q in list(o.users_collection): q.objects.unlink(o)
+    colecao.objects.link(o); return o
+
+
+def trava(nome, x, colecao, mat, r=.1285, fio=.0062, meia=33.):
+    """anel elastico com dois olhais, aberto embaixo (visivel nas duas pontas do pino)"""
+    a = np.radians(np.linspace(-90 + meia, 270 - meia, 160)); P = [(x, r * np.cos(t), r * np.sin(t)) for t in a]; V, F = [], []; nt = 18
+    for i, (t, p) in enumerate(zip(a, P)):
+        n = np.array([0, np.cos(t), np.sin(t)]); V += [tuple(np.array(p) + fio * (np.cos(q) * n + np.sin(q) * np.array([1, 0, 0]))) for q in np.linspace(0, 2 * np.pi, nt, endpoint=False)]
+    for i in range(len(a) - 1):
+        for j in range(nt): F.append((i * nt + j, i * nt + (j + 1) % nt, (i + 1) * nt + (j + 1) % nt, (i + 1) * nt + j))
+    F += [tuple(range(nt))[::-1], tuple(range((len(a) - 1) * nt, len(a) * nt))]; partes = [malha('fio', V, F, material=mat)]
+    for t in (a[0], a[-1]):
+        c = circulo((0, 0), .0195, 64); f = circulo((0, 0), .0088, 48); q = _placa('olhal', c, [f], -fio, fio, .002, material=mat); q.data.transform(__import__('mathutils').Matrix.Translation((x, (r - .012) * np.cos(t), (r - .012) * np.sin(t)))); partes.append(q)
+    o = juntar(nome, partes, colecao); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o

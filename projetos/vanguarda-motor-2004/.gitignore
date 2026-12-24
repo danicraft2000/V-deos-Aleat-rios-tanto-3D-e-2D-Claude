@@ -1,0 +1,9 @@
+__pycache__/
+*.blend1
+*.blend2
+*.ttf
+*.otf
+quadros/
+referencia/
+cache_fogo/
+texturas/filamentos_foto.png
