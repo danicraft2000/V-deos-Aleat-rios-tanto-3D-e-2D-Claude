@@ -1,6 +1,6 @@
 # Vanguarda Especial 2004, Widescreen Remastered: documentação técnica
 
-A vinheta foi refeita em 3D no Blender a partir do vídeo original de 2004. Câmera, letras, metal, vidro, ouro, raios e tempos foram medidos nos 361 quadros do original e estão em arquivos de texto (`dados/`). Os scripts em Python leem esses arquivos e montam a cena. Nada foi copiado do vídeo para dentro da imagem final: cada pixel sai do 3D ou do compositor.
+A vinheta foi refeita em 3D no Blender a partir do vídeo original de 2004. Câmera, letras, luzes, vidro, raios e tempos foram medidos nos 361 quadros do original e estão em arquivos de texto (`dados/`). O branco de VANGUARDA e o ouro de ESPECIAL são a exceção: a pedido do cliente, seguem duas esferas de referência que ele enviou. Os scripts em Python leem esses arquivos e montam a cena. Nada foi copiado do vídeo para dentro da imagem final: cada pixel sai do 3D ou do compositor.
 
 ## 1. Ficha
 
@@ -52,19 +52,36 @@ No Blender a curva vira pontos de animação comuns, com alças, que podem ser e
 
 Todos partem do nó Principled BSDF (PBR), com metal, rugosidade e cor definidos. O brilho, porém, não vem de lâmpadas do Blender: ele é a emissão calculada pelas luzes medidas no original. Só assim os reflexos caem no mesmo lugar que em 2004.
 
-**Metal prateado.** O original segue o brilho clássico dos programas da época (Blinn): um ponto acende quando a normal da superfície aponta para o meio do caminho entre a luz e a câmera.
+**Luzes.** O original segue o brilho clássico dos programas da época (Blinn): um ponto acende quando a normal da superfície aponta para o meio do caminho entre a luz e a câmera.
 
 > brilho = base + Σ força · e^(foco·(N·H − 1)) · suave(N·L)
 
 As luzes foram recuperadas do vídeo (`dados/luzes.json`): 33 atrás do letreiro, 40 na frente e 2 para a quina de trás vista pela frente. Cada uma é um objeto Empty da coleção LUZES. Arrastar o objeto muda o reflexo.
+
+**Metal escuro (abertura).** É o que se vê por trás do letreiro, até o quadro 117: metal quase preto com reflexos prateados, igual ao original.
+
+**Branco acetinado (frente de VANGUARDA, do quadro 108 em diante).** Pedido do cliente, medido na esfera branca de referência. Na abertura, o fio da quina da frente que aparece por trás continua no metal de 2004; no quadro 108 a frente não aparece, e por isso a troca não se vê. As luzes continuam sendo as de 2004 e correm pelas letras nos mesmos momentos, mas batem num material branco:
+
+1. uma curva leva a luz medida para a faixa de tons da esfera, do cinza médio ao branco;
+2. o mapa da esfera (`texturas/esfera_branco.exr`) põe o degradê claro-escuro e os dois pontos de brilho dela, na direção que cada ponto da letra reflete;
+3. o branco satura aos poucos, sem estourar.
+
+No original, o véu laranja do clarão tingia as letras de rosa. Sobre o branco ele passa com 30% da força no clarão e 14% na composição final. O D e o último A, que se apagam no clarão, voltam ao metal de 2004 entre os quadros 242 e 256; assim a silhueta do D no fim fica como no original.
+
+**Ouro cromado (ESPECIAL e o último A).** Também pedido do cliente, medido na esfera de ouro de referência:
+
+- `texturas/esfera_ouro.exr` guarda a luz que a esfera reflete em cada direção, sem o detalhe miúdo da foto e com as bordas das luzes nítidas;
+- a paleta em `dados/acabamentos.json` guarda a cor da esfera em cada nível de luz, do marrom quase preto ao branco-amarelado. Toda a cor do ouro passa por ela;
+- uma face plana refletiria só um pedaço pequeno do ambiente. Por isso cada letra reflete como se fosse levemente curva de cima a baixo, com os riscos de luz inclinados;
+- os chanfros guardam as oito luzes medidas no ouro do original: topo claro e fio brilhante nas quinas. As laterais das letras pequenas são do mesmo ouro, com pouca luz. No último A, só a face e o chanfro viram ouro; as laterais continuam de vidro.
+
+`scripts/testar_acabamentos.py` faz a prova: põe os dois materiais em esferas iguais às das fotos. A diferença média é de 0,5 em 255 no branco e 6,1 no ouro, quase toda no detalhe miúdo que foi alisado.
 
 **Chanfros.** A normal gira da face até a lateral, seguindo uma curva de cinco pontos medida em close. Os da frente são planos; os de trás são arredondados.
 
 **Quina de trás vista pela frente.** Depois que a câmera passa para a frente (quadros 127 a 134), essa quina muda de aparência: ganha luzes próprias e um pouco da cor da lateral (22% no último A, 48% nas outras).
 
 **Laterais.** São vidro colorido. A cor muda com a altura, do vermelho em baixo ao azul em cima, e foi medida por fora e por dentro da letra. O vidro soma a sua luz e deixa passar o que está atrás conforme o ângulo: de frente quase tudo, de raspão quase nada. Por dentro aparece o metal das tampas, com luzes próprias.
-
-**Ouro.** A face de ESPECIAL e do último A é um espelho que reflete um estúdio recuperado do original (`texturas/reflexo_ouro.exr`). Chanfros e laterais das letras pequenas têm oito luzes próprias: topo claro, lados marrom-escuros e fio brilhante nas quinas. No último A só a face e o chanfro viram ouro; as laterais continuam de vidro.
 
 ## 7. Efeitos
 
@@ -101,6 +118,8 @@ De baixo para cima: fundo, VANGUARDA, raios da palavra, raios do último A, ESPE
 
 - **Sem ruído.** Os materiais não dependem de rebatimentos nem de sorteio de luz. Oito amostras servem só para suavizar as bordas, e o resultado é igual em qualquer máquina e em qualquer ordem de quadros.
 - **Camadas desligadas.** `renderizar.py` só calcula as camadas que aparecem em cada trecho. A imagem é idêntica à do render com todas (conferido com `--todas`, diferença zero).
+- **Ouro com mais amostras.** As camadas do ouro usam o triplo de amostras, porque as quinas têm muito contraste e ocupam pouco da tela.
+- **Eevee.** `--motor eevee` usa o Eevee, mais rápido com placa de vídeo. A transparência é sorteada por amostra, a única forma que acerta a ordem dos vidros sobrepostos; por isso ele precisa de 64 amostras ou mais e deixa um pouco de grão no vidro. O render final foi feito no Cycles. O Eevee só foi testado aqui por partes, porque a máquina não tem placa de vídeo.
 - **Retomada.** Cada quadro é gravado com nome provisório e só recebe o nome final quando está inteiro. Rodar o mesmo comando de novo continua de onde parou.
 
 ```bash
@@ -121,7 +140,9 @@ Com o Blender instalado, sem o módulo `bpy`: `blender -b -P scripts/renderizar.
 | `dados/camera.json` | trajetória da câmera |
 | `dados/luzes.json` | luzes do metal: atrás, na frente e na quina de trás |
 | `dados/laterais.json` | cor e transparência do vidro |
-| `dados/reflexos.json` | ouro e metal visto por dentro |
+| `dados/reflexos.json` | luzes das quinas do ouro e metal visto por dentro |
+| `dados/acabamentos.json` | branco acetinado e ouro cromado, medidos nas esferas de referência |
+| `texturas/esfera_branco.exr`, `esfera_ouro.exr` | mapas das duas esferas |
 | `dados/raios.json` | raios coloridos e dourados |
 | `dados/animacao.json` | entrada das cores e abertura de ESPECIAL |
 | `scripts/montar_cena.py` | monta a cena e salva o `.blend` |
@@ -130,4 +151,7 @@ Com o Blender instalado, sem o módulo `bpy`: `blender -b -P scripts/renderizar.
 | `scripts/ve_materiais.py`, `ve_nos.py` | materiais |
 | `scripts/ve_compositor.py` | montagem das camadas e raios |
 | `scripts/renderizar.py`, `codificar.py` | quadros e vídeos |
+| `scripts/comparar.py` | vídeos lado a lado e sobrepostos com o original |
 | `scripts/extrair_contornos.py` | refaz `contornos.json` a partir das fontes |
+| `scripts/extrair_acabamentos.py` | refaz os mapas e a paleta a partir das fotos das esferas |
+| `scripts/testar_acabamentos.py` | prova dos dois acabamentos em esferas |

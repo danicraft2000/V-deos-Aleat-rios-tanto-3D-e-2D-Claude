@@ -1,6 +1,6 @@
 # Progresso: Vanguarda Especial 2004, Widescreen Remastered
 
-Atualizado em 23/12/2026, 15h40 (horário de Brasília).
+Atualizado em 24/12/2026, 0h20 (horário de Brasília).
 
 | Etapa | Situação |
 |---|---|
@@ -8,10 +8,11 @@ Atualizado em 23/12/2026, 15h40 (horário de Brasília).
 | Peso das fontes: VANGUARDA em Bold, ESPECIAL em Demi | pronta |
 | Câmera 3D recuperada do original (erro mediano de 0,83 pixel) | pronta |
 | Letras 3D editáveis, com espessura e quinas medidas | pronta |
-| Metal, vidro das laterais e ouro | pronta |
+| Metal escuro da abertura e vidro das laterais | pronta |
+| Branco acetinado de VANGUARDA e ouro cromado de ESPECIAL, pelas referências do cliente | pronta |
 | Fundo de raios coloridos, raios dourados, clarão e compositor | pronta |
 | Comparação com o original nos 361 quadros | pronta |
-| Render final em 4K | 108 de 361 quadros (30%) |
+| Render final em 4K | 108 de 361 quadros (30%); do 108 em diante, refazendo com os materiais novos |
 | Vídeos em 4K, Full HD e 720p com o áudio original | a fazer, depois do render |
 | Arquivo do Blender | gerado por `scripts/montar_cena.py` |
 | Documentação | pronta, falta fechar com os números do render final |

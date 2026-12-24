@@ -2,6 +2,8 @@
 
 Reconstrução 3D, em 16:9 nativo, da vinheta "Vanguarda Especial" de 2004. A prioridade absoluta é a fidelidade ao original: qualquer mudança precisa deixar os quadros mais parecidos com ele, medido, e não "mais bonitos".
 
+**Exceção pedida pelo cliente (23/12/2026, à noite):** a frente de VANGUARDA é branco acetinado e ESPECIAL, com o último A, é ouro cromado. Esses dois acabamentos seguem as esferas de referência que ele mandou, não o original. Não volte ao metal claro nem ao ouro fosco de 2004. O resto continua fiel ao vídeo: câmera, letras, laterais, fundo, abertura escura e as luzes que correm pelas letras.
+
 Leia antes de mexer: [PROGRESS.md](PROGRESS.md) (situação e próximos passos), [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md) (como tudo funciona) e [docs/HIPOTESES_LATERAIS.md](docs/HIPOTESES_LATERAIS.md).
 
 ## Nunca publique
@@ -10,7 +12,8 @@ O repositório é público. Não versione nem envie:
 
 - as fontes ITC Avant Garde (`.ttf`, `.otf`);
 - o vídeo original e quadros extraídos dele;
-- comparações que mostrem o original.
+- comparações que mostrem o original;
+- as fotos das esferas de referência (só os mapas medidos nelas, em `texturas/`, estão aqui).
 
 O `.gitignore` já bloqueia fontes, `referencia/`, `comparacoes/` e `quadros/`. Comparações vão direto para o cliente.
 
@@ -37,6 +40,8 @@ python scripts/renderizar.py --largura 1280 --amostras 6 --processos 4     # pr�
 python scripts/renderizar.py --largura 3840 --amostras 8 --processos 4     # final
 python scripts/codificar.py quadros/3840 --audio VIDEO_ORIGINAL.mp4        # MP4 em 4K, Full HD e 720p, já conferidos
 python scripts/montar_cena.py                                              # salva o .blend
+python scripts/comparar.py quadros/3840 --original VIDEO_ORIGINAL.mp4      # lado a lado, para o cliente
+python scripts/testar_acabamentos.py                                       # prova do branco e do ouro em esferas
 ```
 
 - `renderizar.py` pula os quadros prontos. Para refazer um trecho, apague só os PNG dele. Depois de mudar `dados/` ou `scripts/`, os quadros antigos não valem mais para os trechos afetados.

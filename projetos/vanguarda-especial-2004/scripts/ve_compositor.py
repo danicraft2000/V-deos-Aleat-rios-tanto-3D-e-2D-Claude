@@ -9,7 +9,8 @@
   3. RAIOS DOURADOS, em duas camadas independentes que passam por cima de VANGUARDA:
        a) da palavra ESPECIAL: bloco branco-rosado e riscos que abrem para a esquerda
        b) do ultimo A: branco cheio na haste e na travessa, halo laranja e um veu avermelhado na tela inteira
-     Cada uma tem o seu ponto de luz, preso ao letreiro, que anda devagar (o "source point" animado dos efeitos de raios de
+     Sobre o branco de VANGUARDA (canal BRANCO) so passa uma parte delas, para o branco nao ficar rosado; D e o ultimo A, que se apagam
+     no clarao, recebem tudo. Cada uma tem o seu ponto de luz, preso ao letreiro, que anda devagar (o "source point" animado dos efeitos de raios de
      2004), e a sua escala de cor pela intensidade (vermelho > laranja > branco).
   4. OURO: a palavra ESPECIAL e, por cima dela, o ultimo A. Cada um e uma imagem solida que aparece por inteiro (nao se ve uma
      letra atraves da outra), com a mesma curva de entrada
@@ -92,14 +93,15 @@ def criar(cena, R=None, largura=RW):
     k = K(); fonte = N.rl(cena, 'FONTE_RAIOS'); src = N.reduz(fonte['Image']); c = N.centro('centro dos raios coloridos', F['centro']); b = N.zoom(src, c, *F['base']); Z = [b] + [N.zoom(b, c, e, n) for e, n in F['zooms']] + [N.desfoca(src, g * RW, 'brilho %.3f' % g) for g in F['brilhos']]
     fundo = N.amplia(N.vet('MINIMUM', N.soma(Z, list(F['forca'].items()), 'fundo'), (1, 1, 1), nome='satura no branco')); N.moldura('1. FUNDO: raios coloridos das laterais', k)
     # 2. letras
-    k = K(); im = N.cola_reta(N.rl(cena, 'LETRAS'), N.vet('SCALE', fonte['LETRA_OPACA'], N.curva('letra opaca: entrada', R['letra_opaca'])), fonte['Alpha'], fundo, 'VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
+    k = K(); letras = N.rl(cena, 'LETRAS'); im = N.cola_reta(letras, N.vet('SCALE', fonte['LETRA_OPACA'], N.curva('letra opaca: entrada', R['letra_opaca'])), fonte['Alpha'], fundo, 'VANGUARDA sobre o fundo'); N.moldura('2. LETRAS 3D', k)
     # 3. raios dourados (na fonte: vermelho = ESPECIAL, verde = ultimo A)
     k = K(); src = N.desfoca(N.reduz(N.vet('MINIMUM', N.rl(cena, 'FONTE_OURO')['Image'], (1, 1, 1), nome='junta as letras sobrepostas')), O['suaviza'] * RW, 'suaviza a fonte'); N.moldura('3. RAIOS DOURADOS: fonte', k); topo = O['intensidade'][-1]
+    veu = N.curva('quanto do veu fica sobre o branco', json.load(open(os.path.join(RAIZ, 'dados', 'acabamentos.json'), encoding='utf-8'))['branco']['veu']); passa = N.mat('SUBTRACT', 1., N.mat('MULTIPLY', letras['BRANCO'], N.mat('SUBTRACT', 1., veu)), nome='raios sobre o branco')
     for canal, chave, nome in ((0, 'palavra', 'palavra'), (1, 'a', 'ultimo A')):
         k = K(); D = O[chave]; c = N.centro('ponto de luz: ' + nome, ponto_na_tela(D['centro'], range(236, 361, 2))); Z = N.cascata(src, c, D['raios']) + [N.desfoca(src, s * RW, 'brilho') for s in D['brilhos']]
         t = N.separa(N.amplia(N.soma(Z, [('raio x%.2f' % e, f) for (q, e, n), f in zip(D['raios'], D['forca'])] + [('brilho', f) for f in D['forca'][len(D['raios']):]], nome)))[canal]
         if 'veu' in D: t = N.mat('ADD', t, N.curva(nome + ': veu na tela inteira', D['veu']))
-        rp = N.no('ShaderNodeValToRGB', nome + ': cor e opacidade pela intensidade', {0: N.mat('DIVIDE', t, topo, limita=True)}); mx = rampa(rp, [v / topo for v in O['intensidade']], D['rampa']['cor'], D['rampa']['opacidade']); f = N.curva(nome + ': entrada da camada', D['opacidade'])
+        rp = N.no('ShaderNodeValToRGB', nome + ': cor e opacidade pela intensidade', {0: N.mat('DIVIDE', t, topo, limita=True)}); mx = rampa(rp, [v / topo for v in O['intensidade']], D['rampa']['cor'], D['rampa']['opacidade']); f = N.mat('MULTIPLY', N.curva(nome + ': entrada da camada', D['opacidade']), passa)
         im = N.vet('ADD', N.vet('SCALE', im, N.mat('SUBTRACT', 1., N.mat('MULTIPLY', rp.outputs[1], f))), N.vet('SCALE', rp.outputs[0], N.mat('MULTIPLY', f, mx)), nome='raios (%s) sobre VANGUARDA' % nome); N.moldura('3. RAIOS DOURADOS: ' + nome, k)
     # 4. ouro
     k = K(); f = N.curva('entrada do ouro', json.load(open(os.path.join(RAIZ, 'dados', 'animacao.json'), encoding='utf-8'))['especial']['opacidade']); im = N.sobre(N.rl(cena, 'OURO'), im, 'ESPECIAL sobre os raios', f); im = N.sobre(N.rl(cena, 'OURO_A'), im, 'ultimo A sobre ESPECIAL', f); N.moldura('4. ESPECIAL e ultimo A em ouro', k)

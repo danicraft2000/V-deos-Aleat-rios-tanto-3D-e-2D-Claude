@@ -31,7 +31,7 @@ def inteiro(f):
 
 def prepara(cena, o):
     r = cena.render; r.resolution_x, r.resolution_y, r.resolution_percentage = o.largura, o.largura * 9 // 16, 100; cena.cycles.samples = o.amostras; r.engine = 'CYCLES' if o.motor == 'cycles' else 'BLENDER_EEVEE'; cena.eevee.taa_render_samples = o.amostras; im = r.image_settings; im.file_format = 'PNG'; im.color_mode = 'RGB'; im.color_depth = '16'; im.compression = 15
-    for vl in cena.view_layers: vl.samples = min(vl.samples or o.amostras, o.amostras)
+    for vl in cena.view_layers: vl.samples = 3 * o.amostras if vl.name.startswith('OURO') else min(vl.samples or o.amostras, o.amostras)   # o ouro tem muito contraste nas quinas e ocupa pouco da tela
     if o.fios: r.threads_mode = 'FIXED'; r.threads = o.fios
 
 

@@ -26,5 +26,7 @@ def criar(letras, A=None):
     for nome, ob in letras.items():
         if nome.startswith('ESPECIAL'): anima(ob, '["opacidade"]', [(0, 0.), (E['opacidade'][0][0], 1.)], degrau=True)   # antes disso nao existe; a entrada suave da camada e no compositor
     abre(letras, E)
+    for nome, ob in letras.items():   # branco acetinado so depois da abertura: por tras, o fio do chanfro da frente continua no metal de 2004. No 108 a frente nao aparece, e a troca nao se ve
+        if not nome.startswith('ESPECIAL'): anima(ob, '["branco"]', A['branco']['acende'] + (A['branco']['apaga_D_e_ultimo_A'] if nome in ('D', 'A3') else []))   # as duas que somem no clarao voltam ao metal de 2004: a silhueta do D no fim fica como no original
     for arvore, nos in ((bpy.data.node_groups['Entrada das cores'], ('acende_longe', 'acende_meio', 'acende_perto', 'acende_ultimo')), (bpy.data.materials['LATERAL'].node_tree, ('laterais_opacas',)), (bpy.data.materials['METAL_CHANFRO'].node_tree, ('canto_de_tras',)), (bpy.data.node_groups['Interior do metal'], ('interior_tras', 'interior_frente'))):
         for no in nos: anima(arvore.nodes[no].outputs[0], 'default_value', L[no])
