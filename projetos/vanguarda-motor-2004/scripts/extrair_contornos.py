@@ -5,7 +5,9 @@ Uso:  python extrair_contornos.py /caminho/ITCAvantGardeStd-Bold.ttf
 So os dez desenhos usados na marca sao gravados. A fonte (comercial) nao entra no repositorio.
   V -> U+E04F e A -> U+E000 (desenhos alternativos indicados pelo cliente)
   A de 2004: a haste direita e 22 unidades mais estreita que a da fonte (medido no video original,
-  por sobreposicao no quadro final); todas as outras letras coincidem com o Bold sem ajuste.
+  por sobreposicao no quadro final).
+  V de 2004: a diagonal tambem e 22 unidades mais estreita e o vao entre as hastes termina mais alto
+  (y = 316 em vez de 257).  Todas as outras letras coincidem com o Bold sem ajuste.
 Cada contorno e uma lista de trechos suaves; entre um trecho e outro existe um canto vivo.
 """
 import json, os, sys
@@ -19,6 +21,7 @@ LETRAS = 'VANGURDMOT'
 SEG = 18            # divisoes por curva quadratica: erro < 0,2 pixel em 4K no close do G
 ANG_CANTO = 9.0     # graus: acima disso o no e um canto vivo
 DX_A = 22.0         # ajuste da haste direita do A de 2004
+V_2004 = {(799, 740): (777, 740), (291, 0): (269, 0), (256, 257): (256, 316), (258, 257): (258, 316), (572, 740): (579, 740)}      # ponto da fonte -> ponto medido
 
 
 def segmentos(fonte, cp):
@@ -54,6 +57,12 @@ def ajustar_A(cs):
     k = [np.array(p, float) for p in ((466 + DX_A, 257), (466 + DX_A, 462 + DX_A * 1.68), (464 + DX_A, 462 + DX_A * 1.68), (342, 257))]
     dentro = [('L', k[i], k[(i + 1) % 4]) for i in range(4)]
     return [fora, dentro]
+
+
+def ajustar_V(cs):
+    """diagonal do V mais estreita e vao mais curto, como na marca de 2004"""
+    m = lambda p: np.array(V_2004.get(tuple(int(round(c)) for c in p), p), float)
+    return [[(s[0],) + tuple(m(p) for p in s[1:]) for s in c] for c in cs]
 
 
 def tang(s, t):
@@ -110,6 +119,7 @@ if __name__ == '__main__':
     for ch in LETRAS:
         cs = segmentos(fonte, MAPA.get(ch, ord(ch)))
         if ch == 'A': cs = ajustar_A(cs)
+        if ch == 'V': cs = ajustar_V(cs)
         out[ch] = {'codigo': 'U+%04X' % MAPA.get(ch, ord(ch)), 'contornos': [trechos(c) for c in cs], 'bezier': [bezier(c) for c in cs]}
         print(ch, out[ch]['codigo'], [(c['fechado'], len(c['trechos']), sum(len(t['p']) for t in c['trechos'])) for c in out[ch]['contornos']])
     destino = os.path.join(AQUI, '..', 'dados', 'contornos.json')

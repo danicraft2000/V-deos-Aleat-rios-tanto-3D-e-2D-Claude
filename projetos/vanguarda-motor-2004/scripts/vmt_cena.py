@@ -51,7 +51,7 @@ def montar(mats):
         p = G.letra(k, True, C['03_PISTOES'], mats['pistao'])
         if k == 'G': G.furar(p, C['90_CONSTRUCAO'])
         l = G.letra(k, False, C['01_VANGUARDA'], mats['letra'])
-        for o in (p, l): o.location = (x, y, 0); chaves(o, 'location', FR, z, 2); o['letra'] = B.GLIFO[k]
+        for o in (p, l): o.location = (x, y, 0); chaves(o, 'location', FR, z, 2); o['letra'] = B.GLIFO[k]; o['placa'] = float(B.LETRAS9.index(k))      # placa = luz das laterais desta letra (texturas/luz_laterais.exr)
         visivel(p, 1, t - 1); visivel(l, t, B.QUADROS if k != 'R' else int(B.R_AZUL[0]) - 1); obj['P_' + k], obj['L_' + k] = p, l
     # ---- MOTO + R azul
     m = B.D['moto']; e = m['escala']

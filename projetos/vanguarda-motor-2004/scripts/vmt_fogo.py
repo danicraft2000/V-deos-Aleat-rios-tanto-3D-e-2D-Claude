@@ -123,7 +123,35 @@ def frente(sc, obj):
     obj['L_R2']['frente'] = 0.; chaves(obj['L_R2'], '["frente"]', [1, 176, 180], [0., 0., 1.]); chaves(obj['P_G'], '["frente"]', [1, 98.5, 102, 108, 109], [0., 0., .25, .25, 0.])
     for m in bpy.data.materials:
         if not m.use_nodes or m.name.startswith('CHAMA') or not any(n.bl_idname == 'ShaderNodeOutputMaterial' for n in m.node_tree.nodes): continue
-        nt = m.node_tree; a = no(nt, 'ShaderNodeAttribute', 1500, -400); a.attribute_type = 'OBJECT'; a.attribute_name = 'frente'; v = no(nt, 'ShaderNodeOutputAOV', 1700, -400); v.aov_name = 'FRENTE'; lig(nt, a.outputs['Factor'] if 'Factor' in a.outputs else a.outputs['Fac'], v.inputs['Value'])
+        nt = m.node_tree; a = no(nt, 'ShaderNodeAttribute', 1500, -400); a.attribute_type = 'OBJECT'; a.attribute_name = 'frente'; v = no(nt, 'ShaderNodeOutputAOV', 1700, -400); v.aov_name = 'FRENTE'; quanto = a.outputs['Factor'] if 'Factor' in a.outputs else a.outputs['Fac']
+        if m.name in ('AZUL_METALICO', 'R_ACO_PARA_AZUL'): quanto = _conta(nt, 'MULTIPLY', quanto, _ordem_2004(nt, m.name == 'AZUL_METALICO'), 1620, -520)
+        lig(nt, quanto, v.inputs['Value'])
+
+
+FURO_DO_O = (224, 236)      # neste intervalo o fogo passa a cobrir tambem o que se ve por dentro do furo do segundo O
+
+
+def _contorno(ch, i):
+    c = json.load(open(os.path.join(B.RAIZ, 'dados', 'contornos.json')))['letras'][ch]['contornos'][i]; return np.array([q for t in c['trechos'] for q in t['p']])[:, :2]
+
+
+def _ordem_2004(nt, moto, x=600, y=-2700):
+    """ordem de camadas do original, medida quadro a quadro.  MOTO: so a face e as quinas ficam na frente do fogo; as laterais ficam atras dele,
+    menos onde a letra passa por cima do R.  R: inteiro na frente.  Excecao: por dentro do furo do segundo O o fogo cobre tudo a partir do quadro 236."""
+    g = no(nt, 'ShaderNodeNewGeometry', x, y); n, p, i = [no(nt, 'ShaderNodeSeparateXYZ', x + 180, y - 180 * k) for k in range(3)]
+    for s, q in ((n, 'True Normal'), (p, 'Position'), (i, 'Incoming')): lig(nt, g.outputs[q], s.inputs[0])
+    def onde(eixo, z): return _conta(nt, 'SUBTRACT', p.outputs[eixo], _conta(nt, 'MULTIPLY', i.outputs[eixo], _conta(nt, 'DIVIDE', _conta(nt, 'SUBTRACT', p.outputs[2], z, x + 360, y - 300), i.outputs[2], x + 500, y - 300), x + 640, y - 300), x + 780, y - 300)      # onde o olhar cruza a altura z
+    def chave(nome, valores, dy):
+        v = no(nt, 'ShaderNodeValue', x + 780, y - dy); v.name = v.label = nome
+        for f, k in valores: v.outputs[0].default_value = k; v.outputs[0].keyframe_insert('default_value', frame=f)
+        return v.outputs[0]
+    mt = B.D['moto']; e, (ox, oy, _) = mt['escala'], mt['posicao']['O2']; fora, dentro = _contorno('O', 0), _contorno('O', 1); c = (dentro.min(0) + dentro.max(0)) / 2; raio = e * (np.hypot(*(dentro - c).T).max() + np.hypot(*(fora - c).T).min()) / 2; qs = range(FURO_DO_O[0] - 2, 247)
+    cx = chave('FURO_X', [(f, ox + B.dx_moto(f) + e * (c[0] + B.inclina_moto(f) * c[1])) for f in qs], 1300); dx = _conta(nt, 'SUBTRACT', onde(0, mt['z_face']), cx, x + 940, y - 1300); dy = _conta(nt, 'SUBTRACT', onde(1, mt['z_face']), oy + e * c[1], x + 940, y - 1460)
+    furo = _conta(nt, 'MULTIPLY', _conta(nt, 'LESS_THAN', _conta(nt, 'ADD', _conta(nt, 'MULTIPLY', dx, dx, x + 1080, y - 1300), _conta(nt, 'MULTIPLY', dy, dy, x + 1080, y - 1460), x + 1220, y - 1300), raio ** 2, x + 1360, y - 1300), chave('FURO_COBERTO', [(FURO_DO_O[0], 0.), (FURO_DO_O[1], 1.)], 1560), x + 1500, y - 1300); livre = _conta(nt, 'SUBTRACT', 1., furo, x + 1640, y - 1300)
+    if not moto: return livre
+    x0, y0 = B.D['disposicao']['R']; pts = _contorno('R', 0) + [x0, y0]; (xa, ya), (xb, yb) = pts.min(0), pts.max(0); sobre = _conta(nt, 'GREATER_THAN', onde(0, -B.PROF + .03), xa, x + 940, y - 640)
+    for v, op, lim in ((onde(0, 0.), 'LESS_THAN', xb), (onde(1, 0.), 'GREATER_THAN', ya), (onde(1, 0.), 'LESS_THAN', yb)): sobre = _conta(nt, 'MULTIPLY', sobre, _conta(nt, op, v, lim, x + 940, y - 780), x + 1080, y - 700)
+    return _conta(nt, 'MAXIMUM', _conta(nt, 'GREATER_THAN', n.outputs[2], .35, x + 940, y), _conta(nt, 'MULTIPLY', sobre, livre, x + 1780, y - 700), x + 1920, y - 200)
 
 
 def camadas(sc, C):

@@ -1,5 +1,6 @@
 """Materiais PBR da Vanguarda Motor 2004 (tudo procedural: marcas de usinagem, escovado, azul metalico)."""
 import bpy
+import numpy as np
 
 
 def no(nt, tipo, x=0, y=0, **k):
@@ -45,29 +46,28 @@ def imagem(nome):
     return im
 
 
-FITA = ((138, 0.), (150, 1.))                # o anel de luz das quinas entra quando os pistoes ja viraram letras
-AZ_FITA, ABRE_FITA, BRILHO_FITA, ALTURA_FITA = -85., 5., (.05, .45, .06), (-.33, .05)      # azimute do centro, abertura, brilho (minimo, luz de baixo, sobra de cima) e altura em que a luz aparece
+FITA = ((138, 0.), (150, 1.))                # a luz das quinas entra quando os pistoes ja viraram letras
+PAREDES = ((178, 0.), (188, 1.))             # as laterais medidas na marca final entram durante a explosao do R
+
+
+def _animado(nt, nome, chaves, x, y):
+    v = no(nt, 'ShaderNodeValue', x, y); v.name = v.label = nome
+    for f, k in chaves: v.outputs[0].default_value = k; v.outputs[0].keyframe_insert('default_value', frame=f)
+    return v.outputs[0]
 
 
 def fita(nt, direcao, x=0, y=0):
-    """anel no horizonte do estudio: so os chanfros de 45 graus das letras prontas o enxergam.
-    Claro embaixo e escuro em cima e a esquerda, como nas quinas do original (medido nos quadros 152 a 300).
-    E um grupo de nos: o mundo e os metais usam o mesmo anel. Saidas: Onde (quanto o anel substitui o estudio) e Cor."""
-    import math
+    """horizonte do estudio, visto so pelos chanfros de 45 graus das letras prontas: faixas de luz estreitas medidas no video
+    (ferramentas/medir_luz_letras.py).  E um grupo de nos: o mundo e os metais usam o mesmo.
+    Saidas: Onde (quanto esta luz substitui o estudio) e Cor."""
     g = bpy.data.node_groups.get('FITA_QUINAS')
     if g is None:
         g = bpy.data.node_groups.new('FITA_QUINAS', 'ShaderNodeTree'); g.interface.new_socket('Direcao', in_out='INPUT', socket_type='NodeSocketVector'); g.interface.new_socket('Onde', in_out='OUTPUT', socket_type='NodeSocketFloat'); g.interface.new_socket('Cor', in_out='OUTPUT', socket_type='NodeSocketColor')
-        e = no(g, 'NodeGroupInput', -1100, 0); o = no(g, 'NodeGroupOutput', 900, 0); s = no(g, 'ShaderNodeSeparateXYZ', -900, 0); lig(g, e.outputs[0], s.inputs[0])
+        e = no(g, 'NodeGroupInput', -1100, 0); o = no(g, 'NodeGroupOutput', 500, 0); s = no(g, 'ShaderNodeSeparateXYZ', -900, 0); lig(g, e.outputs[0], s.inputs[0])
         def sobe(a, b, dy):
             m = no(g, 'ShaderNodeMapRange', -660, dy, interpolation_type='SMOOTHSTEP'); lig(g, s.outputs[2], m.inputs[0]); m.inputs[1].default_value = a; m.inputs[2].default_value = b; return m.outputs[0]
-        v = no(g, 'ShaderNodeValue', 300, 520); v.name = v.label = 'FITA_QUINAS'
-        for f, k in FITA: v.outputs[0].default_value = k; v.outputs[0].keyframe_insert('default_value', frame=f)
-        faixa = _conta(g, 'MULTIPLY', sobe(-.38, -.28, 0), _conta(g, 'SUBTRACT', 1., sobe(.34, .44, -280), -420, -280), -240, 0); lig(g, _conta(g, 'MULTIPLY', faixa, v.outputs[0], 500, 200), o.inputs[0])
-        a = math.radians(AZ_FITA); d = _conta(g, 'ADD', _conta(g, 'MULTIPLY', s.outputs[0], math.cos(a), -660, 520), _conta(g, 'MULTIPLY', s.outputs[1], math.sin(a), -660, 360), -480, 440)
-        baixo = _conta(g, 'MULTIPLY', _conta(g, 'POWER', _conta(g, 'ADD', _conta(g, 'MULTIPLY', d, .5, -300, 440), .5, -140, 440, limita=True), ABRE_FITA, 20, 440), sobe(*ALTURA_FITA, -560), 180, 300)
-        cima = _conta(g, 'POWER', _conta(g, 'MAXIMUM', s.outputs[1], 0., -300, 700), 2., -140, 700)
-        t = _conta(g, 'ADD', _conta(g, 'ADD', _conta(g, 'MULTIPLY', baixo, BRILHO_FITA[1], 340, 300), _conta(g, 'MULTIPLY', cima, BRILHO_FITA[2], 340, 700), 500, 400), BRILHO_FITA[0], 660, 300)
-        c = no(g, 'ShaderNodeCombineColor', 760, 120); [lig(g, t, c.inputs[i]) for i in range(3)]; lig(g, c.outputs[0], o.inputs[1])
+        faixa = _conta(g, 'MULTIPLY', sobe(-.50, -.40, 0), _conta(g, 'SUBTRACT', 1., sobe(.44, .54, -280), -420, -280), -240, 0); lig(g, _conta(g, 'MULTIPLY', faixa, _animado(g, 'FITA_QUINAS', FITA, -240, 240), 200, 100), o.inputs[0])
+        t = no(g, 'ShaderNodeTexEnvironment', -660, -560); t.image = imagem('luz_quinas.exr'); t.interpolation = 'Cubic'; lig(g, e.outputs[0], t.inputs[0]); lig(g, t.outputs[0], o.inputs[1])
     n = no(nt, 'ShaderNodeGroup', x, y); n.node_tree = g; lig(nt, direcao, n.inputs[0]); return n
 
 
@@ -125,7 +125,7 @@ def criar():
         trava=metal('ACO_MOLA', (.52, .53, .55), .12, relevo=.0, risco=.02, ganho=(2.0, 1.4)),
         azul=metal('AZUL_METALICO', (.070, .095, .44), .13, relevo=.04, risco=.04, cor_lado=(.075, .10, .40), asp_lado=.06, verniz=1., ganho=(2.0, 1.2), reto=.4),
     )
-    d['r_fusao'] = fusao_R(d['letra'], d['azul']); brilho_de_face(d['azul']); brilho_de_face(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); quinas_do_azul(d['azul']); quinas_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_do_azul(d['azul']); laterais_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); return d
+    d['r_fusao'] = fusao_R(d['letra'], d['azul']); brilho_de_face(d['azul']); brilho_de_face(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); quinas_do_azul(d['azul']); quinas_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_do_azul(d['azul']); laterais_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_de_aco(d['letra']); return d
 
 
 def quinas_do_azul(m, valor=None, cima=.42, baixo=((.50, .53, .66), .14)):
@@ -159,6 +159,31 @@ def laterais_do_azul(m, valor=None, quanto=.88, tinta=(.62, .66, .78), esquerda=
     lp = no(nt, 'ShaderNodeLightPath', 860, -1240); q = _conta(nt, 'MULTIPLY', r.outputs[0], lp.outputs['Is Camera Ray'], 1200, -1000)
     if valor is not None: q = _conta(nt, 'MULTIPLY', q, valor, 1360, -1000)
     mx = no(nt, 'ShaderNodeMixShader', 1360, 0); mx.label = 'LATERAIS_CROMADAS'; o.location = (1560, 0); lig(nt, q, mx.inputs[0]); lig(nt, antes, mx.inputs[1]); lig(nt, em.outputs[0], mx.inputs[2]); lig(nt, mx.outputs[0], o.inputs['Surface'])
+
+
+def laterais_de_aco(m, quanto=.86, placas=9, alcance=.52, faixa=40., reflete=(.585, .60, .618)):
+    """laterais e quinas das letras de aco com o brilho medido no original, lido pela direcao do reflexo:
+    laterais = texturas/luz_laterais.exr (na marca final);  quinas = texturas/luz_quinas_letras.exr.  As duas tem uma placa por letra.
+    O relevo da usinagem desvia o reflexo e da o acabamento em 4K; o resto (1 - quanto) e metal comum e recebe o fogo."""
+    nt = m.node_tree; o = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); antes = o.inputs['Surface'].links[0].from_socket; bp = next((n for n in nt.nodes if n.type == 'BUMP'), None)
+    g = no(nt, 'ShaderNodeNewGeometry', 300, -1000); iv = no(nt, 'ShaderNodeVectorMath', 480, -900, operation='SCALE'); iv.inputs[3].default_value = -1.; lig(nt, g.outputs['Incoming'], iv.inputs[0])
+    r = no(nt, 'ShaderNodeVectorMath', 640, -900, operation='REFLECT'); lig(nt, iv.outputs[0], r.inputs[0]); lig(nt, bp.outputs[0] if bp else g.outputs['Normal'], r.inputs[1]); s = no(nt, 'ShaderNodeSeparateXYZ', 800, -900); lig(nt, r.outputs[0], s.inputs[0]); a = no(nt, 'ShaderNodeAttribute', 640, -1160, attribute_type='OBJECT', attribute_name='placa')
+    def eixo(k, dy):
+        q = no(nt, 'ShaderNodeMapRange', 960, dy); lig(nt, s.outputs[k], q.inputs[0]); q.inputs[1].default_value = -alcance; q.inputs[2].default_value = alcance; q.inputs[3].default_value = 0.; q.inputs[4].default_value = 1.; return _conta(nt, 'MINIMUM', _conta(nt, 'MAXIMUM', q.outputs[0], .03, 1120, dy), .97, 1260, dy)
+    c = no(nt, 'ShaderNodeCombineXYZ', 1580, -900); lig(nt, _conta(nt, 'DIVIDE', _conta(nt, 'ADD', eixo(0, -800), a.outputs['Factor'] if 'Factor' in a.outputs else a.outputs['Fac'], 1400, -800), float(placas), 1500, -760), c.inputs[0]); lig(nt, eixo(1, -1060), c.inputs[1])
+    t = no(nt, 'ShaderNodeTexImage', 1740, -900); t.image = imagem('luz_laterais.exr'); t.interpolation = 'Cubic'; t.extension = 'EXTEND'; lig(nt, c.outputs[0], t.inputs[0]); mu = no(nt, 'ShaderNodeMix', 2000, -900, data_type='RGBA', blend_type='MULTIPLY'); mu.inputs[0].default_value = 1.; lig(nt, t.outputs[0], mu.inputs[6]); mu.inputs[7].default_value = (*reflete, 1); em = no(nt, 'ShaderNodeEmission', 2160, -900); lig(nt, mu.outputs[2], em.inputs[0])
+    # quina: a normal suavizada muda ao longo do chanfro e o reflexo varreria o estudio; aqui a inclinacao fica fixa em 45 graus e so a direcao (x, y) e suave
+    nx = no(nt, 'ShaderNodeVectorMath', 960, -1160, operation='MULTIPLY'); lig(nt, bp.outputs[0] if bp else g.outputs['Normal'], nx.inputs[0]); nx.inputs[1].default_value = (1, 1, 0); nu = no(nt, 'ShaderNodeVectorMath', 1120, -1160, operation='NORMALIZE'); lig(nt, nx.outputs[0], nu.inputs[0]); n45 = no(nt, 'ShaderNodeVectorMath', 1280, -1160, operation='MULTIPLY_ADD'); lig(nt, nu.outputs[0], n45.inputs[0]); n45.inputs[1].default_value = (.7071,) * 3; n45.inputs[2].default_value = (0, 0, .7071); r45 = no(nt, 'ShaderNodeVectorMath', 1440, -1160, operation='REFLECT'); lig(nt, iv.outputs[0], r45.inputs[0]); lig(nt, n45.outputs[0], r45.inputs[1])
+    anel = fita(nt, r45.outputs[0], 1740, -1200); s45 = no(nt, 'ShaderNodeSeparateXYZ', 1600, -1400); lig(nt, r45.outputs[0], s45.inputs[0]); placa = a.outputs['Factor'] if 'Factor' in a.outputs else a.outputs['Fac']
+    azi = _conta(nt, 'ADD', _conta(nt, 'DIVIDE', _conta(nt, 'ARCTAN2', s45.outputs[1], s45.outputs[0], 1760, -1400), 2 * np.pi, 1900, -1400), .5, 2040, -1400); ele = _conta(nt, 'ADD', _conta(nt, 'DIVIDE', _conta(nt, 'ARCSINE', s45.outputs[2], x=1760, y=-1560), 2 * np.radians(faixa), 1900, -1560), .5, 2040, -1560)
+    c45 = no(nt, 'ShaderNodeCombineXYZ', 2300, -1400); lig(nt, azi, c45.inputs[0]); lig(nt, _conta(nt, 'DIVIDE', _conta(nt, 'ADD', placa, _conta(nt, 'MINIMUM', _conta(nt, 'MAXIMUM', ele, .03, 2100, -1700), .97, 2180, -1700), 2240, -1560), float(placas), 2300, -1560), c45.inputs[1])
+    tq = no(nt, 'ShaderNodeTexImage', 2460, -1400); tq.image = imagem('luz_quinas_letras.exr'); tq.interpolation = 'Cubic'; tq.extension = 'REPEAT'; lig(nt, c45.outputs[0], tq.inputs[0]); cq = no(nt, 'ShaderNodeMix', 1880, -1100, data_type='RGBA'); lig(nt, t.outputs[0], cq.inputs[6]); lig(nt, tq.outputs[0], cq.inputs[7]); lig(nt, cq.outputs[2], mu.inputs[6])
+    z = no(nt, 'ShaderNodeSeparateXYZ', 480, -1300); lig(nt, g.outputs['True Normal'], z.inputs[0]); w = no(nt, 'ShaderNodeMapRange', 800, -1300, interpolation_type='SMOOTHSTEP'); lig(nt, _conta(nt, 'ABSOLUTE', z.outputs[2], x=640, y=-1300), w.inputs[0]); w.inputs[1].default_value = .40; w.inputs[2].default_value = .10; w.inputs[3].default_value = 0.; w.inputs[4].default_value = quanto
+    lp = no(nt, 'ShaderNodeLightPath', 800, -1560); parede = _conta(nt, 'MULTIPLY', w.outputs[0], _animado(nt, 'PAREDES', PAREDES, 1000, -1500), 1000, -1300)
+    def sobe(a, b, dy): n = no(nt, 'ShaderNodeMapRange', 800, dy, interpolation_type='SMOOTHSTEP'); lig(nt, z.outputs[2], n.inputs[0]); n.inputs[1].default_value = a; n.inputs[2].default_value = b; return n.outputs[0]
+    chanfro = _conta(nt, 'MULTIPLY', sobe(.30, .45, -1760), _conta(nt, 'SUBTRACT', 1., sobe(.86, .97, -2020), 960, -2020), 1100, -1760); lig(nt, chanfro, cq.inputs[0]); quina = _conta(nt, 'MULTIPLY', _conta(nt, 'MULTIPLY', chanfro, anel.outputs['Onde'], 1240, -1760), quanto, 1380, -1760)
+    q = _conta(nt, 'MULTIPLY', _conta(nt, 'ADD', parede, quina, 1520, -1400), lp.outputs['Is Camera Ray'], 1660, -1400)
+    mx = no(nt, 'ShaderNodeMixShader', 2340, 0); mx.label = 'LATERAIS_E_QUINAS_MEDIDAS'; o.location = (2540, 0); lig(nt, q, mx.inputs[0]); lig(nt, antes, mx.inputs[1]); lig(nt, em.outputs[0], mx.inputs[2]); lig(nt, mx.outputs[0], o.inputs['Surface'])
 
 
 def fusao_R(aco, azul):

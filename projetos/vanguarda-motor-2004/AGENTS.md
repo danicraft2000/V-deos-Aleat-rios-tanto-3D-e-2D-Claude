@@ -32,6 +32,7 @@ Não envie `motor.mp4`, arquivos `.ttf` ou `.otf`, a foto das chamas do cliente,
 | `scripts/vmt_entrega.py` | Codifica os MP4 e confere cada arquivo |
 | `ferramentas/comparar.py` | Lado a lado, sobreposição e métricas |
 | `ferramentas/medir_fogo.py`, `preparar_filamentos.py` | Medem o fogo do vídeo e preparam a textura das chamas |
+| `ferramentas/medir_luz_letras.py` | Mede a luz das quinas e das laterais de cada letra de aço (`texturas/luz_*.exr`) |
 | `dados/` | Câmera e movimento medidos, contornos, ambiente recuperado, mapa do fogo |
 | `entregas/` | Vídeos finais e `verificacao.json`, com a conferência de cada um |
 | `comparacoes/` | Métricas quadro a quadro |
@@ -51,6 +52,7 @@ python scripts/simular_fogo.py logo 1.0
 # só para refazer a medida do fogo (precisa do vídeo original separado em f_0001.png a f_0313.png)
 python scripts/renderizar.py --saida quadros/metal --tamanho 1280x720 --quadros 178-246 --amostras 3 --sem-fogo --sem-lente
 python ferramentas/medir_fogo.py PASTA_DOS_QUADROS quadros/metal
+python ferramentas/medir_luz_letras.py PASTA_DOS_QUADROS          # luz das quinas e laterais; usa a medida do fogo
 
 # montar a cena e salvar o .blend
 python scripts/renderizar.py --salvar

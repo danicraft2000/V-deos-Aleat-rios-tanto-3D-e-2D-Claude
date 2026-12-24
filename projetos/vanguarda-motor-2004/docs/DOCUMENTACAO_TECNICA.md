@@ -42,7 +42,9 @@ O vídeo original corre a 30 quadros por segundo. A tabela traz o intervalo do b
 
 As letras foram projetadas pela câmera reconstruída e sobrepostas ao quadro final do vídeo.
 
-- Todas coincidem com o **Bold** sem ajuste, tanto no contorno externo como nos vazios. A única exceção é o **A**: a haste direita de 2004 é 22 unidades mais estreita que a da fonte (cerca de 3% da altura). O ajuste está em `extrair_contornos.py`.
+- Todas coincidem com o **Bold**, tanto no contorno externo como nos vazios. Só duas foram ajustadas ao desenho de 2004, em `extrair_contornos.py`:
+  - **A**: a haste direita é 22 unidades mais estreita que a da fonte (cerca de 3% da altura);
+  - **V**: a diagonal também é 22 unidades mais estreita, e o vão entre as hastes termina mais alto (316 unidades em vez de 257).
 - V e A usam os desenhos alternativos indicados pelo cliente. Os desenhos comuns da fonte não batem com o vídeo.
 - A organização é VAN / GUAR / DA, com MOTOR no centro, no tamanho e na posição medidos (MOTO tem 55,3% da altura das letras de aço).
 
@@ -99,7 +101,7 @@ Três escolhas fogem do comportamento físico puro, porque o original também fu
 
 - **Um rebote.** O programa de 2004 refletia só um mapa de ambiente; uma peça quase não aparecia refletida na outra. Aqui o primeiro reflexo é real e, a partir do segundo, o raio lê direto o estúdio (`segundo_rebote`). As faces de frente só refletem o estúdio.
 - **Degradê do R e do segundo O.** No original essas letras são mais claras embaixo por uma luz só delas (`brilho_de_face`).
-- **Luz das quinas.** No vídeo, a quina que olha para baixo brilha e a que olha para cima ou para a esquerda fica escura (medido nos quadros 152 a 300). Uma faixa de luz no horizonte do estúdio, vista só pelos chanfros, repete isso (`fita`). O chanfro tem 0,0155 unidade em todas as letras.
+- **Luz própria em cada letra de aço.** Em 2004 cada letra tinha o seu reflexo: na mesma direção, a quina do A brilha 201 e a do D, 56; a parede de baixo do N é quase branca e a do D, escura. `ferramentas/medir_luz_letras.py` mede esse brilho no vídeo pela direção do reflexo e grava duas texturas pequenas, com uma placa por letra: `luz_quinas_letras.exr` (chanfros, a partir do quadro 150) e `luz_laterais.exr` (paredes, na marca final). O material lê as placas em `laterais_de_aco`; cerca de um sétimo do metal continua com reflexo comum e recebe a luz do fogo. O chanfro tem 0,0155 unidade em todas as letras.
 - **Laterais de MOTO e do R azul.** São cromadas e refletem só o estúdio, sem as letras vizinhas, como no vídeo (`laterais_do_azul`).
 
 ## 8. Fogo
@@ -112,7 +114,7 @@ O fogo é volume 3D renderizado no Cycles, não vídeo aplicado.
 4. **Ritmo.** As labaredas de 2004 sobem devagar: cerca de 0,2 unidade por segundo, ou uns 4 segundos para subir a altura de uma letra. A simulação corre em câmera lenta depois da entrada de MOTO para ter o mesmo ritmo.
 5. **Cor e transparência.** No fogo da marca, as duas foram medidas no vídeo. O fogo é uma mistura de laranja e amarelo-oliva, com brilho máximo de 66%. Ele foi composto direto nos valores de vídeo, com a mesma opacidade nas três cores. É por isso que VAN fica laranja e clara atrás das chamas, em vez de escura. A composição repete essa conta. Nas explosões vale a conta física: cada cor é absorvida na medida em que é emitida.
 6. **Luz no metal.** O fogo aparece refletido e também tinge as peças próximas, com intensidade por quadro medida no original (`LUZ` em `vmt_fogo.py`).
-7. **Composição.** O metal e o fogo saem em duas camadas. MOTO e o R azul ficam na frente do fogo; as letras de aço, atrás. É a ordem do original. Por cima há um brilho de lente discreto.
+7. **Composição.** O metal e o fogo saem em duas camadas. A ordem é a do original, medida quadro a quadro (`_ordem_2004` em `vmt_fogo.py`): as letras de aço ficam atrás do fogo e o R azul, na frente. De M, O, T e O só a face e as quinas ficam na frente; o fogo cobre as laterais, menos onde a letra passa por cima do R. Do quadro 224 ao 236 o fogo passa a cobrir também o que se vê por dentro do furo do segundo O. Por cima há um brilho de lente discreto.
 
 ## 9. Desfoque de movimento e foco
 

@@ -4,7 +4,7 @@
 
 ### Cena
 - Câmera original reconstruída nos 313 quadros a partir dos contornos das peças e letras.
-- 14 letras independentes feitas da ITC Avant Garde Gothic Bold, com V e A especiais. A haste direita do A foi estreitada em 22 unidades para bater com o vídeo.
+- 14 letras independentes feitas da ITC Avant Garde Gothic Bold, com V e A especiais. O A e o V foram ajustados ao desenho de 2004, que é um pouco diferente do da fonte.
 - Pistões com o contorno das letras, canaletas, pino cromado, anéis de trava, quatro bielas e virabrequim inteiro.
 - Movimento medido no vídeo: giro a cada 20,1 quadros, explosões no topo do curso de cada pistão.
 - Estúdio de luz recuperado dos reflexos do próprio vídeo, com caixas de luz de borda definida para 4K.
@@ -25,5 +25,6 @@
 - A transparência do fogo da marca passou a seguir a do original. Antes, VAN escurecia atrás das chamas; no vídeo ela fica laranja e clara.
 - As labaredas subiam cerca de dez vezes mais rápido que as de 2004. O ritmo agora é o medido.
 - MOTO entrava adiantado e em pé. Agora desliza inclinado 29%, para no quadro 212 e balança até o 232, como no vídeo.
-- A luz das quinas estava invertida. Agora a quina de baixo brilha e as de cima e da esquerda ficam escuras.
+- As quinas e as laterais das letras de aço usavam a mesma luz para todas. Agora cada letra tem a sua, medida no vídeo: fio claro no A e no N, D escuro, parede do N quase branca.
 - As laterais das letras azuis ganharam o cromado do original.
+- As laterais de MOTO apareciam na frente do fogo. No vídeo o fogo as cobre; só a face fica na frente. A ordem foi corrigida, inclusive dentro do furo do segundo O.

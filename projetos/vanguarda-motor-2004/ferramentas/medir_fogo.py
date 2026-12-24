@@ -28,13 +28,19 @@ PASSA = SF.passa(_o + _y); PRIOR = .10 * (_o + _y)
 
 
 def azuis(f):
-    """silhueta (com a espessura) das letras azuis, em 960x720"""
-    C = json.load(open(os.path.join(B.RAIZ, 'dados', 'contornos.json')))['letras']; mt = B.D['moto']; m = np.zeros((720, 960), np.uint8); L = [('R', *B.D['disposicao']['R'], 1., 0.)] + [(k, mt['posicao'][k][0] + B.dx_moto(f), mt['posicao'][k][1], mt['escala'], mt['z_face']) for k in ('M', 'O1', 'T', 'O2')]
-    for k, x, y, e, zf in L:
-        for z in np.linspace(zf, zf - ESPESSURA * e, 9):
+    """onde o azul tapa o fogo, em 960x720: a face de MOTO (o fogo cobre as laterais) e o R inteiro, com a espessura.
+    A partir do quadro 236 o fogo cobre tambem o que se ve por dentro do furo do segundo O."""
+    C = json.load(open(os.path.join(B.RAIZ, 'dados', 'contornos.json')))['letras']; mt = B.D['moto']
+    def pinta(k, x, y, e, zf, alturas, so=None):
+        m = np.zeros((720, 960), np.uint8)
+        for z in alturas:
             q = []
-            for c in C[B.GLIFO[k]]['contornos']: p = np.array([a for t in c['trechos'] for a in t['p']])[:, :2] @ np.array([[e, 0.], [(k != 'R') * B.inclina_moto(f) * e, e]]) + [x, y]; s, _ = B.projetar(f, np.column_stack([p, np.full(len(p), z)])); u, v = B.para_referencia(s[:, 0], s[:, 1]); q.append(np.round(np.column_stack([u, v])).astype(np.int32))
+            for c in C[B.GLIFO[k]]['contornos'] if so is None else [C[B.GLIFO[k]]['contornos'][so]]: p = np.array([a for t in c['trechos'] for a in t['p']])[:, :2] @ np.array([[e, 0.], [(k != 'R') * B.inclina_moto(f) * e, e]]) + [x, y]; s, _ = B.projetar(f, np.column_stack([p, np.full(len(p), z)])); u, v = B.para_referencia(s[:, 0], s[:, 1]); q.append(np.round(np.column_stack([u, v])).astype(np.int32))
             a = np.zeros_like(m); cv2.fillPoly(a, q, 255); m |= a
+        return m
+    onde = lambda k: (mt['posicao'][k][0] + B.dx_moto(f), mt['posicao'][k][1], mt['escala'], mt['z_face']); m = pinta('R', *B.D['disposicao']['R'], 1., 0., np.linspace(0., -ESPESSURA, 9))
+    if f >= 236: m[pinta('O2', *onde('O2'), (mt['z_face'],), 1) > 0] = 0
+    for k in ('M', 'O1', 'T', 'O2'): m |= pinta(k, *onde(k), (mt['z_face'], mt['z_face'] - .02))
     return cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
 
 
