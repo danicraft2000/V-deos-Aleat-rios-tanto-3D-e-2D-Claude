@@ -15,7 +15,8 @@ LATERAL: vidro colorido. O arco-iris foi medido por altura, por fora e por dentr
 RAIOS_FONTE e OURO_FONTE: usados so nas camadas que alimentam os raios no compositor. A RAIOS_FONTE tambem grava o canal
     LETRA_OPACA: a letra solida que, no original, aparece atras do vidro (ver ve_compositor).
 
-Nada disso depende de lampadas nem de rebatimentos, entao Eevee e Cycles dao a mesma cor, sem ruido.
+Nada disso depende de lampadas nem de rebatimentos: o Cycles sai sem ruido e o Eevee da as mesmas cores. No Eevee a transparencia e
+sorteada por amostra (DITHERED), a unica forma que acerta a ordem dos vidros sobrepostos; por isso ele precisa de mais amostras.
 
 Propriedades animaveis em cada letra (painel Object > Custom Properties):
     opacidade 0..1   ouro 0..1 (prata -> ouro)   fonte_raios 0..1 (quanto a letra alimenta os raios; o L de ESPECIAL nao emite)
@@ -117,7 +118,7 @@ def _grupo(N, g, entrada=None):
 def _fecha(m, N, fator, bsdf, cor=None):
     """cor: enquanto a letra esta translucida usa so a emissao desta cor; assim a transparencia sai sem ruido no Cycles"""
     if cor is not None: bsdf = N.no('ShaderNodeMixShader', 'translucido / opaco', {0: N.mat('GREATER_THAN', fator, .999), 1: N.no('ShaderNodeEmission', entradas={0: cor, 1: 1.}).outputs[0], 2: bsdf}).outputs[0]
-    t = N.no('ShaderNodeBsdfTransparent'); mx = N.no('ShaderNodeMixShader', 'opacidade final', {0: fator, 1: t.outputs[0], 2: bsdf}); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(mx.outputs[0], o.inputs[0]); m.surface_render_method = 'BLENDED'; m.cycles.emission_sampling = 'NONE'; return m
+    t = N.no('ShaderNodeBsdfTransparent'); mx = N.no('ShaderNodeMixShader', 'opacidade final', {0: fator, 1: t.outputs[0], 2: bsdf}); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(mx.outputs[0], o.inputs[0]); m.surface_render_method = 'DITHERED'; m.cycles.emission_sampling = 'NONE'; return m
 
 
 def _metal(nome, luz, dentro, ouro, normais=None, L=None, rug=.12):
@@ -187,7 +188,7 @@ def _lateral_ouro(luz):
 
 def _sem_lateral():
     """lateral do A dourado: invisivel, para mostrar o vidro do ultimo A de VANGUARDA"""
-    m = material('SEM_LATERAL'); N = Nos(m.node_tree); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(N.no('ShaderNodeBsdfTransparent').outputs[0], o.inputs[0]); m.surface_render_method = 'BLENDED'; m.cycles.emission_sampling = 'NONE'; return m
+    m = material('SEM_LATERAL'); N = Nos(m.node_tree); o = N.no('ShaderNodeOutputMaterial'); m.node_tree.links.new(N.no('ShaderNodeBsdfTransparent').outputs[0], o.inputs[0]); m.surface_render_method = 'DITHERED'; m.cycles.emission_sampling = 'NONE'; return m
 
 
 def _raios(F, L):

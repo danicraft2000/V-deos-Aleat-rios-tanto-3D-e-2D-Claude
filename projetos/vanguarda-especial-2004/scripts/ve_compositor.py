@@ -25,6 +25,7 @@ from ve_curvas import anima, valor
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RW, RH = 960, 540                    # os raios sao calculados neste tamanho e ampliados: mesmo resultado em 720p e em 4K
+BORDA = {'Extension X': 'Extend', 'Extension Y': 'Extend'}   # ao mudar de tamanho, repete o ultimo pixel; sem isso a borda da tela escurece
 CAMADAS = ('LETRAS', 'OURO', 'OURO_A', 'FONTE_RAIOS', 'FONTE_OURO')
 
 
@@ -42,9 +43,9 @@ class Comp(Nos):
         for q, e, n in raios: Z.append(s.zoom(fonte if q < 0 else Z[q], centro, e, n))
         return Z
 
-    def reduz(s, im): return s.no('CompositorNodeScale', 'reduz para %dx%d' % (RW, RH), {'Image': im, 'Type': 'Absolute', 'X': float(RW), 'Y': float(RH), 'Interpolation': 'Anisotropic'}).outputs[0]
+    def reduz(s, im): return s.no('CompositorNodeScale', 'reduz para %dx%d' % (RW, RH), {'Image': im, 'Type': 'Absolute', 'X': float(RW), 'Y': float(RH), 'Interpolation': 'Anisotropic', **BORDA}).outputs[0]
 
-    def amplia(s, im): return s.no('CompositorNodeScale', 'amplia para o render', {'Image': im, 'Type': 'Render Size', 'Frame Type': 'Stretch', 'Interpolation': 'Bicubic'}).outputs[0]
+    def amplia(s, im): return s.no('CompositorNodeScale', 'amplia para o render', {'Image': im, 'Type': 'Render Size', 'Frame Type': 'Stretch', 'Interpolation': 'Bicubic', **BORDA}).outputs[0]
 
     def desfoca(s, im, sigma, nome=None): return s.no('CompositorNodeBlur', nome or 'desfoque', {'Image': im, 'Size': (3. * sigma, 3. * sigma), 'Type': 'Fast Gaussian'}).outputs[0]
 

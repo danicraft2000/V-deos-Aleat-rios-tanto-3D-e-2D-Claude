@@ -2,6 +2,13 @@
 
 Horários de Brasília.
 
+## 23/12/2026, 16:10: borda da imagem, vídeos e Eevee
+
+- Corrigida uma linha escura fina em volta da imagem, do quadro 108 em diante: as ampliações do compositor agora repetem o último pixel da borda.
+- `codificar.py`: conversão de cor com difusão do erro, para evitar faixas nos degradês escuros, e um arquivo extra em HEVC de 10 bits no tamanho maior.
+- `renderizar.py --motor eevee`, para placas de vídeo. Vidros em modo DITHERED: com poucas luzes, a diferença média para o Cycles foi de 1,1 em 255.
+- O `.blend` usa no compositor o mesmo dispositivo do render final: os quadros 60, 126 e 300 saem idênticos aos do script.
+
 ## 23/12/2026, noite: quina de trás, fundo e documentação
 
 - Fundo de raios coloridos refeito: as letras que geram os raios agora são ocas, como caixas abertas na frente, com três tabelas de cor (paredes por fora, paredes por dentro e tampa de trás). O erro do fundo caiu cerca de 13%.

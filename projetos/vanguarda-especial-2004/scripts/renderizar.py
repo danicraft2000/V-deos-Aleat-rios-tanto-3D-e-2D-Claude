@@ -3,6 +3,7 @@
     python scripts/renderizar.py --largura 1280 --amostras 8 --processos 2
     python scripts/renderizar.py --largura 3840 --amostras 16 --processos 2 --quadros 0:120,200:361
     blender -b -P scripts/renderizar.py -- --largura 1920        (sem o modulo bpy no Python)
+    python scripts/renderizar.py --motor eevee --amostras 64      (precisa de placa de video; use 1 processo)
 
 Os arquivos vao para quadros/<largura>/0000.png ... 0360.png (numero = quadro do video original; no Blender e o numero + 1).
 Cada quadro e gravado com nome provisorio e so recebe o nome final quando esta inteiro.
@@ -13,7 +14,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); QUADROS = 36
 
 
 def opcoes():
-    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; p = argparse.ArgumentParser(); p.add_argument('--largura', type=int, default=1280); p.add_argument('--amostras', type=int, default=8); p.add_argument('--quadros', default='0:%d' % QUADROS, help='trechos inicio:fim (fim fora) ou quadros soltos, separados por virgula'); p.add_argument('--pasta'); p.add_argument('--processos', type=int, default=1); p.add_argument('--fios', type=int, default=0, help='fios por processo (0 = divide os nucleos)'); p.add_argument('--raios', type=int, default=960, help='largura em que o compositor calcula os raios'); p.add_argument('--todas', action='store_true', help='renderiza todas as camadas em todos os quadros (para conferir)'); p.add_argument('--parte', type=int, default=-1, help='uso interno')
+    a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]; p = argparse.ArgumentParser(); p.add_argument('--largura', type=int, default=1280); p.add_argument('--amostras', type=int, default=8); p.add_argument('--quadros', default='0:%d' % QUADROS, help='trechos inicio:fim (fim fora) ou quadros soltos, separados por virgula'); p.add_argument('--pasta'); p.add_argument('--processos', type=int, default=1); p.add_argument('--motor', choices=('cycles', 'eevee'), default='cycles', help='cycles = render final; eevee = rapido com placa de video, com um pouco de grao no vidro'); p.add_argument('--fios', type=int, default=0, help='fios por processo (0 = divide os nucleos)'); p.add_argument('--raios', type=int, default=960, help='largura em que o compositor calcula os raios'); p.add_argument('--todas', action='store_true', help='renderiza todas as camadas em todos os quadros (para conferir)'); p.add_argument('--parte', type=int, default=-1, help='uso interno')
     o = p.parse_args(a); o.pasta = o.pasta or os.path.join(RAIZ, 'quadros', str(o.largura)); o.lista = []
     for t in o.quadros.split(','): q = t.split(':'); o.lista += list(range(int(q[0]), int(q[1]))) if len(q) > 1 else [int(q[0])]
     return o
@@ -29,7 +30,7 @@ def inteiro(f):
 
 
 def prepara(cena, o):
-    r = cena.render; r.resolution_x, r.resolution_y, r.resolution_percentage = o.largura, o.largura * 9 // 16, 100; cena.cycles.samples = o.amostras; im = r.image_settings; im.file_format = 'PNG'; im.color_mode = 'RGB'; im.color_depth = '16'; im.compression = 15
+    r = cena.render; r.resolution_x, r.resolution_y, r.resolution_percentage = o.largura, o.largura * 9 // 16, 100; cena.cycles.samples = o.amostras; r.engine = 'CYCLES' if o.motor == 'cycles' else 'BLENDER_EEVEE'; cena.eevee.taa_render_samples = o.amostras; im = r.image_settings; im.file_format = 'PNG'; im.color_mode = 'RGB'; im.color_depth = '16'; im.compression = 15
     for vl in cena.view_layers: vl.samples = min(vl.samples or o.amostras, o.amostras)
     if o.fios: r.threads_mode = 'FIXED'; r.threads = o.fios
 
