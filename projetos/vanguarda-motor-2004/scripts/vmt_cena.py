@@ -41,6 +41,18 @@ def visivel(o, ini, fim):
 FR = np.arange(1, B.QUADROS + 1)
 
 
+# luz propria das faces azuis nos quatro cantos: base esq., base dir., topo esq., topo dir. (RGB linear, medida no video contra este mesmo render)
+BRILHO_AZUL = {'M': ([0., 0., .040], [0., 0., .001], [.078, .102, .088], [.015, .016, .042]),
+               'O2': ([.007, .010, .029], [.037, .047, .166], [.002, .002, .004], [.013, .020, .049]),
+               'R2': ([.027, .036, .140], [.138, .165, .318], [.018, .017, .024], [0., 0., .093])}
+
+# ganho da face das letras de aco na marca pronta (base esq., base dir., topo esq., topo dir.; RGB), medido no video onde nao ha fogo na frente
+GANHO_ACO = {'V': ([.97, 1.03, 1.07],) * 4,
+              'G': ([0.72, 0.76, 0.77], [0.58, 0.65, 0.64], [0.91, 0.97, 1.0], [1.13, 1.23, 1.35]),
+              'D': ([0.97, 1.07, 1.03], [1.13, 1.21, 1.25], [0.76, 0.91, 0.88], [0.77, 0.85, 0.85]),
+              'A3': ([0.97, 1.01, 1.06], [0.68, 0.7, 0.67], [0.66, 0.79, 0.56], [1.18, 1.38, 1.45])}
+
+
 def montar(mats):
     """geometria + animacao (sem luz e sem fogo)"""
     sc = bpy.context.scene; sc.name = 'VANGUARDA_MOTOR_2004'; C = {}
@@ -61,22 +73,20 @@ def montar(mats):
         o.shape_key_add(name='Base'); sk = o.shape_key_add(name='inclinacao'); c = np.empty(len(o.data.vertices) * 3, np.float32); sk.data.foreach_get('co', c); c[0::3] += c[1::3]; sk.data.foreach_set('co', c); sk.slider_min, sk.slider_max = -1., 1.
         chaves(o.data.shape_keys, 'key_blocks["inclinacao"].value', FR, m['inclinacao'])      # as letras chegam deitadas e balancam ate parar, com a base fixa
     o = G.letra('R2', False, C['02_MOTOR'], mats['r_fusao']); visivel(o, int(B.R_AZUL[0]), B.QUADROS); o.location = (*pos['R'], 0); chaves(o, 'location', FR, np.array(B.PT['z_coroa']['R']), 2); o['letra'] = 'R'; obj['L_R2'] = o
-    o['brilho_base'], o['brilho_topo'] = [.060, .086, .172], [.015, .018, .061]; obj['L_O2']['brilho_base'], obj['L_O2']['brilho_topo'] = [.014, .018, .068], [.007, .009, .026]
+    for k in B.LETRAS9:
+        for n, v in zip(('be', 'bd', 'te', 'td'), GANHO_ACO.get(k, ([1., 1., 1.],) * 4)): obj['L_' + k]['ganho_' + n] = v
+    for k, cantos in BRILHO_AZUL.items():
+        for n, v in zip(('be', 'bd', 'te', 'td'), cantos): obj['L_' + k]['brilho_' + n] = v
     # ---- mecanica
     vb = G.virabrequim(C['04_MECANICA'], mats['virabrequim'], mats['munhao']); vb.location = (0, B.EIXO_Y, B.EIXO_Z); chaves(vb, 'rotation_euler', FR, [B.teta(f) for f in FR], 0); visivel(vb, 1, B.FIM_MECANICA); obj['VB'] = vb
-    base = None
-    for k in B.CILINDROS:
-        if base is None: b = base = G.biela('BIELA_' + B.NOME[k], C['04_MECANICA'], mats['biela'], mats['parafuso'])
-        else: b = base.copy(); b.data = base.data.copy(); b.name = 'BIELA_' + B.NOME[k]; C['04_MECANICA'].objects.link(b); b.animation_data_clear(); b.data.shape_keys.animation_data_clear()
-        q = [B.biela(k, f) for f in FR]; b.location = (pos[k][0], 0, 0)
-        chaves(b, 'location', FR, [v[0][0] for v in q], 1); chaves(b, 'location', FR, [v[0][1] for v in q], 2); chaves(b, 'rotation_euler', FR, [v[1] for v in q], 0)
-        chaves(b.data.shape_keys, 'key_blocks["comprimento"].value', FR, [(v[2] - 1.315) / .1 for v in q]); visivel(b, 1, min(B.FIM_MECANICA, B.TROCA[k] - 1)); obj['B_' + k] = b
-        x0, x1 = {'G': (.0745, .62), 'U': (.215, .475), 'A2': (.10, .53), 'R': (.10, .50)}[k]
-        pn = G.pino('PINO_' + B.NOME[k], x0, x1, C['04_MECANICA'], mats['pino']); itens = [pn]
-        if k == 'G': itens += [G.trava('TRAVA_G_frente', .0705, C['04_MECANICA'], mats['trava']), G.trava('TRAVA_G_fundo', .6245, C['04_MECANICA'], mats['trava'])]
-        for o in itens:
-            o.location = (pos[k][0], B.PT['pino_y'], 0); chaves(o, 'location', FR, np.array(B.PT['z_coroa'][k]) - B.PINO, 2); visivel(o, 1, B.TROCA[k] - 1)
-        obj['PN_' + k] = pn
+    # em 2004 o olhal nao segue o circulo do virabrequim: a biela balanca presa ao pistao. O munhao do G acompanha o olhal (ate 0,05 da posicao na alma, encoberto pela propria biela)
+    b = G.biela('BIELA_' + B.NOME['G'], C['04_MECANICA'], mats['biela'], mats['parafuso']); mu = G.munhao('MUNHAO_' + B.NOME['G'], C['04_MECANICA'], mats['munhao']); q = [B.biela(f) for f in FR]
+    for o in (b, mu): o.location = (pos['G'][0], 0, 0); chaves(o, 'location', FR, [v[0][0] for v in q], 1); chaves(o, 'location', FR, [v[0][1] for v in q], 2); visivel(o, 1, B.FIM_MECANICA)
+    chaves(b, 'rotation_euler', FR, [v[1] for v in q], 0); obj['B_G'] = b; obj['MU_G'] = mu
+    pn = G.pino('PINO_' + B.NOME['G'], .0745, .62, C['04_MECANICA'], mats['pino'])      # so o pino do G aparece no original
+    for o in (pn, G.trava('TRAVA_G_frente', .0705, C['04_MECANICA'], mats['trava']), G.trava('TRAVA_G_fundo', .6245, C['04_MECANICA'], mats['trava'])):
+        o.location = (pos['G'][0], B.PT['pino_y'], 0); chaves(o, 'location', FR, np.array(B.PT['z_coroa']['G']) - B.PINO, 2); visivel(o, 1, B.TROCA['G'] - 1)
+    obj['PN_G'] = pn
     # ---- contornos editaveis (fora do render)
     for i, k in enumerate(B.LETRAS9 + ['M', 'O1', 'T', 'O2', 'R2']):
         c = G.curva_editavel(k, C['90_CONSTRUCAO']); x, y = pos[k] if k in pos else (pos['R'] if k == 'R2' else m['posicao'][k][:2]); c.location = (x, y, -2.6)

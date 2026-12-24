@@ -201,7 +201,7 @@ def furar(o, colecao_corte=None):
 
 # ------------------------------------------------------------------ biela
 XB0, XB1 = .250, .385            # faces da biela em X (relativas a origem da letra)
-RB_FURO, RB_CHANFRO, RB_LINHA = .262, .286, .330
+RB_FURO, RB_LINHA, RB_CENTRO = .222, .274, .058      # mancal: raio, raio da linha fina gravada em volta e altura do centro acima do meio da capa (medidos nos quadros 49 a 54)
 MEIA_CAPA, ALT_CAPA = .345, .284
 
 
@@ -247,12 +247,13 @@ def biela(nome, colecao, mat, mat_parafuso=None):
     b0, b1, t0, t1, pr = .3712, .4001, 1.105, 1.085, .0125
     borda = filetar([(-wp(b0), b0), (wp(b0), b0), (wp(t0), t0), (-wp(t0), t0)], .010, 12.); piso = filetar([(-wp(b1) + .0042, b1), (wp(b1) - .0042, b1), (wp(t1) - .0042, t1), (-wp(t1) + .0042, t1)], .0085, 12.)
     assert len(borda) == len(piso), (len(borda), len(piso))
-    corpo = _placa(nome + '_corpo', fora, [circulo((0, 0), RB_FURO, 192), circulo((0, L), .1385, 128)], XB0, XB1, .0075, rec=(borda, piso, pr), material=mat)
+    corpo = _placa(nome + '_corpo', fora, [circulo((0, RB_CENTRO), RB_FURO, 192), circulo((0, L), .1385, 128)], XB0, XB1, .0075, rec=(borda, piso, pr), material=mat)
     partes = [corpo]
     # filete circular em torno do mancal (linha fina visivel nos quadros 49 a 56)
     for x, s in ((XB0, -1), (XB1, 1)):
         q = [(.0, RB_LINHA - .0045, 0), (s * .0022, RB_LINHA - .0022, 0), (s * .0022, RB_LINHA + .0022, 0), (.0, RB_LINHA + .0045, 0)]; an = []
         an = [torneado('fil', [(x + d, r, v) for d, r, v in q], n=256, material=mat)]
+        for v in an[0].data.vertices: v.co.z += RB_CENTRO
         bm = bmesh.new(); bm.from_mesh(an[0].data)   # so onde existe metal atras
         def dentro(v): u, w = -v.y, v.z; return (abs(u) < hw - .010 and -hs + .010 < w < hs - .012) or (w >= hs - .012 and abs(u) < np.interp(w, [.284, .335, .42], [.235, .185, .155]))
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not dentro(v.co)], context='VERTS'); bm.to_mesh(an[0].data); bm.free(); partes += an
@@ -260,30 +261,29 @@ def biela(nome, colecao, mat, mat_parafuso=None):
     for su in (-1, 1):
         for nome2, u0, u1, z0, z1 in (('cab', .258, .3425, hs - .004, hs + .036), ('por', .272, .3300, -hs - .040, -hs + .004)):
             p = filetar([(su * u0, z0), (su * u1, z0), (su * u1, z1), (su * u0, z1)], .006, 30.); partes.append(_placa('paraf', p, [], XB0 + .002, XB1 - .002, .005, material=mat_parafuso or mat))
-    o = juntar(nome, partes, colecao)
-    # haste com ajuste fino de comprimento (a troca de curso do original e absorvida aqui, sempre < 5%)
-    o.shape_key_add(name='Base'); sk = o.shape_key_add(name='comprimento')
-    for i, v in enumerate(o.data.vertices): sk.data[i].co = v.co + Vector((0, 0, .1 * float(np.clip((v.co.z - .42) / (1.06 - .42), 0, 1))))
-    sk.slider_min, sk.slider_max = -1., 1.; return o
+    return juntar(nome, partes, colecao)
 
 
 # ------------------------------------------------------------------ virabrequim
-XW0, ESP_W = .051, .139
-DOBRA = -.040                                # dobra entre alma e contrapeso (vista nos quadros 24 a 38)
-R_COLAR, R_EIXO, L_COLAR, L_EIXO, R_MUNHAO = .159, .094, .120, .276, .262
+# Medidas tiradas dos quadros 3 a 46: cada quadro foi projetado sobre a face da alma e girado de volta; os contornos coincidem a ~1 px.
+XW0, ESP_W, XW1 = .051, .106, .445           # face da primeira alma, espessura e face da segunda alma (relativas a origem de cada cilindro)
+DOBRA = -.0623                               # dobra entre alma e contrapeso: passa pelos cantos dos ombros
+INCLINA = .060                               # a face do contrapeso avanca para a camera em direcao a borda (3,4 graus)
+FUNDO = [(-.066, .106), (-.140, .124), (-.310, .105), (-.420, .084), (-.490, .048), (-.515, .040)]   # borda de tras do contrapeso: (v, x - x da face)
+R_COLAR, R_EIXO, L_COLAR, L_EIXO, R_MUNHAO = .1586, .0925, .1279, .2654, .220
 
 
-def contorno_contrapeso():
-    """alma + contrapeso: v = sentido do munhao, u = direita.  Leque com arco continuo (no original era facetado)"""
-    d = [(.205, .415), (.205, .135), (.405, .004)]; Rf = [.022, .085, .030]; rc, vc = .452, -.018
-    a0 = np.arctan2(-.135 - vc, .432); arco = [(rc * np.cos(t), vc + rc * np.sin(t)) for t in np.linspace(a0, -np.pi - a0, 193)]
-    P = d + arco + [(-x, y) for x, y in d[::-1]]; RR = Rf + [.05] + [0.] * (len(arco) - 2) + [.05] + Rf[::-1]
-    return filetar(P, np.array(RR), 4.)
+def contorno_contrapeso(redonda=False):
+    """alma + contrapeso: v = sentido do munhao, u = direita.  Vertices do original (poligono facetado) ligados por curvas continuas.
+    So a primeira alma termina em corte reto; as outras tem a ponta arredondada"""
+    d = ([(.0800, .5270, .30), (.1750, .4960, .11), (.2370, .3800, .16)] if redonda else [(.2248, .4362, .010)]) + [(.2331, .3460, .60), (.2400, .1305, .60), (.2932, .0261, .16), (.4546, -.0583, .008), (.4351, -.2374, .60), (.3942, -.3636, .60), (.2684, -.4725, .60), (.1684, -.4960, .60)]
+    P = [q[:2] for q in d]; R = [q[2] for q in d]
+    return filetar(P + [(-x, y) for x, y in P[::-1]], np.array(R + R[::-1]), 1.5)
 
 
-def alma(nome, x0, x1, mat, frente=True):
-    """placa do virabrequim com chanfro largo; a face do contrapeso e levemente inclinada (faceta vista nos quadros 24 a 38)"""
-    fora = contorno_contrapeso(); C = [contorno_livre(horario(fora))]; H = x1 - x0; bv = .017
+def alma(nome, x0, x1, mat, frente=True, redonda=False):
+    """placa do virabrequim com aresta fina; a face do contrapeso e inclinada em relacao a da alma (dobra vista nos quadros 4 a 38)"""
+    fora = contorno_contrapeso(redonda); C = [contorno_livre(horario(fora))]; H = x1 - x0; bv = .0055
     pf = [(bv + .004, 0., False), (bv, 0., False), (bv * .62, -bv * .22, False), (bv * .22, -bv * .62, False), (0., -bv, False), (0., -bv - .004, False)]
     pf = pf + [(d, -H - z, v) for d, z, v in pf[::-1]]
     o = solido(nome, C, pf, tampa_ini=False, tampa_fim=False); me = o.data; bm = bmesh.new(); bm.from_mesh(me)
@@ -294,11 +294,13 @@ def alma(nome, x0, x1, mat, frente=True):
             vs = [bm.verts.new((a, b, z)) for a, b in P]
             for t in tampa([P], [np.arange(len(P))], s > 0): bm.faces.new([vs[i] for i in t])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    inc = np.tan(np.radians(3.2))
+    fv, fx = np.array(FUNDO)[::-1].T
     for v in bm.verts:
-        if v.co.y < DOBRA - 1e-5:                # contrapeso afina em direcao a borda
-            if v.co.z > -H / 2: v.co.z -= inc * (DOBRA - v.co.y)
-            else: v.co.z += inc * (DOBRA - v.co.y)
+        if v.co.y < DOBRA - 1e-5:                # frente avanca, fundo recua em curva; espelhado na segunda alma de cada par
+            da, db = INCLINA * (DOBRA - v.co.y), H - float(np.interp(v.co.y, fv, fx)) * H / ESP_W
+            if not frente: da, db = db, da
+            if v.co.z > -H / 2: v.co.z += da if frente else -da
+            else: v.co.z += db if frente else -db
     for f in bm.faces: f.smooth = True
     bm.to_mesh(me); bm.free(); me.set_sharp_from_angle(angle=np.radians(2.2)); _suavizar_chanfro(me)
     co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); me.vertices.foreach_set('co', np.column_stack([x0 - co[:, 2], -co[:, 0], co[:, 1]]).ravel()); me.update(); me.materials.append(mat); return o
@@ -326,22 +328,29 @@ def _dividir(P, v0):
     return lado(1), lado(-1)
 
 
+def _munhao(nome, mat, o=0., z=0., R=R_MUNHAO):
+    """munhao da biela entre as duas almas, com as tampas que aparecem alem delas"""
+    xb, xc = o + XW0 + ESP_W, o + XW1; c = .004
+    m = torneado(nome, [(xb + .0005, 0, 0), (xb + .0005, R - c, 1), (xb + .0005 + c, R, 0), (xb + .010, R, 0), (xc - .010, R, 0), (xc - .0005 - c, R, 0), (xc - .0005, R - c, 1), (xc - .0005, 0, 0)], material=mat)
+    for v in m.data.vertices: v.co.z += z
+    return m
+
+
+def munhao(nome, colecao, mat):
+    """munhao do G, peca a parte que acompanha a biela. Origem no meio da capa da biela"""
+    return juntar(nome, [_munhao(nome, mat, z=RB_CENTRO)], colecao)
+
+
 def virabrequim(colecao, mat, mat_eixo=None):
-    """peca unica: nariz, colar, quatro bracos (almas + munhoes) e munhoes centrais. Origem no eixo, X = 0 na origem do G"""
-    partes = []; me_ = mat_eixo or mat; c = .010
+    """peca unica: nariz, colar, quatro bracos (pares de almas) e munhoes. Origem no eixo, X = 0 na origem do G.  Disposicao medida nos quadros 41 a 59: passo igual de 0,84
+    e fases 0/180/180/0, como em um motor real de quatro cilindros em linha.  O munhao do G e peca a parte (munhao)"""
+    partes = []; me_ = mat_eixo or mat; c = .0045
     partes.append(torneado('nariz', [(XW0 - L_COLAR - L_EIXO, 0, 0), (XW0 - L_COLAR - L_EIXO, R_EIXO - .016, 0), (XW0 - L_COLAR - L_EIXO, R_EIXO - c, 1), (XW0 - L_COLAR - L_EIXO + c, R_EIXO, 0), (XW0 - L_COLAR - L_EIXO + c + .004, R_EIXO, 0), (XW0 - L_COLAR - .004, R_EIXO, 0), (XW0 - L_COLAR + .001, R_EIXO, 1)], material=me_))
     partes.append(torneado('colar', [(XW0 - L_COLAR, R_EIXO - .01, 0), (XW0 - L_COLAR, R_COLAR - c - .004, 0), (XW0 - L_COLAR, R_COLAR - c, 1), (XW0 - L_COLAR + c, R_COLAR, 0), (XW0 - L_COLAR + c + .004, R_COLAR, 0), (XW0 + .004, R_COLAR, 0)], material=me_))
-    ox = {k: B.D['disposicao'][k][0] for k in B.CILINDROS}; fim = None
-    for k in B.CILINDROS:
-        o = ox[k]; g = np.radians(B.VB['fase_graus'][k]); xa, xb = o + XW0, o + XW0 + ESP_W; xc = o + XB0 + XB1 - XW0 - ESP_W; xd = o + XB0 + XB1 - XW0; grupo = []
-        grupo += [alma('alma1_' + k, xa, xb, mat), alma('alma2_' + k, xc, xd, mat)]
-        m = torneado('munhao_' + k, [(xb - .004, R_MUNHAO - .012, 0), (xb + .0005, R_MUNHAO - .012, 1), (xb + .0125, R_MUNHAO, 0), (xb + .016, R_MUNHAO, 0), (xc - .016, R_MUNHAO, 0), (xc - .0125, R_MUNHAO, 0), (xc - .0005, R_MUNHAO - .012, 1), (xc + .004, R_MUNHAO - .012, 0)], material=me_)
-        for v in m.data.vertices: v.co.z += B.RAIO
-        # tampas do munhao que aparecem acima da alma
-        t = [torneado('tampa', [(xb + .0005 * s, 0, 0), (xb + .0005 * s, R_MUNHAO - .012, 1)] if s > 0 else [(xc - .0005, R_MUNHAO - .012, 1), (xc - .0005, 0, 0)], material=me_) for s in (1, -1)]
-        for q in t:
-            for v in q.data.vertices: v.co.z += B.RAIO
-        grupo += [m] + t
+    fim = None
+    for i, g in enumerate(np.radians(B.VB['fases_graus'])):
+        o = i * B.VB['passo']; k = str(i + 1); xa, xb = o + XW0, o + XW0 + ESP_W; xc = o + XW1; xd = o + XW1 + ESP_W
+        grupo = [alma('alma1_' + k, xa, xb, mat, redonda=i > 0), alma('alma2_' + k, xc, xd, mat, frente=False, redonda=True)] + ([_munhao('munhao_' + k, me_, o, .320, .190)] if i else [])
         for q in grupo:
             q.data.transform(__import__('mathutils').Matrix.Rotation(g, 4, 'X')); q.data.update()
         partes += grupo

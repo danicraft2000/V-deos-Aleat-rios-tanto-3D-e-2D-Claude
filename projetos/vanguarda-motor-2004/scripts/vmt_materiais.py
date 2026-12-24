@@ -125,7 +125,8 @@ def criar():
         trava=metal('ACO_MOLA', (.52, .53, .55), .12, relevo=.0, risco=.02, ganho=(2.0, 1.4)),
         azul=metal('AZUL_METALICO', (.070, .095, .44), .13, relevo=.04, risco=.04, cor_lado=(.075, .10, .40), asp_lado=.06, verniz=1., ganho=(2.0, 1.2), reto=.4),
     )
-    d['r_fusao'] = fusao_R(d['letra'], d['azul']); brilho_de_face(d['azul']); brilho_de_face(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); quinas_do_azul(d['azul']); quinas_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_do_azul(d['azul']); laterais_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_de_aco(d['letra']); return d
+    d['r_fusao'] = fusao_R(d['letra'], d['azul']); brilho_de_face(d['azul']); brilho_de_face(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); quinas_do_azul(d['azul']); quinas_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_do_azul(d['azul']); laterais_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_de_aco(d['letra']); desbota(d['azul']); desbota(d['r_fusao'])
+    ganho_da_face(d['letra']); escovado(d['letra'], .30); escovado(d['r_fusao'], .22); escovado(d['azul'], .18); return d
 
 
 def quinas_do_azul(m, valor=None, cima=.42, baixo=((.50, .53, .66), .14)):
@@ -204,10 +205,47 @@ def fusao_R(aco, azul):
 
 
 def brilho_de_face(m, valor=None):
-    """degrade medido na face do R e do segundo O (o original clareia a base dessas letras com uma luz so delas).
-    Le as propriedades `brilho_base` e `brilho_topo` (RGB linear) de cada objeto; `valor` e a saida da fusao aco -> azul."""
-    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); tc = no(nt, 'ShaderNodeTexCoord', -900, 1000); s = no(nt, 'ShaderNodeSeparateXYZ', -720, 1000); lig(nt, tc.outputs['Generated'], s.inputs[0])
-    a = no(nt, 'ShaderNodeAttribute', -720, 1180, attribute_type='OBJECT', attribute_name='brilho_base'); b = no(nt, 'ShaderNodeAttribute', -720, 1340, attribute_type='OBJECT', attribute_name='brilho_topo')
-    mx = no(nt, 'ShaderNodeMix', -480, 1100, data_type='RGBA'); lig(nt, s.outputs[1], mx.inputs[0]); lig(nt, a.outputs['Color'], mx.inputs[6]); lig(nt, b.outputs['Color'], mx.inputs[7]); lig(nt, mx.outputs[2], p.inputs['Emission Color'])
+    """luz medida na face das letras azuis: no original o M brilha no canto de cima, o segundo O e o R no canto de baixo a direita.
+    Le os quatro cantos de cada objeto (`brilho_be`, `brilho_bd`, `brilho_te`, `brilho_td`, RGB linear); `valor` = saida da fusao aco -> azul."""
+    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); lig(nt, _cantos(nt, 'brilho', -1300, 1000), p.inputs['Emission Color'])
     g = no(nt, 'ShaderNodeNewGeometry', -720, 820); sn = no(nt, 'ShaderNodeSeparateXYZ', -540, 820); lig(nt, g.outputs['Normal'], sn.inputs[0]); mr = no(nt, 'ShaderNodeMapRange', -360, 820, interpolation_type='SMOOTHSTEP'); lig(nt, sn.outputs[2], mr.inputs[0]); mr.inputs[1].default_value = .80; mr.inputs[2].default_value = .995
     lig(nt, mr.outputs[0] if valor is None else _conta(nt, 'MULTIPLY', mr.outputs[0], valor, -180, 820), p.inputs['Emission Strength'])
+
+
+def _cantos(nt, nome, x, y):
+    """cor que varia pela face, lida de quatro propriedades do objeto (nome_be, nome_bd, nome_te, nome_td)"""
+    tc = no(nt, 'ShaderNodeTexCoord', x, y); s = no(nt, 'ShaderNodeSeparateXYZ', x + 180, y); lig(nt, tc.outputs['Generated'], s.inputs[0]); a = {n: no(nt, 'ShaderNodeAttribute', x + 180, y + 160 + 160 * i, attribute_type='OBJECT', attribute_name=nome + '_' + n).outputs['Color'] for i, n in enumerate(('be', 'bd', 'te', 'td'))}
+    def mistura(f, u, v, dx, dy): mx = no(nt, 'ShaderNodeMix', x + dx, y + dy, data_type='RGBA'); lig(nt, f, mx.inputs[0]); lig(nt, u, mx.inputs[6]); lig(nt, v, mx.inputs[7]); return mx.outputs[2]
+    return mistura(s.outputs[1], mistura(s.outputs[0], a['be'], a['bd'], 400, 100), mistura(s.outputs[0], a['te'], a['td'], 400, 300), 620, 100)
+
+
+def ganho_da_face(m):
+    """acerto fino da claridade de cada letra de aco na marca pronta: propriedades `ganho_*` do objeto; entra junto com as laterais medidas"""
+    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); topo = next(n for n in nt.nodes if n.type == 'MATH' and n.operation == 'GREATER_THAN' and abs(n.inputs[1].default_value - .7) < 1e-4).outputs[0]; g = _cantos(nt, 'ganho', -900, 2900)
+    w = no(nt, 'ShaderNodeMix', -40, 2900, data_type='RGBA'); lig(nt, _conta(nt, 'MULTIPLY', topo, _animado(nt, 'GANHO_DA_FACE', PAREDES, -400, 2700), -200, 2760), w.inputs[0]); w.inputs[6].default_value = (1, 1, 1, 1); lig(nt, g, w.inputs[7]); mu = no(nt, 'ShaderNodeMix', 160, 2900, data_type='RGBA', blend_type='MULTIPLY'); mu.inputs[0].default_value = 1.; b = p.inputs['Base Color']
+    if b.is_linked: lig(nt, b.links[0].from_socket, mu.inputs[6])
+    else: mu.inputs[6].default_value = b.default_value
+    lig(nt, w.outputs[2], mu.inputs[7]); lig(nt, mu.outputs[2], b)
+
+
+def escovado(m, forca, escala=(.55, 15., .55)):
+    """marcas de lixa em varias larguras nas faces de frente: clareiam e escurecem o metal em torno da mesma media (a cor medida nao muda)"""
+    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); topo = next(n for n in nt.nodes if n.type == 'MATH' and n.operation == 'GREATER_THAN' and abs(n.inputs[1].default_value - .7) < 1e-4).outputs[0]
+    tc = no(nt, 'ShaderNodeTexCoord', -900, 2300); mp = no(nt, 'ShaderNodeMapping', -720, 2300); mp.inputs['Scale'].default_value = escala; lig(nt, tc.outputs['Object'], mp.inputs[0]); n = no(nt, 'ShaderNodeTexNoise', -540, 2300, noise_dimensions='3D')
+    for k, v in (('Scale', 1.), ('Detail', 6.), ('Roughness', .68)): n.inputs[k].default_value = v
+    lig(nt, mp.outputs[0], n.inputs['Vector']); f = _conta(nt, 'ADD', _conta(nt, 'MULTIPLY', _conta(nt, 'MULTIPLY', _conta(nt, 'SUBTRACT', n.outputs[0], .5, -360, 2300), 2. * forca, -200, 2300), topo, -40, 2300), 1., 120, 2300); c = no(nt, 'ShaderNodeCombineColor', 280, 2300); [lig(nt, f, c.inputs[i]) for i in range(3)]
+    mu = no(nt, 'ShaderNodeMix', 460, 2300, data_type='RGBA', blend_type='MULTIPLY'); mu.label = mu.name = 'ESCOVADO'; mu.inputs[0].default_value = 1.; mu.clamp_result = False; b = p.inputs['Base Color']
+    if b.is_linked: lig(nt, b.links[0].from_socket, mu.inputs[6])
+    else: mu.inputs[6].default_value = b.default_value
+    lig(nt, c.outputs[0], mu.inputs[7]); lig(nt, mu.outputs[2], b)
+
+
+DESBOTA = ((238, 304), (2.30, 1.98, .92), (1.42, 1.34, .96))      # quadros; quanto cada canal da cor muda no fim; idem para a luz da face
+
+
+def desbota(m):
+    """no original o azul de MOTOR perde saturacao em linha reta durante a sustentacao (quadros 240 a 304): vermelho e verde sobem, azul cai um pouco"""
+    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); (a, b), cor, luz = DESBOTA; t = _animado(nt, 'DESBOTA', [(int(round(a + (b - a) * i / 6.)), i / 6.) for i in range(7)], 60, 1700)
+    for i, (entrada, ganho) in enumerate((('Base Color', cor), ('Emission Color', luz))):
+        g = no(nt, 'ShaderNodeMix', 260, 1700 + 240 * i, data_type='RGBA'); lig(nt, t, g.inputs[0]); g.inputs[6].default_value = (1, 1, 1, 1); g.inputs[7].default_value = (*ganho, 1); g.clamp_result = False
+        mu = no(nt, 'ShaderNodeMix', 460, 1700 + 240 * i, data_type='RGBA', blend_type='MULTIPLY'); mu.label = 'DESBOTA'; mu.inputs[0].default_value = 1.; lig(nt, p.inputs[entrada].links[0].from_socket, mu.inputs[6]); lig(nt, g.outputs[2], mu.inputs[7]); lig(nt, mu.outputs[2], p.inputs[entrada])

@@ -15,14 +15,14 @@ LETRAS9 = ['V', 'A1', 'N', 'G', 'U', 'A2', 'R', 'D', 'A3']
 GLIFO = {'V': 'V', 'A1': 'A', 'N': 'N', 'G': 'G', 'U': 'U', 'A2': 'A', 'R': 'R', 'D': 'D', 'A3': 'A', 'M': 'M', 'O1': 'O', 'T': 'T', 'O2': 'O', 'R2': 'R'}
 NOME = {'V': '01_V', 'A1': '02_A', 'N': '03_N', 'G': '04_G', 'U': '05_U', 'A2': '06_A', 'R': '07_R', 'D': '08_D', 'A3': '09_A',
         'M': '10_M', 'O1': '11_O', 'T': '12_T', 'O2': '13_O', 'R2': '14_R'}
-CILINDROS = ['G', 'U', 'A2', 'R']           # so a fileira GUAR tem biela e virabrequim no original
+CILINDROS = ['G', 'U', 'A2', 'R']           # so a fileira GUAR tem pino de pistao; a biela que aparece no original e a do G
 PROF = 0.491                                 # espessura das letras prontas (medida no video)
 CHANFRO = 0.0081                             # chanfro frontal medido
 CHANFRO_LETRA = 0.0155                       # letras finais (aco e azul): chanfro de 45 graus, largura medida nos quadros 152 a 300
 
 # troca pistao -> letra: cada peca troca no quadro em que esta encoberta por outra peca ou pelo fogo (como em 2004)
 TROCA = {'V': 135, 'A1': 135, 'N': 141, 'U': 135, 'G': 140, 'A2': 140, 'D': 140, 'A3': 147, 'R': 148}
-FIM_MECANICA = 137                           # virabrequim e bielas saem de cena (a biela do U sai junto com o pistao, no 135)
+FIM_MECANICA = 137                           # virabrequim e biela saem de cena, encobertos pela explosao
 PMS = {'G': 93, 'R': 123, 'G2': 133, 'R2': 163}   # quadro em que o pistao chega ao topo: e ali que cada explosao comeca
 R_AZUL = (175.0, 184.0)                      # R de aco -> R azul (fusao medida)
 MOTO_ENTRA = 188
@@ -65,8 +65,8 @@ def para_referencia(x, y, altura=720):
     k = altura / 720.; return (x / k - 640.) * D['optica']['FX'] / D['optica']['FY'] + D['optica']['CX'], y / k + (D['optica']['CY'] - 360.)
 
 # ---- mecanica
-VB = D['virabrequim']; PT = D['pistoes']
-RAIO, F0, PERIODO, EIXO_Y, EIXO_Z = VB['raio'], VB['f0'], VB['periodo'], VB['eixo_y'], VB['eixo_z']
+VB = D['virabrequim']; PT = D['pistoes']; BI = D['biela']; CURSO = D['curso']
+F0, PERIODO, EIXO_Y, EIXO_Z = VB['f0'], VB['periodo'], VB['eixo_y'], VB['eixo_z']
 PINO = PT['pino_abaixo_coroa']
 
 
@@ -74,24 +74,26 @@ def z_pistao(k, f):
     return float(np.interp(f, np.arange(1, QUADROS + 1), PT['z_coroa'][k]))
 
 
-def amplitude(f):
-    """fracao do curso que resta (a mecanica para aos poucos entre 113 e 212)"""
-    z = np.abs(np.array(PT['z_coroa']['G'])); return z
+def curso(f):
+    """fracao do curso: inteiro ate o quadro 110 e dai cai em linha reta ate parar no 212 (medido nas nove letras)"""
+    return float(np.clip((CURSO['termina'] - f) / (CURSO['termina'] - CURSO['para_de_cheio']), 0, 1))
 
 
 def teta(f):
-    """giro do virabrequim em radianos (horario visto pela camera)"""
+    """giro do virabrequim em radianos (horario visto pela camera): 18 graus por quadro"""
     return 2 * np.pi * (f - F0) / PERIODO
 
 
-def munhao(k, f):
-    """centro do munhao da biela do cilindro k: (y, z)"""
-    a = teta(f) + np.radians(VB['fase_graus'][k]); return np.array([EIXO_Y - RAIO * np.sin(a), EIXO_Z + RAIO * np.cos(a)])
+def _vaivem(x):
+    """balanco da biela: chaves 0, +1, 0, -1 a cada 5 quadros ligadas pela curva Catmull-Rom, a padrao dos programas 3D da epoca (x = quadros desde o ponto mais alto)"""
+    x = x / BI['chaves_a_cada']; i = int(np.floor(x)); t = x - i; a, b, c, d = [(0., 1., 0., -1.)[(i + j) % 4] for j in (-1, 0, 1, 2)]
+    return .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3)
 
 
-def biela(k, f):
-    """centro da cabeca, angulo em torno de X e comprimento ate o pino do pistao"""
-    c = munhao(k, f); p = np.array([PT['pino_y'], z_pistao(k, f) - PINO]); d = p - c; return c, np.arctan2(-d[0], d[1]), float(np.hypot(*d))
+def biela(f):
+    """biela rigida presa ao pino do pistao do G (a unica que aparece em 2004): centro do olhal (y, z) e giro em torno de X"""
+    a = np.radians(BI['balanco_graus']) * curso(f) * _vaivem(f - F0); L = BI['comprimento']
+    return np.array([PT['pino_y'] - L * np.sin(a), z_pistao('G', f) - PINO - L * np.cos(a)]), -a
 
 
 def dx_moto(f):
@@ -105,5 +107,4 @@ def inclina_moto(f):
 
 
 if __name__ == '__main__':
-    L = {k: [biela(k, f)[2] for f in range(3, 147)] for k in CILINDROS}
-    print('campo vertical %.3f graus' % CAMPO_V); print({k: (round(min(v), 3), round(max(v), 3), round(float(np.mean(v)), 3)) for k, v in L.items()})
+    print('campo vertical %.3f graus' % CAMPO_V); print('olhal da biela:', [np.round(biela(f)[0], 3).tolist() for f in (28, 33, 38, 43)])

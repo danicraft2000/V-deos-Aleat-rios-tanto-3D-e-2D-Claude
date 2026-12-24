@@ -204,10 +204,10 @@ class Filamentos:
     """tres camadas da foto, cada uma arrastada por ate VIDA quadros e trocada quando esta invisivel (assim o detalhe nunca borra)"""
     VIDA = 24
 
-    def __init__(s, fl, px_por_unidade=520, foto_por_unidade=330., forca=.18, semente=3):
+    def __init__(s, fl, px_por_unidade=1040, foto_por_unidade=330., forca=.36, fino=(2.7, .45), semente=3):
         import cv2
         s.foto = _filamentos()
-        s.fl, s.e, s.forca = fl, foto_por_unidade, forca; s.w, s.h = int(fl.n[0] * fl.dx * px_por_unidade), int(fl.n[1] * fl.dx * px_por_unidade); s.D = [np.zeros((2, fl.n[1], fl.n[0]), np.float32) for _ in range(3)]; s.rng = np.random.RandomState(semente); s.o = [s.rng.uniform(0, 600, 2) for _ in range(3)]; s.idade = [0, s.VIDA // 3, 2 * s.VIDA // 3]
+        s.fl, s.e, s.forca, s.fino = fl, foto_por_unidade, forca, fino; s.w, s.h = int(fl.n[0] * fl.dx * px_por_unidade), int(fl.n[1] * fl.dx * px_por_unidade); s.D = [np.zeros((2, fl.n[1], fl.n[0]), np.float32) for _ in range(3)]; s.rng = np.random.RandomState(semente); s.o = [s.rng.uniform(0, 600, 2) for _ in range(3)]; s.idade = [0, s.VIDA // 3, 2 * s.VIDA // 3]
         s.X, s.Y = np.meshgrid(np.arange(fl.n[0], dtype=np.float32), np.arange(fl.n[1], dtype=np.float32))
 
     def passo(s, dt, vento):
@@ -220,13 +220,15 @@ class Filamentos:
         """mapa multiplicador (media ~1), com a linha 0 na base"""
         import cv2
         espelho = lambda c, n: (n - 3 - np.abs(np.mod(c, 2 * (n - 5)) - (n - 5))).astype(np.float32)      # a foto se repete espelhada, sem emenda
-        tot = 0.; soma = 0.; X, Y = np.meshgrid((np.arange(s.w) + .5) / s.w * s.fl.n[0] * s.fl.dx, (np.arange(s.h) + .5) / s.h * s.fl.n[1] * s.fl.dx)
+        ler = lambda x, y, e, o: cv2.remap(s.foto, espelho(x * e + o[0], s.foto.shape[1]), espelho(y * e + o[1], s.foto.shape[0]), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101)
+        tot = 0.; soma = 0.; X, Y = [a.astype(np.float32) for a in np.meshgrid((np.arange(s.w) + .5) / s.w * s.fl.n[0] * s.fl.dx, (np.arange(s.h) + .5) / s.h * s.fl.n[1] * s.fl.dx)]; vezes, peso = s.fino
         for i in range(3):
             w = np.sin(np.pi * (s.idade[i] + .5) / s.VIDA) ** 2; d = [cv2.resize(cv2.GaussianBlur(s.D[i][j], (0, 0), .050 / s.fl.dx), (s.w, s.h), interpolation=cv2.INTER_CUBIC) for j in range(2)]
-            tot = tot + w * cv2.remap(s.foto, espelho((X + d[0]) * s.e + s.o[i][0], s.foto.shape[1]), espelho((Y + d[1]) * s.e + s.o[i][1], s.foto.shape[0]), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101); soma += w * w
+            tot = tot + np.float32(w) * ler(X + d[0], Y + d[1], s.e, s.o[i]); soma += w * w
+            if s.w > 1500: tot = tot + np.float32(w * peso) * ler(X + d[0], Y + d[1], s.e * vezes, s.o[i][::-1] * 1.7); soma += (w * peso) ** 2      # o mesmo desenho em escala menor: fios de 2 a 4 pixels em 4K
             s.idade[i] += 1
             if s.idade[i] >= s.VIDA: s.idade[i] = 0; s.D[i][:] = 0; s.o[i] = s.rng.uniform(0, 600, 2)
-        return np.clip(np.exp(s.forca * np.clip(tot / np.sqrt(soma), -2.6, 2.6) - .5 * s.forca ** 2), .12, 4.)
+        return np.clip(np.exp(s.forca * np.clip(tot / np.float32(np.sqrt(soma)), -2.6, 2.6) - .5 * s.forca ** 2), .12, 4.)
 
     @staticmethod
     def gravar(m, destino, amarelo, azul):
@@ -281,12 +283,12 @@ def casar(alvo, sim, w, dx, voltas=5):
 def logo(esc=1., pasta=None, fim=303, ini=177):
     dx = .0095 / esc; n = [fft.next_fast_len(int(round(a / dx)), real=True) for a in (3.80, 2.90, .46)]; fl = Fluido((.0, -.80, -.42), n, dx, 5, laje=True); u = (np.arange(n[2]) + .5) / n[2]; fl.janela = (np.sin(np.pi * u) ** .8).astype(np.float32)
     import cv2
-    os.makedirs(CACHE, exist_ok=True); vdb = None if pasta else openvdb(); subs = 3; t0 = time.time(); R = _mascara(fl, ['R'], 0., .050); M = None; fios = Filamentos(fl, 260 if pasta else 520); X, Y0 = np.meshgrid(fl.X[0], fl.X[1], indexing='ij'); energia = {}; guia = guia_f = 1.
+    os.makedirs(CACHE, exist_ok=True); vdb = None if pasta else openvdb(); subs = 3; t0 = time.time(); R = _mascara(fl, ['R'], 0., .050); M = None; fios = Filamentos(fl, 260 if pasta else 1040); X, Y0 = np.meshgrid(fl.X[0], fl.X[1], indexing='ij'); energia = {}; guia = guia_f = 1.
     cheia = float(fl.janela.sum()) * dx; medido = Medido(fl); vida = np.linspace(0, 1, 256); nasce = lambda C: np.interp(C, emissao(vida), vida); amplia = lambda a, m: cv2.resize(a.T.astype(np.float32), (m.shape[1], m.shape[0]), interpolation=cv2.INTER_CUBIC)      # nasce = inverso de emissao()
     for f in range(ini, fim + 1):
         g = lambda *p: float(np.interp(f, [a for a, _ in p], [b for _, b in p])); d = B.dx_moto(f)
         # a) hipotese do 16:9 (so vale fora do quadro 4:3): brasa atras do R e massa de fogo que acompanha a entrada de M O T O
-        halo = g((183, 0.), (187, .25), (194, .40), (198, .60), (229, .70), (241, .50)); xe = .632 + d - .13; xd = max(g((214, 3.42), (229, 3.25), (243, 2.78)), 2.283 + d + .30); massa = g((190, 0.), (195, .8), (199, 1.)); S = R * halo
+        halo = g((183, 0.), (187, .25), (194, .40), (198, .60), (229, .70), (241, .50)); xe = .632 + d - .13; xd = max(g((214, 3.42), (222, 3.12), (229, 2.88), (236, 2.78)), 2.283 + d + .30); massa = g((190, 0.), (195, .8), (199, 1.)); S = R * halo
         if massa > 0:
             alt = g((195, .24), (203, .30), (212, .37), (231, .37), (241, .35), (303, .35)); yc = g((195, .36), (212, .29), (232, .28), (241, .26)); alt = alt * (.86 + g((200, .25), (214, .36), (229, .30), (241, .10)) * B.suave(X, .9, 2.7)); E = _elipse(fl, xe, max(xd, xe + .5), yc - alt, yc + alt, p=2.4, borda=g((229, .36), (242, .46)))
             quente = 1 - g((205, .10), (214, .30), (303, .30)) * B.suave(X, 1.75, 2.45)
@@ -294,7 +296,7 @@ def logo(esc=1., pasta=None, fim=303, ini=177):
             S = np.maximum(S, np.maximum(E * quente, M * .9 * quente) * massa)
         # b) dentro do 4:3 a chama nasce onde nascia no original (mapa medido, 1,5 quadro adiantado porque ela leva um tempo para crescer);
         #    logo a direita da borda ela continua com o valor da borda e some aos poucos
-        fora = B.suave(X, 2.75, 2.85) * (1 - B.suave(X, g((188, 2.84), (196, 2.90), (203, 3.05)), g((188, 2.96), (196, 3.10), (203, 3.50)))); peso = g((181, 0.), (186, 1.)); sj = int(fl.fase / dx); lento = g((206, 1.), (222, .40))      # medido no video: depois da entrada a chama sobe devagar (~0,2 unidade por segundo)
+        fora = B.suave(X, 2.75, 2.85) * (1 - B.suave(X, g((188, 2.84), (196, 2.90), (203, 3.05), (214, 3.05), (226, 2.86)), g((188, 2.96), (196, 3.10), (203, 3.50), (214, 3.50), (226, 2.98)))); peso = g((181, 0.), (186, 1.)); sj = int(fl.fase / dx); lento = g((206, 1.), (222, .40))      # medido no video: depois da entrada a chama sobe devagar (~0,2 unidade por segundo)
         Ef, _, Es, vi = medido(f + 1.5, *[.040 * np.roll(fl.ruido[..., k], sj, 1) for k in (n[2] // 4, n[2] // 2)]); ve = np.maximum(B.suave(vi, .3, .9), fora); S = S * (1 - peso * ve) + peso * ve * np.minimum(nasce(Ef / (cheia * FORCA_CHAMA)) * 1.12, 1.); fonte = np.repeat(S[..., None], n[2], 2).astype(np.float32)
         fumo = peso * ve * np.where(Es > .004, .10 + np.minimum(Es / (cheia * FORCA_FUMACA), 2.2) / 1.45, 0.)
         p = dict(taxa=g((177, 6.5), (200, 5.0), (229, 5.0), (241, 4.2)), tau=g((177, .14), (229, .18), (243, .27)), gera=.5, empuxo=g((177, 5.), (200, 4.), (229, 4.), (240, 8.)), expansao=g((177, 2.), (196, 7.), (229, 7.), (241, 2.5)), turb=g((177, 7.), (200, 11.), (229, 11.), (244, 11.)), eps=.18, sobe=g((177, 1.2), (206, 1.2), (222, .5)), contraste=g((177, .6), (200, .50), (230, .42), (242, .48)), vento=.25, jato=g((190, 0.), (196, -3.4), (206, -3.0), (213, -1.8), (228, -.9), (240, 0.)), pega=g((190, 0.), (195, 14.), (228, 9.), (240, 0.)), fumo=fumo, pf=12. * peso / lento, roi=.25 - .19 * peso)
@@ -308,7 +310,7 @@ def logo(esc=1., pasta=None, fim=303, ini=177):
         falta = gaussian_filter(np.clip(Ef - _visto(es * mf, dx), 0, 1.5) * w, .031 / dx).astype(np.float32); C = C + falta[..., None] / (cheia * FORCA_CHAMA) * np.clip(1 + .9 * np.roll(fl.ruido, sj, 1), 0, 2); es = es + falta      # brilho macio onde a simulacao ficou sem chama
         su = (fiapos(Q) * fl.janela).sum(2) * dx * FORCA_FUMACA; q = casar(Es, su, w, dx, 3); guia_f = q if np.isscalar(guia_f) else (1 - novo) * guia_f + novo * q; su = su * guia_f; some = ((es + su) / (es + su + .006)).astype(np.float32); C = C * some[..., None]; gf = (guia_f * some)[..., None].astype(np.float32); es, su = es * some, su * some      # fogo quase nulo some em rampa suave: a lei de transparencia e muito sensivel perto do zero
         qf = qf * w + (1 - w) * .40 * B.suave(es, .8, 3.5); vd = lambda a: LARANJA[1] * (1 - a) + AMARELO[1] * a; q = 1 + (np.clip((bo(Ef * vd(qf) + Es * FUMACA_MARCA[1]) + .01) / (bo(es * mf * vd(qf) + su * FUMACA_MARCA[1]) + .01), .5, 2.) - 1) * w; qf = np.clip((vd(qf) * q - LARANJA[1]) / (AMARELO[1] - LARANJA[1]), 0, 1)
-        brilho = np.maximum(amplia(es, m), 0) * m; k = .05 * m.shape[1] / (n[0] * dx); rel = np.clip(brilho / (cv2.GaussianBlur(brilho, (0, 0), k) + .02), 0, 2.5); am = np.clip(np.clip(amplia(qf, m), 0, 1) * (.80 + .20 * rel), 0, 1)      # dentro do miolo, os filamentos mais quentes puxam um pouco mais para o amarelo
+        brilho = np.maximum(amplia(es, m), 0) * m; k = .05 * m.shape[1] / (n[0] * dx); r_ = max(int(k / 12), 1); fundo = cv2.GaussianBlur(cv2.resize(brilho, None, fx=1 / r_, fy=1 / r_, interpolation=cv2.INTER_AREA), (0, 0), k / r_); fundo = cv2.resize(fundo, (m.shape[1], m.shape[0]), interpolation=cv2.INTER_LINEAR); rel = np.clip(brilho / (fundo + .02), 0, 2.5); am = np.clip(np.clip(amplia(qf, m), 0, 1) * (.45 + .55 * rel), 0, 1)      # dentro do miolo, os filamentos mais quentes puxam para o amarelo e os mais frios para o laranja (media igual)
         az = azul(brilho * (1 - am), brilho * am) / np.maximum(brilho, .01)
         energia[f] = float((1 - np.exp(-es)).sum() * dx ** 2)
         if f < 178 or f < ini + 12 and ini > 177: continue

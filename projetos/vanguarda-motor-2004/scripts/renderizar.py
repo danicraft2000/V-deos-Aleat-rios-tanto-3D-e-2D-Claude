@@ -62,6 +62,9 @@ def apagar_fogo(sc):
         if n.name.startswith('FORCA_'): n.outputs[0].default_value = 0.
 
 
+F_MARCA = 178      # o fogo da marca comeca aqui
+
+
 def preto(f): return f < B.PRETO_INICIO or f >= B.PRETO_FIM
 
 
@@ -70,17 +73,18 @@ def gravar_preto(destino, tamanho):
 
 
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(); a.add_argument('--saida'); a.add_argument('--tamanho', default='1280x720'); a.add_argument('--quadros', default='1-313'); a.add_argument('--amostras', type=int, default=8); a.add_argument('--nucleos', type=int, default=0); a.add_argument('--parte', default='0/1'); a.add_argument('--salvar', action='store_true'); a.add_argument('--sem-lente', action='store_true'); a.add_argument('--gpu', action='store_true'); a.add_argument('--sem-fogo', action='store_true'); a.add_argument('--fogo-leve', action='store_true')
+    a = argparse.ArgumentParser(); a.add_argument('--saida'); a.add_argument('--tamanho', default='1280x720'); a.add_argument('--quadros', default='1-313'); a.add_argument('--amostras', type=int, default=8); a.add_argument('--nucleos', type=int, default=0); a.add_argument('--parte', default='0/1'); a.add_argument('--salvar', action='store_true'); a.add_argument('--cores-2004', action='store_true', help='sem a curva de cinema: cores como no video, para comparar'); a.add_argument('--sem-lente', action='store_true'); a.add_argument('--gpu', action='store_true'); a.add_argument('--sem-fogo', action='store_true'); a.add_argument('--fogo-leve', action='store_true')
     p = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else None); sc, C, o = construir(p.fogo_leve)
     if p.salvar:
         d = os.path.join(B.RAIZ, 'blend', 'vanguarda_motor_2004.blend'); os.makedirs(os.path.dirname(d), exist_ok=True); sc.render.filepath = '//../quadros/4k/q####.png'; sc.frame_set(260); bpy.ops.wm.save_as_mainfile(filepath=d, compress=True); bpy.ops.file.make_paths_relative(); bpy.ops.wm.save_mainfile(); print('gravado', d, os.path.getsize(d))
     if p.saida:
         T = tuple(int(x) for x in p.tamanho.split('x')); configurar(sc, T, p.amostras, p.nucleos); p.gpu and placa(sc); os.makedirs(p.saida, exist_ok=True); i, n = [int(x) for x in p.parte.split('/')]; q = [f for k, f in enumerate(lista(p.quadros)) if k % n == i]; t0 = time.time(); feitos = 0
+        if p.cores_2004: sc.compositing_node_group.nodes['ACABAMENTO'].inputs[0].default_value = 0.
         if p.sem_lente: sc.camera.data.dof.use_dof = False; sc.render.use_motion_blur = False
         if p.sem_fogo: apagar_fogo(sc)
         for f in q:
             d = os.path.abspath(os.path.join(p.saida, 'q%04d.png' % f)); tmp = d[:-4] + '_parcial.png'
             if os.path.exists(d): continue
             if preto(f): gravar_preto(tmp, T)
-            else: sc.view_layers['FOGO'].use = not p.sem_fogo and (93 <= f <= 108 or 123 <= f <= 148 or 163 <= f < B.PRETO_FIM); sc.cycles.samples = amostras(f, p.amostras); sc.cycles.seed = min(f, 246); sc.frame_set(f); sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
+            else: sc.view_layers['FOGO'].use = not p.sem_fogo and (93 <= f <= 108 or 123 <= f <= 148 or 163 <= f < B.PRETO_FIM); sc.view_layers['DETALHE'].use = not p.sem_fogo and F_MARCA <= f < B.PRETO_FIM; sc.cycles.samples = amostras(f, p.amostras); sc.cycles.seed = min(f, 246); sc.frame_set(f); sc.render.filepath = tmp; bpy.ops.render.render(write_still=True)
             os.replace(tmp, d); feitos += 1; print('QUADRO %d  %.1f s/quadro' % (f, (time.time() - t0) / feitos), flush=True)
