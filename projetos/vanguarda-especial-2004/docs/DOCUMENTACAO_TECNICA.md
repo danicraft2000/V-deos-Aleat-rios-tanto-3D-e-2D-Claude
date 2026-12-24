@@ -131,7 +131,30 @@ python scripts/montar_cena.py                                              # ble
 
 Com o Blender instalado, sem o módulo `bpy`: `blender -b -P scripts/renderizar.py -- --largura 1920`.
 
-## 11. Arquivos
+## 11. Comparação com o original
+
+Cada quadro novo foi comparado com o quadro de mesmo número do vídeo de 2004, na faixa 4:3, depois de levar o preto e o branco da captura a 0 e 1. O erro é a diferença média de cor, numa escala de 0 a 255. A segunda coluna olha só o que segue o original (metal da abertura, laterais, fundo e raios); a terceira inclui as letras brancas e o ouro, que mudaram a pedido do cliente.
+
+| Trecho | Partes que seguem o original | Quadro todo |
+|---|---|---|
+| 0–107, abertura | 6,4 | 6,4 |
+| 109–133, as laterais acendem | 5,6 | 6,9 |
+| 134–171, passagem para a frente | 8,7 | 23,7 |
+| 172–240, afastamento | 10,5 | 30,1 |
+| 241–292, clarão | 9,4 | 22,1 |
+| 293–359, composição final | 7,7 | 22,1 |
+
+Parte desse erro vem da própria captura, que é borrada e tem ruído: borrar os quadros novos do mesmo jeito já o reduz em cerca de 13%.
+
+**O que não é igual ao original:**
+
+- o branco de VANGUARDA e o ouro de ESPECIAL, por pedido do cliente;
+- o contraste: a captura tem preto e branco desbotados, e a versão nova usa a faixa inteira;
+- perto do quadro 160, o fundo atrás do R e do D é mais vermelho no original;
+- entre 120 e 128, a metade de cima do quadrado amarelo sai um pouco mais laranja;
+- alguns fios de luz nas quinas têm intensidade um pouco diferente.
+
+## 12. Arquivos
 
 | Arquivo | Conteúdo |
 |---|---|
