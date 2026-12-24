@@ -66,7 +66,7 @@ As luzes foram recuperadas do vídeo (`dados/luzes.json`): 33 atrás do letreiro
 2. o mapa da esfera (`texturas/esfera_branco.exr`) põe o degradê claro-escuro e os dois pontos de brilho dela, na direção que cada ponto da letra reflete;
 3. o branco satura aos poucos, sem estourar.
 
-No original, o véu laranja do clarão tingia as letras de rosa. Sobre o branco ele passa com 30% da força no clarão e 14% na composição final. O D e o último A, que se apagam no clarão, voltam ao metal de 2004 entre os quadros 242 e 256; assim a silhueta do D no fim fica como no original.
+No original, o véu laranja do clarão tingia as letras de rosa. Sobre o branco ele passa com 32% da força no começo do clarão, 20% no fim dele e 12% na composição final. O D e o último A, que se apagam no clarão, voltam ao metal de 2004 entre os quadros 242 e 256; assim a silhueta do D no fim fica como no original.
 
 **Ouro cromado (ESPECIAL e o último A).** Também pedido do cliente, medido na esfera de ouro de referência:
 

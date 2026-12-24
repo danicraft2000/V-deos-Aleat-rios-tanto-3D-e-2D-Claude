@@ -6,7 +6,7 @@ Horários de Brasília.
 
 - VANGUARDA em **branco acetinado** e ESPECIAL, com o último A, em **ouro cromado**, medidos nas duas esferas de referência que o cliente enviou. Antes eram o metal claro e o ouro fosco do vídeo original.
 - As luzes medidas em 2004 continuam: o brilho corre pelas letras nos mesmos momentos. A abertura (quadros 0 a 107) não mudou nada.
-- O véu laranja do clarão quase não tinge mais o branco (30% da força no clarão, 14% no fim).
+- O véu laranja do clarão quase não tinge mais o branco (20 a 32% da força no clarão, 12% no fim).
 - Novos arquivos: `dados/acabamentos.json`, `texturas/esfera_branco.exr`, `texturas/esfera_ouro.exr`, `scripts/extrair_acabamentos.py` e `scripts/testar_acabamentos.py`. Saiu `texturas/reflexo_ouro.exr`, que não é mais usado.
 - `renderizar.py`: o ouro usa o triplo de amostras. O padrão de amostragem passou a ser o Sobol fixo: no automático, o contorno das letras brancas saía serrilhado no primeiro quadro com ouro de cada processo.
 

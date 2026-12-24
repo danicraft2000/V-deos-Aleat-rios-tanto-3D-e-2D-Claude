@@ -20,6 +20,6 @@ Atualizado em 24/12/2026, 0h20 (horário de Brasília).
 ## Como retomar
 
 1. Leia [AGENTS.md](AGENTS.md) e [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md).
-2. `python scripts/renderizar.py --largura 3840 --amostras 8 --processos 4` continua o render: os quadros prontos em `quadros/3840` são pulados. A pasta `quadros/` não vai para o repositório; numa máquina nova o render recomeça do zero (cerca de 5 horas em 4 núcleos).
+2. `python scripts/renderizar.py --largura 3840 --amostras 8 --processos 4 --quadros 0:262` e depois `--processos 2 --fios 2 --quadros 262:361` (o ouro usa mais memória) continuam o render: os quadros prontos em `quadros/3840` são pulados. A pasta `quadros/` não vai para o repositório; numa máquina nova o render recomeça do zero (cerca de 5 horas em 4 núcleos).
 3. `python scripts/codificar.py quadros/3840 --audio VIDEO_ORIGINAL.mp4` gera e confere os vídeos em `entregas/`.
 4. As fontes e o vídeo original ficam só com o cliente, porque o repositório é público. `scripts/extrair_contornos.py` refaz o desenho das letras a partir das fontes; as correções de A, V e N estão em `dados/contornos.json`.

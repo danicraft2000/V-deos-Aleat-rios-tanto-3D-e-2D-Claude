@@ -45,7 +45,7 @@ python scripts/testar_acabamentos.py                                       # pro
 ```
 
 - `renderizar.py` pula os quadros prontos. Para refazer um trecho, apague só os PNG dele. Depois de mudar `dados/` ou `scripts/`, os quadros antigos não valem mais para os trechos afetados.
-- Cada processo em 4K usa cerca de 2 GB de memória.
+- Memória de cada processo em 4K: cerca de 2 GB até o quadro 261 e até 5 GB do 262 em diante, quando entra o ouro. Em 16 GB, use 4 processos com `--quadros 0:262` e depois 2 com `--quadros 262:361 --fios 2`. Processo morto com código −9 é falta de memória.
 - Durante um render longo, trabalhe numa cópia de `scripts/`, `dados/` e `texturas/`: os processos leem esses arquivos quando reiniciam.
 
 ## Antes de dar por pronto
