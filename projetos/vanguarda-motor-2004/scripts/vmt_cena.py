@@ -78,7 +78,9 @@ def montar(mats):
     for k, cantos in BRILHO_AZUL.items():
         for n, v in zip(('be', 'bd', 'te', 'td'), cantos): obj['L_' + k]['brilho_' + n] = v
     # ---- mecanica
-    vb = G.virabrequim(C['04_MECANICA'], mats['virabrequim'], mats['munhao']); vb.location = (0, B.EIXO_Y, B.EIXO_Z); chaves(vb, 'rotation_euler', FR, [B.teta(f) for f in FR], 0); visivel(vb, 1, B.FIM_MECANICA); obj['VB'] = vb
+    frente, vb = G.virabrequim(C['04_MECANICA'], mats['virabrequim'], mats['munhao'])
+    for o in (frente, vb): o.location = (0, B.EIXO_Y, B.EIXO_Z); chaves(o, 'rotation_euler', FR, [B.teta(f) for f in FR], 0); visivel(o, 1, B.FIM_MECANICA)
+    chaves(frente, 'location', FR, [B.EIXO_Z + B.subida(f) for f in FR], 2); obj['VB'], obj['VB_F'] = vb, frente
     # em 2004 o olhal nao segue o circulo do virabrequim: a biela balanca presa ao pistao. O munhao do G acompanha o olhal (ate 0,05 da posicao na alma, encoberto pela propria biela)
     b = G.biela('BIELA_' + B.NOME['G'], C['04_MECANICA'], mats['biela'], mats['parafuso']); mu = G.munhao('MUNHAO_' + B.NOME['G'], C['04_MECANICA'], mats['munhao']); q = [B.biela(f) for f in FR]
     for o in (b, mu): o.location = (pos['G'][0], 0, 0); chaves(o, 'location', FR, [v[0][0] for v in q], 1); chaves(o, 'location', FR, [v[0][1] for v in q], 2); visivel(o, 1, B.FIM_MECANICA)

@@ -71,10 +71,12 @@ def fita(nt, direcao, x=0, y=0):
     n = no(nt, 'ShaderNodeGroup', x, y); n.node_tree = g; lig(nt, direcao, n.inputs[0]); return n
 
 
-def segundo_rebote(nt, fecho, cor, x=80, y=-420, ganho=(1., 1.), difuso=.5, reto=.0):
+def segundo_rebote(nt, fecho, cor, x=80, y=-420, ganho=(1., 1.), difuso=.5, reto=.0, soma=None):
     """reflexo dentro do reflexo: do segundo rebote em diante o metal devolve direto o estudio, sem a sombra das outras pecas.
     Equivale ao programa de 2004 (um rebote + mapa de ambiente): por isso o interior do pino e do G aparece claro no original.
-    `ganho` = (perto, longe): dentro da propria letra / vindo de outra peca; calibrado contra o video, por classe de peca."""
+    `ganho` = (perto, longe): dentro da propria letra / vindo de outra peca; calibrado contra o video, por classe de peca.
+    `reto` = quanto do reflexo segue direto ate o estudio, como se a outra peca nao estivesse la; `soma` = quanto da outra peca aparece por cima, como em um espelho
+    (padrao 1 - reto).  No original as luzes nao sao tapadas pelas pecas, e mesmo assim o metal espelha o vizinho: o eixo no colar, o pistao A no topo dos parafusos."""
     tc = no(nt, 'ShaderNodeTexCoord', x - 700, y); e = no(nt, 'ShaderNodeTexEnvironment', x - 520, y); e.image = imagem('estudio_motor.exr'); lig(nt, tc.outputs['Reflection'], e.inputs[0])
     d = no(nt, 'ShaderNodeTexEnvironment', x - 520, y - 260); d.image = imagem('estudio_difuso.exr'); lig(nt, tc.outputs['Reflection'], d.inputs[0])
     md = no(nt, 'ShaderNodeMix', x - 240, y - 60, data_type='RGBA'); md.inputs[0].default_value = difuso; lig(nt, e.outputs[0], md.inputs[6]); lig(nt, d.outputs[0], md.inputs[7])
@@ -87,14 +89,17 @@ def segundo_rebote(nt, fecho, cor, x=80, y=-420, ganho=(1., 1.), difuso=.5, reto
         iv = no(nt, 'ShaderNodeVectorMath', x - 700, y - 700, operation='SCALE'); iv.inputs[3].default_value = -1.; lig(nt, g.outputs['Incoming'], iv.inputs[0]); er = no(nt, 'ShaderNodeTexEnvironment', x - 520, y - 700); er.image = imagem('estudio_motor.exr'); lig(nt, iv.outputs[0], er.inputs[0])
         an = fita(nt, iv.outputs[0], x - 520, y - 1160); sobe = _conta(nt, 'MAXIMUM', sb.outputs[0], an.outputs['Onde'], x - 340, y - 1060); peso = _conta(nt, 'ADD', _conta(nt, 'MULTIPLY', sobe, 1. - reto, x - 340, y - 900), reto, x - 180, y - 900)      # os chanfros refletem o anel sem a sombra das letras vizinhas
         ea = no(nt, 'ShaderNodeMix', x - 180, y - 700, data_type='RGBA'); lig(nt, an.outputs['Onde'], ea.inputs[0]); lig(nt, er.outputs[0], ea.inputs[6]); lig(nt, an.outputs['Cor'], ea.inputs[7])
-        mr_ = no(nt, 'ShaderNodeMix', x + 20, y - 640, data_type='RGBA'); lig(nt, peso, mr_.inputs[0]); lig(nt, saida, mr_.inputs[6]); lig(nt, ea.outputs[2], mr_.inputs[7]); saida = mr_.outputs[2]
+        mr_ = no(nt, 'ShaderNodeMix', x + 20, y - 640, data_type='RGBA'); lig(nt, peso, mr_.inputs[0]); lig(nt, saida, mr_.inputs[6]); lig(nt, ea.outputs[2], mr_.inputs[7])
+        if soma is not None and soma > 1. - reto:
+            ex = no(nt, 'ShaderNodeMix', x + 20, y - 1000, data_type='RGBA', blend_type='ADD'); ex.clamp_result = False; lig(nt, _conta(nt, 'MULTIPLY', _conta(nt, 'SUBTRACT', 1., sobe, x - 180, y - 1300), soma - (1. - reto), x - 20, y - 1300), ex.inputs[0]); lig(nt, mr_.outputs[2], ex.inputs[6]); lig(nt, saida, ex.inputs[7]); saida = ex.outputs[2]
+        else: saida = mr_.outputs[2]
     lig(nt, saida, em.inputs[0]); lp = no(nt, 'ShaderNodeLightPath', x + 90, y + 760)
     mr = no(nt, 'ShaderNodeMapRange', x - 80, y - 260, interpolation_type='SMOOTHSTEP'); lig(nt, lp.outputs['Ray Length'], mr.inputs[0]); mr.inputs[1].default_value = .30; mr.inputs[2].default_value = .80; mr.inputs[3].default_value = ganho[0]; mr.inputs[4].default_value = ganho[1]
     cn = no(nt, 'ShaderNodeMapRange', x - 80, y - 520, interpolation_type='SMOOTHSTEP'); lig(nt, lp.outputs['Ray Length'], cn.inputs[0]); cn.inputs[1].default_value = .012; cn.inputs[2].default_value = .085; cn.inputs[3].default_value = .30; cn.inputs[4].default_value = 1.; gm = no(nt, 'ShaderNodeMix', x + 90, y - 460, data_type='FLOAT'); lig(nt, sobe, gm.inputs[0]); lig(nt, _conta(nt, 'MULTIPLY', mr.outputs[0], cn.outputs[0], x + 90, y - 300), gm.inputs[2]); gm.inputs[3].default_value = 1.; lig(nt, gm.outputs[0], em.inputs[1])      # canaletas continuam escuras
     mx = no(nt, 'ShaderNodeMixShader', x + 280, y + 420); lig(nt, _conta(nt, 'GREATER_THAN', lp.outputs['Ray Depth'], .5, x + 280, y + 760), mx.inputs[0]); lig(nt, fecho, mx.inputs[1]); lig(nt, em.outputs[0], mx.inputs[2]); return mx.outputs[0]
 
 
-def metal(nome, cor, aspereza, passo_topo=240., passo_lado=260., risco=.06, relevo=.10, mancha=.05, cor_lado=None, asp_lado=None, verniz=0., ganho=(1., 1.), reto=0.):
+def metal(nome, cor, aspereza, passo_topo=240., passo_lado=260., risco=.06, relevo=.10, mancha=.05, cor_lado=None, asp_lado=None, verniz=0., ganho=(1., 1.), reto=0., soma=None):
     m = mat(nome); nt = m.node_tree; r, manchas, topo = _usinagem(nt, passo_topo, passo_lado)
     p = no(nt, 'ShaderNodeBsdfPrincipled', 0, 0); o = no(nt, 'ShaderNodeOutputMaterial', 640, 0); p.inputs['Metallic'].default_value = 1.; m.cycles.emission_sampling = 'NONE'
     if cor_lado:
@@ -107,7 +112,7 @@ def metal(nome, cor, aspereza, passo_topo=240., passo_lado=260., risco=.06, rele
     lig(nt, _conta(nt, 'MAXIMUM', _conta(nt, 'ADD', base, _conta(nt, 'ADD', a, b, -320, -160), -160, -100), .02, -20, -160), p.inputs['Roughness'])
     if relevo > 0:
         bp = no(nt, 'ShaderNodeBump', -220, -340); bp.inputs['Strength'].default_value = relevo; bp.inputs['Distance'].default_value = .0012; lig(nt, r, bp.inputs['Height']); lig(nt, bp.outputs[0], p.inputs['Normal'])
-    lig(nt, segundo_rebote(nt, p.outputs[0], [min(1, c * (1.5 if verniz else 1)) for c in cor], ganho=ganho, reto=reto), o.inputs['Surface'])
+    lig(nt, segundo_rebote(nt, p.outputs[0], [min(1, c * (1.5 if verniz else 1)) for c in cor], ganho=ganho, reto=reto, soma=soma), o.inputs['Surface'])
     if verniz: lig(nt, _conta(nt, 'MULTIPLY', topo, verniz, -300, 420), p.inputs['Coat Weight']); p.inputs['Coat Roughness'].default_value = .035; p.inputs['Coat IOR'].default_value = 1.62
     return m
 
@@ -117,16 +122,26 @@ def criar():
     d = dict(
         letra=metal('ACO_PRATEADO', (.590, .60, .612), .12, relevo=.045, risco=.05, asp_lado=.09, ganho=(1.3, 1.1), reto=.55),
         pistao=metal('ACO_GRAFITE_PISTAO', (.585, .588, .592), .11, passo_lado=330., relevo=.06, risco=.05, cor_lado=(.625, .627, .630), asp_lado=.10, ganho=(3.6, 2.0), reto=.80),
-        virabrequim=metal('ACO_FORJADO_POLIDO', (.650, .652, .655), .07, relevo=.03, risco=.03, passo_topo=120., passo_lado=120., ganho=(1.6, 1.2), reto=.85),
-        munhao=metal('ACO_RETIFICADO', (.650, .652, .655), .06, relevo=.03, risco=.03, ganho=(1.6, 1.2), reto=.85),
-        biela=metal('ACO_BIELA', (.610, .612, .615), .11, relevo=.05, risco=.05, passo_topo=90., passo_lado=60., ganho=(2.0, 1.4), reto=.85),
-        parafuso=metal('ACO_PARAFUSO', (.610, .612, .615), .11, relevo=.03, ganho=(2.0, 1.4), reto=.85),
+        virabrequim=metal('ACO_FORJADO_POLIDO', (.650, .652, .655), .07, relevo=.03, risco=.03, passo_topo=120., passo_lado=120., ganho=(1.6, 1.2), reto=.85, soma=.40),
+        munhao=metal('ACO_RETIFICADO', (.650, .652, .655), .06, relevo=.03, risco=.03, ganho=(1.6, 1.2), reto=.85, soma=.40),
+        biela=metal('ACO_BIELA', (.610, .612, .615), .11, relevo=.05, risco=.05, passo_topo=90., passo_lado=60., ganho=(2.0, 1.4), reto=.85, soma=.35),
+        parafuso=metal('ACO_PARAFUSO', (.610, .612, .615), .07, relevo=.02, ganho=(2.0, 1.6), reto=.85, soma=1.),
         pino=metal('CROMO_PINO', (.74, .75, .76), .045, relevo=.012, risco=.02, passo_lado=80., ganho=(2.2, 1.5)),
         trava=metal('ACO_MOLA', (.52, .53, .55), .12, relevo=.0, risco=.02, ganho=(2.0, 1.4)),
         azul=metal('AZUL_METALICO', (.070, .095, .44), .13, relevo=.04, risco=.04, cor_lado=(.075, .10, .40), asp_lado=.06, verniz=1., ganho=(2.0, 1.2), reto=.4),
     )
-    d['r_fusao'] = fusao_R(d['letra'], d['azul']); brilho_de_face(d['azul']); brilho_de_face(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); quinas_do_azul(d['azul']); quinas_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_do_azul(d['azul']); laterais_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_de_aco(d['letra']); desbota(d['azul']); desbota(d['r_fusao'])
+    topo_dos_parafusos(d['parafuso']); d['r_fusao'] = fusao_R(d['letra'], d['azul']); brilho_de_face(d['azul']); brilho_de_face(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); quinas_do_azul(d['azul']); quinas_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_do_azul(d['azul']); laterais_do_azul(d['r_fusao'], d['r_fusao'].node_tree.nodes['AZUL'].outputs[0]); laterais_de_aco(d['letra']); desbota(d['azul']); desbota(d['r_fusao'])
     ganho_da_face(d['letra']); escovado(d['letra'], .30); escovado(d['r_fusao'], .22); escovado(d['azul'], .18); return d
+
+
+TOPO_PARAFUSO = ((23, 0.), (24, .05), (25, .46), (26, .51), (27, .44), (28, .30), (29, .10), (30, 0.), (44, 0.), (45, .30), (46, .43), (47, .48), (50, .52), (51, .50), (52, .32), (53, .12), (54, .05), (55, 0.))
+
+
+def topo_dos_parafusos(m):
+    """o topo dos parafusos da esquerda espelha a parede clara do pistao A so quando a biela esta inclinada para esse lado (medido nos quadros 24 a 26 e 46 a 54)"""
+    nt = m.node_tree; p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); topo = next(n for n in nt.nodes if n.type == 'MATH' and n.operation == 'GREATER_THAN' and abs(n.inputs[1].default_value - .7) < 1e-4).outputs[0]
+    tc = no(nt, 'ShaderNodeTexCoord', -900, 900); s = no(nt, 'ShaderNodeSeparateXYZ', -720, 900); lig(nt, tc.outputs['Object'], s.inputs[0]); lado = _conta(nt, 'GREATER_THAN', s.outputs[1], 0., -540, 900); cima = _conta(nt, 'GREATER_THAN', s.outputs[2], 0., -540, 740)
+    p.inputs['Emission Color'].default_value = (.98, 1., 1., 1); lig(nt, _conta(nt, 'MULTIPLY', _conta(nt, 'MULTIPLY', topo, lado, -360, 900), _conta(nt, 'MULTIPLY', cima, _animado(nt, 'TOPO_PARAFUSO', TOPO_PARAFUSO, -540, 1100), -360, 1060), -180, 960), p.inputs['Emission Strength'])
 
 
 def quinas_do_azul(m, valor=None, cima=.42, baixo=((.50, .53, .66), .14)):

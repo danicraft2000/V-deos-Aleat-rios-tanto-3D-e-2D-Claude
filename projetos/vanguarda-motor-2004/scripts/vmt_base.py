@@ -84,6 +84,11 @@ def teta(f):
     return 2 * np.pi * (f - F0) / PERIODO
 
 
+def subida(f):
+    """a frente do virabrequim sobe devagar depois do quadro 43 no original (0,0104 por quadro, medido ate o 54); volta ao lugar enquanto esta fora do quadro"""
+    return float(np.interp(f, [43.5, 56., 60., 72.], [0., .130, .130, 0.]))
+
+
 def _vaivem(x):
     """balanco da biela: chaves 0, +1, 0, -1 a cada 5 quadros ligadas pela curva Catmull-Rom, a padrao dos programas 3D da epoca (x = quadros desde o ponto mais alto)"""
     x = x / BI['chaves_a_cada']; i = int(np.floor(x)); t = x - i; a, b, c, d = [(0., 1., 0., -1.)[(i + j) % 4] for j in (-1, 0, 1, 2)]
