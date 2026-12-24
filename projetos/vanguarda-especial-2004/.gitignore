@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.blend1
+# material do cliente: nunca publicar (fontes comerciais e video original)
+*.ttf
+*.otf
+referencia/
+comparacoes/
+quadros/
+# videos prontos: levam a trilha original, so o cliente decide publicar
+entregas/

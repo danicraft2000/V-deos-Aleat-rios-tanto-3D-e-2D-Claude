@@ -1,0 +1,40 @@
+{
+ "unidade": "1 = 1000 unidades da fonte (altura da maiuscula = 0,74)",
+ "VANGUARDA": {
+  "peso": "bold",
+  "escala": 1.0,
+  "profundidade": 0.1825,
+  "chanfro": 0.0082,
+  "chanfro_verso": 1.0,
+  "z": 0.0,
+  "letras": [
+   {"nome": "V", "letra": "V", "x": -1.0585, "y": 0.4},
+   {"nome": "A1", "letra": "A", "x": -0.5831, "y": 0.4},
+   {"nome": "N", "letra": "N", "x": 0.1223, "y": 0.4},
+   {"nome": "G", "letra": "G", "x": -1.4084, "y": -0.3679},
+   {"nome": "U", "letra": "U", "x": -0.5966, "y": -0.3679},
+   {"nome": "A2", "letra": "A", "x": 0.0189, "y": -0.3679},
+   {"nome": "R", "letra": "R", "x": 0.7265, "y": -0.3679},
+   {"nome": "D", "letra": "D", "x": -0.2945, "y": -1.138},
+   {"nome": "A3", "letra": "A", "x": 0.3332, "y": -1.138}
+  ],
+  "chanfro_verso_segmentos": 8
+ },
+ "ESPECIAL": {
+  "peso": "demi",
+  "escala": 0.5631,
+  "profundidade": 0.135,
+  "chanfro": 0.0095,
+  "z": 0.004,
+  "letras": [
+   {"nome": "ESPECIAL_E1", "letra": "E", "x": -1.3945, "y": -0.9744},
+   {"nome": "ESPECIAL_S", "letra": "S", "x": -1.0997, "y": -0.9744},
+   {"nome": "ESPECIAL_P", "letra": "P", "x": -0.8051, "y": -0.9744},
+   {"nome": "ESPECIAL_E2", "letra": "E", "x": -0.48, "y": -0.9744},
+   {"nome": "ESPECIAL_C", "letra": "C", "x": -0.187, "y": -0.9744},
+   {"nome": "ESPECIAL_I", "letra": "I", "x": 0.2722, "y": -0.9744},
+   {"nome": "ESPECIAL_A", "letra": "A", "peso": "bold", "escala": 1.0, "profundidade": 0.1825, "chanfro": 0.02, "x": 0.3332, "y": -1.138, "z": 0.0, "chanfro_verso": 1.0},
+   {"nome": "ESPECIAL_L", "letra": "L", "x": 1.0539, "y": -0.9744}
+  ]
+ }
+}
