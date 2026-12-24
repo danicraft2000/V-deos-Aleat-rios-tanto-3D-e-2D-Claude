@@ -1,7 +1,7 @@
 """Gera texturas/estudio_motor.exr: o estudio (HDRI) que ilumina e se reflete no metal.
 
-Base: ambiente recuperado dos reflexos do video de 2004 (dados/ambiente_recuperado.png, 16 bits, brilho linear refletido).
-Por cima: caixas de luz com borda definida, nas mesmas posicoes medidas, para o metal ter reflexo de estudio em 4K.
+E o ambiente recuperado dos reflexos do video de 2004 (dados/ambiente_recuperado.png, RGB de 16 bits, brilho linear refletido): um
+unico mapa por direcao explica o brilho dos pistoes, da biela e do virabrequim na abertura.  Aqui so a borda das manchas de luz fica mais definida.
 Convencao: azimute 0 = +X, 90 = +Y; elevacao 90 = +Z.
 """
 import json, os, sys
@@ -10,45 +10,31 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vmt_base as B
 L, A = 1024, 512
 
-# nome, azimute, elevacao, largura, altura (graus), giro, borda (graus), brilho, cor
-CAIXAS = [
- ('rebatedor lateral direito', -34, -40, 50, 50, -8, 13., .50, (1.00, 1.00, .985)),
- ('rebatedor direito, nucleo',  -36, -37, 27, 38, -8, 6., .84, (1.00, 1.00, .99)),
- ('caixa alta esquerda',       108, -15, 19, 32, 0, 4., .24, (.90, .96, 1.06)),
- ('caixa atras da camera',    -164,   2, 16, 40, 0, 5., .17, (.92, .97, 1.05)),
- ('faixa lateral',             154, -32,  9, 58, 6, 2.5, .43, (.97, 1.0, 1.03)),
- ('caixa baixa do fundo',     -171, -34, 18, 24, 0, 5., .19, (.95, 1.0, 1.04)),
-]
-
-# bandeiras (paineis pretos): areas em que o original e quase preto.  azimute, elevacao, largura, altura, borda, quanto sobra da luz
-BANDEIRAS = [(-90, -26, 30, 46, 7., .12), (-144, -63, 40, 34, 7., .16)]
-
-
 def dirs(az, el): az, el = np.radians(az), np.radians(el); return np.stack([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)], -1)
 def deg(x, a, b): u = np.clip((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u)
 
 
 def recuperado():
-    """mapa medido; as laterais (elevacao < 35) sao suavizadas porque foram vistas por superficies curvas, com menos amostras"""
+    """mapa medido (RGB linear, linha 0 = zenite, coluna 0 = azimute -180)"""
     import bpy
-    im = bpy.data.images.load(os.path.join(B.RAIZ, 'dados', 'ambiente_recuperado.png')); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; p = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(p); r = p.reshape(h, w, 4)[::-1, :, 0].astype(float); bpy.data.images.remove(im)
-    k = np.exp(-.5 * (np.arange(-8, 9) / 2.4) ** 2); k /= k.sum(); s = sum(k[i + 8] * np.roll(r, i, 1) for i in range(-8, 9)); e = np.pad(s, ((8, 8), (0, 0)), 'edge'); s = sum(k[i + 8] * e[8 + i:8 + i + h] for i in range(-8, 9))
-    t = deg(90 - (np.arange(h) + .5) / h * 180, 28., 48.)[:, None]; return r * t + s * (1 - t)
+    im = bpy.data.images.load(os.path.join(B.RAIZ, 'dados', 'ambiente_recuperado.png')); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; p = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(p); bpy.data.images.remove(im); return p.reshape(h, w, 4)[::-1, :, :3].astype(float)
 
 
-def gerar(caixas=CAIXAS, base=1.70, l=L, a=A):
-    el = 90 - (np.arange(a) + .5) / a * 180; az = (np.arange(l) + .5) / l * 360 - 180; AZ, EL = np.meshgrid(az, el); X = dirs(AZ, EL)
-    rec = recuperado(); h, w = rec.shape; fy = np.clip((90 - EL) / 180 * h - .5, 0, h - 1.001); fx = ((AZ + 180) / 360 * w - .5) % w
-    y0 = fy.astype(int); x0 = fx.astype(int); ty = fy - y0; tx = fx - x0; x1 = (x0 + 1) % w; y1 = y0 + 1; ty = ty * ty * (3 - 2 * ty); tx = tx * tx * (3 - 2 * tx)
-    b = (rec[y0, x0] * (1 - tx) + rec[y0, x1] * tx) * (1 - ty) + (rec[y1, x0] * (1 - tx) + rec[y1, x1] * tx) * ty
-    img = (b * base)[..., None] * np.array([.975, 1., 1.03])
-    def quadro(a0, e0, lg, at, giro, borda):
-        c = dirs(a0, e0); dr = dirs(a0 + 90, 0.); cm = np.cross(c, dr); g = np.radians(giro); u = np.cos(g) * dr + np.sin(g) * cm; v = -np.sin(g) * dr + np.cos(g) * cm
-        n = X @ c; ok = n > .05; pu = np.degrees(np.arctan2(X @ u, n)); pv = np.degrees(np.arctan2(X @ v, n)); r = min(lg, at) * .22
-        qx, qy = np.abs(pu) - lg / 2 + r, np.abs(pv) - at / 2 + r; sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r; return (1 - deg(sd, -borda, borda)) * ok, pv
-    for a0, e0, lg, at, borda, sobra in (BANDEIRAS if caixas else []): img *= (1 - quadro(a0, e0, lg, at, 0., borda)[0] * (1 - sobra))[..., None]
-    for nome, a0, e0, lg, at, giro, borda, br, cor in caixas:
-        m, pv = quadro(a0, e0, lg, at, giro, borda); img = np.maximum(img, (m * br * (.86 + .14 * np.cos(np.radians(np.clip(pv / at * 180, -90, 90)))))[..., None] * np.array(cor))
+def _borra(a, s):
+    """desfoque que da a volta no azimute; perto dos polos alarga na horizontal para seguir a esfera"""
+    h, w = a.shape[:2]; r = int(3 * s) + 1; k = np.exp(-.5 * (np.arange(-r, r + 1) / s) ** 2); k /= k.sum(); e = np.pad(a, ((r, r), (0, 0)) + ((0, 0),) * (a.ndim - 2), 'edge'); a = sum(k[i] * e[i:i + h] for i in range(2 * r + 1)); F = np.fft.rfft(a, axis=1); f = np.fft.rfftfreq(w)
+    c = np.cos(np.radians(90 - (np.arange(h) + .5) / h * 180)).clip(.02); g = np.exp(-2 * (np.pi * f[None] * (s / c)[:, None]) ** 2); return np.fft.irfft(F * g.reshape(h, -1, *(1,) * (a.ndim - 2)), w, axis=1)
+
+
+def gerar(definicao=.45, base=1.70, l=L, a=A):
+    """`definicao`: o video so mostra manchas de luz borradas; para o reflexo ficar nitido em 4K, a passagem entre claro e escuro fica mais curta, no mesmo lugar e com a mesma altura (0 = mapa medido puro)"""
+    el = 90 - (np.arange(a) + .5) / a * 180; az = (np.arange(l) + .5) / l * 360 - 180; AZ, EL = np.meshgrid(az, el)
+    rec = recuperado(); h, w = rec.shape[:2]; fy = np.clip((90 - EL) / 180 * h - .5, 0, h - 1.001); fx = ((AZ + 180) / 360 * w - .5) % w
+    y0 = fy.astype(int); x0 = fx.astype(int); ty = (fy - y0)[..., None]; tx = (fx - x0)[..., None]; x1 = (x0 + 1) % w; y1 = y0 + 1; ty = ty * ty * (3 - 2 * ty); tx = tx * tx * (3 - 2 * tx)
+    img = ((rec[y0, x0] * (1 - tx) + rec[y0, x1] * tx) * (1 - ty) + (rec[y1, x0] * (1 - tx) + rec[y1, x1] * tx) * ty) * base
+    if definicao > 0:
+        v = img.mean(2); m = _borra(v, 26.); d = v - m; s = np.sqrt(_borra(d * d, 26.)) + .012; t = d / s; novo = np.maximum(m + s * 1.12 * np.tanh(2.1 * t) / np.tanh(2.1), .25 * v)      # 26 linhas = 9 graus: realca a borda de cada mancha, nao o miolo
+        k = definicao * deg(EL, 66., 52.); img *= (1 + k * (novo / np.maximum(v, 1e-4) - 1))[..., None]          # acima de 60 graus fica o reflexo da marca pronta, que ja foi ajustado letra a letra
     return img.astype(np.float32)
 
 

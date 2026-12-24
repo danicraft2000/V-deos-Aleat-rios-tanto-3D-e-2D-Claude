@@ -116,11 +116,11 @@ def criar():
     """dicionario de materiais usado por vmt_cena.montar"""
     d = dict(
         letra=metal('ACO_PRATEADO', (.590, .60, .612), .12, relevo=.045, risco=.05, asp_lado=.09, ganho=(1.3, 1.1), reto=.55),
-        pistao=metal('ACO_GRAFITE_PISTAO', (.575, .585, .60), .11, passo_lado=330., relevo=.06, risco=.05, cor_lado=(.50, .51, .52), asp_lado=.10, ganho=(3.6, 2.0), reto=.80),
-        virabrequim=metal('ACO_FORJADO_POLIDO', (.50, .51, .52), .06, relevo=.03, risco=.03, passo_topo=120., passo_lado=120., ganho=(1.6, 1.2)),
-        munhao=metal('ACO_RETIFICADO', (.56, .57, .58), .07, relevo=.03, risco=.03, ganho=(1.6, 1.2)),
-        biela=metal('ACO_BIELA', (.46, .47, .48), .12, relevo=.05, risco=.05, passo_topo=90., passo_lado=60., ganho=(2.0, 1.4)),
-        parafuso=metal('ACO_PARAFUSO', (.60, .61, .62), .12, relevo=.03, ganho=(2.0, 1.4)),
+        pistao=metal('ACO_GRAFITE_PISTAO', (.585, .588, .592), .11, passo_lado=330., relevo=.06, risco=.05, cor_lado=(.625, .627, .630), asp_lado=.10, ganho=(3.6, 2.0), reto=.80),
+        virabrequim=metal('ACO_FORJADO_POLIDO', (.650, .652, .655), .07, relevo=.03, risco=.03, passo_topo=120., passo_lado=120., ganho=(1.6, 1.2), reto=.85),
+        munhao=metal('ACO_RETIFICADO', (.650, .652, .655), .06, relevo=.03, risco=.03, ganho=(1.6, 1.2), reto=.85),
+        biela=metal('ACO_BIELA', (.610, .612, .615), .11, relevo=.05, risco=.05, passo_topo=90., passo_lado=60., ganho=(2.0, 1.4), reto=.85),
+        parafuso=metal('ACO_PARAFUSO', (.610, .612, .615), .11, relevo=.03, ganho=(2.0, 1.4), reto=.85),
         pino=metal('CROMO_PINO', (.74, .75, .76), .045, relevo=.012, risco=.02, passo_lado=80., ganho=(2.2, 1.5)),
         trava=metal('ACO_MOLA', (.52, .53, .55), .12, relevo=.0, risco=.02, ganho=(2.0, 1.4)),
         azul=metal('AZUL_METALICO', (.070, .095, .44), .13, relevo=.04, risco=.04, cor_lado=(.075, .10, .40), asp_lado=.06, verniz=1., ganho=(2.0, 1.2), reto=.4),
