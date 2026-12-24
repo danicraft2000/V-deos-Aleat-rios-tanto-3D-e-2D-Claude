@@ -15,7 +15,7 @@ O repositório é público. Não versione nem envie:
 - comparações que mostrem o original;
 - as fotos das esferas de referência (só os mapas medidos nelas, em `texturas/`, estão aqui).
 
-O `.gitignore` já bloqueia fontes, `referencia/`, `comparacoes/` e `quadros/`. Comparações vão direto para o cliente.
+O `.gitignore` já bloqueia fontes, `referencia/`, `comparacoes/`, `quadros/` e `entregas/`. Comparações vão direto para o cliente. Os vídeos de `entregas/` levam a trilha original: só publique se ele pedir.
 
 ## Regras de fidelidade
 
@@ -37,7 +37,7 @@ O `.gitignore` já bloqueia fontes, `referencia/`, `comparacoes/` e `quadros/`. 
 ```bash
 pip install bpy==5.3.1 numpy                                               # Python 3.13; precisa também de ffmpeg
 python scripts/renderizar.py --largura 1280 --amostras 6 --processos 4     # prévia
-python scripts/renderizar.py --largura 3840 --amostras 8 --processos 4     # final
+python scripts/renderizar.py --largura 3840 --amostras 8 --processos 2     # final (16 GB de memória)
 python scripts/codificar.py quadros/3840 --audio VIDEO_ORIGINAL.mp4        # MP4 em 4K, Full HD e 720p, já conferidos
 python scripts/montar_cena.py                                              # salva o .blend
 python scripts/comparar.py quadros/3840 --original VIDEO_ORIGINAL.mp4      # lado a lado, para o cliente
@@ -45,7 +45,7 @@ python scripts/testar_acabamentos.py                                       # pro
 ```
 
 - `renderizar.py` pula os quadros prontos. Para refazer um trecho, apague só os PNG dele. Depois de mudar `dados/` ou `scripts/`, os quadros antigos não valem mais para os trechos afetados.
-- Memória de cada processo em 4K: cerca de 2 GB até o quadro 261 e até 5 GB do 262 em diante, quando entra o ouro. Em 16 GB, use 4 processos com `--quadros 0:262` e depois 2 com `--quadros 262:361 --fios 2`. Processo morto com código −9 é falta de memória.
+- Memória em 4K: cada processo chega a 3 GB até o quadro 261 e a 5 GB do 262 em diante, quando entra o ouro. O pico dura poucos segundos, na hora de juntar as camadas. Em 16 GB, use 2 processos: com 4, os picos coincidem e o sistema derruba algum (código −9). O render se recupera sozinho, mas perde minutos a cada queda.
 - Durante um render longo, trabalhe numa cópia de `scripts/`, `dados/` e `texturas/`: os processos leem esses arquivos quando reiniciam.
 
 ## Antes de dar por pronto

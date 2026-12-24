@@ -119,12 +119,13 @@ De baixo para cima: fundo, VANGUARDA, raios da palavra, raios do último A, ESPE
 - **Sem ruído.** Os materiais não dependem de rebatimentos nem de sorteio de luz. Oito amostras servem só para suavizar as bordas, e o resultado é igual em qualquer máquina e em qualquer ordem de quadros.
 - **Camadas desligadas.** `renderizar.py` só calcula as camadas que aparecem em cada trecho. A imagem é idêntica à do render com todas (conferido com `--todas`, diferença zero).
 - **Ouro com mais amostras.** As camadas do ouro usam o triplo de amostras, porque as quinas têm muito contraste e ocupam pouco da tela.
-- **Eevee.** `--motor eevee` usa o Eevee, mais rápido com placa de vídeo. A transparência é sorteada por amostra, a única forma que acerta a ordem dos vidros sobrepostos; por isso ele precisa de 64 amostras ou mais e deixa um pouco de grão no vidro. O render final foi feito no Cycles. O Eevee só foi testado aqui por partes, porque a máquina não tem placa de vídeo.
+- **Eevee.** `--motor eevee` usa o Eevee, mais rápido com placa de vídeo. A transparência é sorteada por amostra, a única forma que acerta a ordem dos vidros sobrepostos; por isso ele precisa de 64 amostras ou mais e deixa um pouco de grão no vidro. O render final foi feito no Cycles. A máquina usada não tem placa de vídeo, então o Eevee só foi testado em quadros pequenos, uma camada por vez e com poucas luzes: a diferença média para o Cycles foi de 0,06 em 255 no ouro (quadro 331) e de 0,7 nas letras com vidro (quadro 205).
 - **Retomada.** Cada quadro é gravado com nome provisório e só recebe o nome final quando está inteiro. Rodar o mesmo comando de novo continua de onde parou.
+- **Memória.** Em 4K, cada processo chega a 3 GB até o quadro 261 e a 5 GB do 262 em diante, por poucos segundos, na hora de juntar as camadas. Em 16 GB cabem 2 processos.
 
 ```bash
 pip install bpy==5.3.1 numpy
-python scripts/renderizar.py --largura 3840 --amostras 8 --processos 4     # quadros/3840/0000.png a 0360.png
+python scripts/renderizar.py --largura 3840 --amostras 8 --processos 2     # quadros/3840/0000.png a 0360.png
 python scripts/codificar.py quadros/3840 --audio VIDEO_ORIGINAL.mp4        # entregas/: 4K, Full HD e 720p
 python scripts/montar_cena.py                                              # blend/vanguarda_especial_2004.blend
 ```
@@ -133,16 +134,16 @@ Com o Blender instalado, sem o módulo `bpy`: `blender -b -P scripts/renderizar.
 
 ## 11. Comparação com o original
 
-Cada quadro novo foi comparado com o quadro de mesmo número do vídeo de 2004, na faixa 4:3, depois de levar o preto e o branco da captura a 0 e 1. O erro é a diferença média de cor, numa escala de 0 a 255. A segunda coluna olha só o que segue o original (metal da abertura, laterais, fundo e raios); a terceira inclui as letras brancas e o ouro, que mudaram a pedido do cliente.
+Os quadros finais em 4K, reduzidos a 1280×720, foram comparados com os de mesmo número do vídeo de 2004: um a cada três, na faixa 4:3, depois de levar o preto e o branco da captura a 0 e 1. O erro é a diferença média de cor, numa escala de 0 a 255. A segunda coluna olha só o que segue o original (metal da abertura, laterais, fundo e raios); a terceira inclui as letras brancas e o ouro, que mudaram a pedido do cliente.
 
 | Trecho | Partes que seguem o original | Quadro todo |
 |---|---|---|
-| 0–107, abertura | 6,4 | 6,4 |
-| 109–133, as laterais acendem | 5,6 | 6,9 |
-| 134–171, passagem para a frente | 8,7 | 23,7 |
+| 0–107, abertura | 6,3 | 6,3 |
+| 109–133, as laterais acendem | 5,7 | 6,8 |
+| 134–171, passagem para a frente | 8,8 | 23,8 |
 | 172–240, afastamento | 10,5 | 30,1 |
-| 241–292, clarão | 9,4 | 22,1 |
-| 293–359, composição final | 7,7 | 22,1 |
+| 241–292, clarão | 9,4 | 22,6 |
+| 293–359, composição final | 7,7 | 22,3 |
 
 Parte desse erro vem da própria captura, que é borrada e tem ruído: borrar os quadros novos do mesmo jeito já o reduz em cerca de 13%.
 

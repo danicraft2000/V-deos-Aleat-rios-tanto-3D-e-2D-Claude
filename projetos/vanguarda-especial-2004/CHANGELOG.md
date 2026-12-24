@@ -2,6 +2,14 @@
 
 Horários de Brasília.
 
+## 24/12/2026, 12:10: render final e vídeos
+
+- Render final em 4K terminado: 361 quadros em PNG de 16 bits, conferidos um a um.
+- Vídeos em 4K, Full HD e 720p com a trilha original, mais um 4K em HEVC de 10 bits, com degradês mais lisos. Todos passaram na conferência de tamanho, duração, número de quadros e áudio.
+- `blend/vanguarda_especial_2004.blend` entrou no repositório. Os quadros 60, 126, 250 e 331 saem dele idênticos aos dos scripts.
+- Documentação: seção com a comparação medida com o original e com a lista do que não é igual a ele.
+- Render em 4K com 2 processos por vez em 16 GB de memória: com 4, o sistema derrubava processos.
+
 ## 24/12/2026, 00:15: materiais pelas referências do cliente
 
 - VANGUARDA em **branco acetinado** e ESPECIAL, com o último A, em **ouro cromado**, medidos nas duas esferas de referência que o cliente enviou. Antes eram o metal claro e o ouro fosco do vídeo original.
