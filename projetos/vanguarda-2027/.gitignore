@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.blend1
+*.blend2
+# fontes comerciais e vídeo de referência ficam só na sua máquina
+material/
+build/
