@@ -275,20 +275,23 @@ def _escada(t):
         t.forma(f"{688 - w},{y}~2 {688 + w},{y + 2}~2 {690 + w},{y + 14}~2 {686 - w},{y + 12}~2", (176, 182, 202) if i % 2 == 0 else (160, 166, 188), linha=2.4, sombra=3)
 
 
-def laboratorio(t):
-    """Laboratório De Among-Us (cenário limpo, sem título)."""
+def laboratorio(t, ceu=None):
+    """Laboratório De Among-Us (cenário limpo, sem título). ceu: função que pinta outro céu no lugar do normal."""
     t.cor_linha = TRACO
     W = 3.2
     ACO_E, ACO_C = (80, 84, 106), (156, 162, 184)  # aço escuro e aço claro
     RISCO_E, RISCO_C = (48, 48, 72), (104, 108, 136)
 
-    fundo(t, "-5,-5* 1290,-5* 1290,730* -5,730*", [(16, 160, 244), (60, 208, 255), (196, 244, 255)], 0, 560)
-    sol(t, 150, 128, 40)
-    nuvem(t, 330, 176, 0.95, 0.96, 0)
-    nuvem(t, 74, 262, 0.74, 0.85, 1)
-    nuvem(t, 1130, 200, 1.02, 0.96, 2)
-    nuvem(t, 930, 92, 0.60, 0.80, 1)
-    nuvem(t, 520, 84, 0.50, 0.75, 1)
+    if ceu:
+        ceu(t)
+    else:
+        fundo(t, "-5,-5* 1290,-5* 1290,730* -5,730*", [(16, 160, 244), (60, 208, 255), (196, 244, 255)], 0, 560)
+        sol(t, 150, 128, 40)
+        nuvem(t, 330, 176, 0.95, 0.96, 0)
+        nuvem(t, 74, 262, 0.74, 0.85, 1)
+        nuvem(t, 1130, 200, 1.02, 0.96, 2)
+        nuvem(t, 930, 92, 0.60, 0.80, 1)
+        nuvem(t, 520, 84, 0.50, 0.75, 1)
     _montanhas(t)
 
     # ---- morro e neve
@@ -550,17 +553,20 @@ def arvore(t, x, y, esc=1.0, c=(74, 188, 84), linha=2.6):
             t.traco(a, 2.6, escurecer(c, 0.28), afina=(0.15, 0.15))
 
 
-def cidade(t):
-    """Cidade (cenário limpo, sem título)."""
+def cidade(t, ceu=None):
+    """Cidade (cenário limpo, sem título). ceu: função que pinta outro céu no lugar do normal."""
     t.cor_linha = TRACO
     W = 3.2
-    fundo(t, "-5,-5* 1290,-5* 1290,730* -5,730*", [(20, 168, 246), (74, 214, 255), (206, 246, 255)], 0, 560)
-    sol(t, 92, 112, 42)
-    nuvem(t, 1010, 128, 1.05, 0.96, 0)
-    nuvem(t, 1212, 226, 0.70, 0.88, 1)
-    nuvem(t, 352, 66, 0.62, 0.85, 1)
-    nuvem(t, 756, 74, 0.52, 0.80, 1)
-    nuvem(t, 36, 236, 0.62, 0.85, 2)
+    if ceu:
+        ceu(t)
+    else:
+        fundo(t, "-5,-5* 1290,-5* 1290,730* -5,730*", [(20, 168, 246), (74, 214, 255), (206, 246, 255)], 0, 560)
+        sol(t, 92, 112, 42)
+        nuvem(t, 1010, 128, 1.05, 0.96, 0)
+        nuvem(t, 1212, 226, 0.70, 0.88, 1)
+        nuvem(t, 352, 66, 0.62, 0.85, 1)
+        nuvem(t, 756, 74, 0.52, 0.80, 1)
+        nuvem(t, 36, 236, 0.62, 0.85, 2)
 
     # ---- prédios bem longe, só silhueta
     rd = random.Random(11)

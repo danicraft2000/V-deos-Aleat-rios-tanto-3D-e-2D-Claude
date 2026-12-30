@@ -62,7 +62,7 @@ def _texto(t, txt, x, y, tam, c, ancora="mm", espaco=0.0, opac=1.0):
     t.pintar(t.m_texto(txt, x, y, tam, ancora=ancora, espaco=espaco), c, opac)
 
 
-def _cabecalho(t, nome, papel, c):
+def _cabecalho(t, nome, papel, c, tipo="MODEL SHEET"):
     t.mancha("-5,-5* 1285,-5* 1285,58* -5,66*", escurecer(c, 0.35))
     t.mancha("-5,-5* 1285,-5* 1285,52* -5,60*", c, grad=("reto", 0, 0, 1280, 0, [(0, clarear(c, 0.10)), (1, escurecer(c, 0.10))]))
     with t.recorte("-5,-5* 1285,-5* 1285,52* -5,60*"):
@@ -76,7 +76,7 @@ def _cabecalho(t, nome, papel, c):
     w = largura_texto(papel, 15) + 22
     t.mancha(ret(x, 16, x + w, 42, 13), ESCURO, 0.85)
     _texto(t, papel, x + w / 2, 29.4, 15, (255, 255, 255))
-    _texto(t, "MODEL SHEET", 1258, 21, 21, (255, 255, 255), "rm", 1.0)
+    _texto(t, tipo, 1258, 21, 21, (255, 255, 255), "rm", 1.0)
     _texto(t, "ÉPICAS AVENTURAS DE DANICRAFT2000", 1258, 41, 10.5, (255, 255, 255), "rm", 0.5, 0.92)
 
 

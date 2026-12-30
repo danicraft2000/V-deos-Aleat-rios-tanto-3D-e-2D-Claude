@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from PIL import Image, ImageDraw, ImageFont
 
-from estudio import fichas, modelos
+from estudio import fichas, modelos, plano
 from estudio.elenco import ELENCO
 from estudio.motor import RAIZ
 
@@ -52,6 +52,11 @@ def fazer(tarefa):
         img = fichas.ficha(nome, larg) if nome in fichas.FICHAS else fichas.cenario(nome, letreiro=True, largura=larg)
     elif pasta == "model-sheets":
         img = modelos.folha_tamanhos(3840 if grande else 2560) if nome == TAMANHOS else modelos.folha_modelo(nome, 3840 if grande else 2560)
+    elif pasta == "plano-da-abertura":
+        grande_ = 3840 if grande else 2560
+        img = plano.folha_plano(nome, grande_) if nome in plano.PAGINAS else plano.folha_novidades(grande_)
+    elif pasta == "logo":
+        img = plano.logo_solto(3840 if grande else 2560)
     elif pasta == "cenarios":
         img = fichas.cenario(nome, largura=larg)
     elif pasta == "cenas-de-teste":
@@ -70,6 +75,7 @@ def main():
     grande = "--4k" in sys.argv
     lista = [("personagens", n) for n in ELENCO]
     lista += [("model-sheets", n) for n in (*modelos.MODELOS, TAMANHOS)]
+    lista += [("plano-da-abertura", n) for n in (*plano.PAGINAS, "desenhos-novos")] + [("logo", "logo-epicas-aventuras")]
     lista += [("fichas", n) for n in (*fichas.FICHAS, *fichas.LETREIROS)]
     lista += [("cenarios", n) for n in fichas.LETREIROS]
     lista += [("cenas-de-teste", n) for n in fichas.CENAS]
