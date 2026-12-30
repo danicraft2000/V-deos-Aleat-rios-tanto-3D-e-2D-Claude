@@ -5,7 +5,8 @@ A câmera corre rente às cordas, do cravelhame ao tampo, atrás de cada pulso d
 madrepérola do braço soletram V-A-N-G-U-A-R-D-A), e mergulha na turbina. Ela acelera, engole as dez
 cordas de uma vez e cospe as letras de VIOLA, que pousam em volta dela: o O é o anel do motor. A viola
 dá um tunô, deixando ondas de som no ar, e TURBINADA entra deslizando pela lateral, curva por curva.
-O fundo psicodélico de 2004 continua lá, mas agora só existe refletido no espelho preto da laca.
+Nas nove últimas batidas as marcas do braço giram uma a uma e soletram VANGUARDA outra vez, agora no
+sentido de quem lê a assinatura. O fundo psicodélico de 2004 continua lá, mas agora só existe refletido no espelho preto da laca.
 """
 import math
 
@@ -27,6 +28,7 @@ STORY = [.30, 1.10, 1.80, 2.45, 2.95, 3.50, 4.35, 5.05, 6.6]
 XB, RB, D = .30, .47, .94                               # centro e raio da boca, altura da lateral
 NUT, CAV = 6.30, -1.45                                   # pestana e cavalete: a escala da viola
 SUGA, POUSO, FIM = 2.80, 3.77, 5.48
+SOLETRA = [5.61, 5.75, 5.90, 6.16, 6.29, 6.39, 6.54, 6.63, 6.72]     # nove batidas finais, nove letras
 CORES = [(.10, 1, .28), (.95, .05, .62), (.05, .55, 1), (1, .42, .03), (.50, .10, 1)]
 
 
@@ -147,17 +149,27 @@ def monta():
     mp, nt, out = M.novo("madreperola")
     q = nt.no("ShaderNodeTexNoise", {"Vector": M._coord(nt), "Scale": 9, "Detail": 3, "Distortion": 1.2}).outputs[0]
     p = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": (.62, .66, .66), "Metallic": .55, "Roughness": .16, "Coat Weight": 1.0, "Coat Roughness": .03, "Thin Film Thickness": nt.faixa(q, .3, .7, 230, 620), "Thin Film IOR": 1.7,
-                                           "Emission Color": nt.rampa(q, [(.30, (.10, .75, .55)), (.5, (.75, .70, .80)), (.70, (.85, .25, .60))]), "Emission Strength": .42})
+                                           "Emission Color": nt.rampa(q, [(.30, (.10, .75, .55)), (.5, (.75, .70, .80)), (.70, (.85, .25, .60))]), "Emission Strength": nt.conta("MULTIPLY", .42, nt.atrib("aceso", "OBJECT").outputs["Fac"])})
     nt.t.links.new(p.outputs[0], out.inputs[0])
     mp.cycles.emission_sampling = "NONE"
-    for i, ch in enumerate("VANGUARDA"):
+    casa, giro = "VANGUARDA", Matrix.Rotation(math.pi, 4, "X")
+    for i in range(9):
         a, b_ = trasto(i), trasto(i + 1)
-        h = min(.27, (a - b_) * .66)
-        o = tipos.letra(ch, f"marca_{i}_{ch}", [mp] * 3, c.colecao("Tipografia"), prof=.05, b=.012)
-        o.data.transform(Matrix.Scale(h, 4))
-        tipos.centraliza(o, "xz")
-        o.matrix_basis = Matrix.Translation(((a + b_) / 2, 0, .1015)) @ Matrix(((0, 0, -1, 0), (1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
-        poe(o)
+        ti = SOLETRA[8 - i]
+        eixo = c.vazio(f"Marca {i}", ((a + b_) / 2, 0, .0515), viola, .1)
+        # frente: lida de passagem, no voo do cravelhame ao tampo. Verso: lida ao longo do braço, na assinatura
+        for lado, ch, h, m in ((0, casa[i], min(.27, (a - b_) * .66), Matrix(((0, 0, -1, 0), (1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1)))),
+                               (1, casa[8 - i], .27, Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))))):
+            o = tipos.letra(ch, f"marca_{i}_{'verso' if lado else 'frente'}_{ch}", [mp] * 3, c.colecao("Tipografia"), prof=.05, b=.012)
+            o.data.transform(Matrix.Scale(h, 4))
+            tipos.centraliza(o, "xz")
+            poe(o)
+            o.parent = eixo
+            o.matrix_basis = (giro if lado else Matrix()) @ Matrix.Translation((0, 0, .062 if lado else .05)) @ m
+            o["aceso"] = 1.0
+            A.anima(o, '["aceso"]', lambda t, ti=ti: 1 + (1.2 + 6 * A.queda(t - ti, .22) if t >= ti else 0), DUR)
+            A.visivel(o, [(0, not lado), (ti - .16, True), (ti + .02, bool(lado))])
+        A.anima(eixo, "rotation_euler", lambda t, ti=ti: (math.pi * A.entra(A.faixa(t, ti - .15, ti), 1.7) + .24 * A.pulso(t - ti, 5, .07), 0, 0), DUR)
     # cravelhame
     cab = np.array([(NUT + .05, -.25), (NUT + .30, -.31), (NUT + 1.45, -.36), (NUT + 1.62, -.20), (NUT + 1.70, 0), (NUT + 1.62, .20), (NUT + 1.45, .36), (NUT + .30, .31), (NUT + .05, .25)])
     o = poe(deita(F.prisma(c, "Cravelhame", [cab], -.16, 0.0, [laca, laca], chanfro=.02, seg=3)), laca_)
