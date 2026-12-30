@@ -85,7 +85,7 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
    - **Pode** desenhar, animar e postar como fã, sem ganhar dinheiro com isso.
    - **Não pode parecer oficial.** Ajuda colocar na descrição do vídeo: "Série de fã, sem ligação com a Innersloth".
    - **Não pode** usar os personagens nem o nome do jogo na propaganda do canal. Por segurança, evite na capa do vídeo também.
-   - **Para vender produto**, só feito à mão, em pouca quantidade e com o aviso de que não é oficial.
+   - **Para vender produto**, só em pouca quantidade (feito à mão, ou uma única leva de até 100 peças) e com o aviso de que não é oficial.
    - **Ganhar dinheiro com anúncios do YouTube** numa série de fã: a página não responde. Ela também avisa que a empresa pode mandar tirar um conteúdo do ar quando quiser.
    - O caminho mais seguro é usar nomes só seus. Por exemplo, "Laboratório do Amongo" no lugar de "Laboratório De Among-Us". No cenário limpo a placa já diz só "LABORATÓRIO".
 4. Na folha dos mutantes estava escrito "MULTANTES". O certo é **MUTANTES**, e já corrigi.
