@@ -334,15 +334,14 @@ def cinco_relogios(t):
     """Os 5 punhos juntos, vistos de cima, com os relógios ligados."""
     riscos(t, AZUL, 33, 1.6, 640, 356)
     luz(t, 640, 356, 560, CIANO, 0.7)
-    lista = [(72 * i, nome) for i, nome in enumerate(("danicraft2000", "samu_gamer", "lcjunior2", "leo", "rafa_pro_rei"))]
-    onde = {}
-    for rot, nome in sorted(lista, key=lambda a: -abs(180 - a[0]) if a[0] else 1):
+    pulsos = []
+    # os de cima primeiro, para o punho do DANICRAFT2000 ficar na frente
+    for rot, nome in ((144, "lcjunior2"), (216, "leo"), (72, "samu_gamer"), (288, "rafa_pro_rei"), (0, "danicraft2000")):
         a = math.radians(rot)
-        onde[rot] = 640 - 268 * math.sin(a), 356 + 226 * math.cos(a)
-    for rot, nome in sorted(lista, key=lambda a: abs(a[0] - 180), reverse=False):
-        _braco(t, nome, *onde[rot], rot, 0.62, comp=1200)
+        pulsos.append((640 - 268 * math.sin(a), 356 + 226 * math.cos(a)))
+        _braco(t, nome, *pulsos[-1], rot, 0.62, comp=1200)
     explosao(t, 640, 356, 74, 5, ((255, 255, 255), (170, 240, 255), (60, 170, 255)))
-    for i, (x, y) in enumerate(onde.values()):
+    for i, (x, y) in enumerate(pulsos):
         raio(t, 640, 356, x, y, 6.5, semente=70 + i, galhos=2, tremor=0.16)
         luz(t, x, y, 100, CIANO, 0.55)
     luz(t, 640, 356, 200, (255, 255, 255), 0.9)

@@ -59,12 +59,12 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
 - **LCJUNIOR2**: o cabelo estava cortado reto no alto da imagem; completei as pontas.
 - **LÉO**: mesma cara de esperto, com cabelo brilhando e sombra redonda na cabeça.
 
-**Heróis mutantes**: corpo novo, desenhado do zero (o motivo está em "Cuidados"). Todos fazem joinha.
+**Heróis mutantes**: seguem a folha do autor (mão na cintura, o rolo de papel na outra mão e os pés em meia-lua). As linhas foram refeitas uma por uma, com sombra e sem as falhas do balde de tinta.
 
-- **DANICRAFT2000 e SAMU_GAMER**: cachorros. Os olhos têm a mesma cor da versão normal, azul e vermelho.
-- **RAFA_PRO_REI**: gato. Ganhou nariz rosa, bigodes, pupila em pé, listras e rabo fino. Os olhos vermelhos e o dentinho para fora continuam.
-- **LCJUNIOR2**: urso. Ganhou focinho e barriga claros, garras e um rabinho curto. As orelhas redondas e o cabelo verde espetado continuam.
-- **LÉO**: galo, com crista, bico e rabo de penas.
+- **DANICRAFT2000 e SAMU_GAMER**: cachorros, um branco de orelha curta e um vermelho de orelha comprida.
+- **RAFA_PRO_REI**: gato, com orelhas grandes, barriga clara e o dentinho para fora.
+- **LCJUNIOR2**: urso, com orelhas redondas e o cabelo verde espetado.
+- **LÉO**: galo, com crista, bico e os pés amarelos com garras.
 
 **Pais e Chalão**
 
@@ -87,7 +87,7 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
 
 ## Cuidados antes de publicar
 
-1. **Não use a folha antiga dos mutantes no vídeo.** Por baixo da pintura dá para ver a captura de tela de outro desenho animado (o "1.5x" do player ainda aparece). Isso pode dar problema de direitos autorais no YouTube. Os mutantes novos não têm nada dela.
+1. **Os mutantes ainda lembram outro desenho animado.** A folha antiga foi pintada por cima de uma captura de tela (o "1.5x" do player ainda aparece). Os desenhos daqui foram feitos do zero, mas seguem a mesma pose e o mesmo corpo, então o dono daquele desenho pode reclamar. Para ficar mais seguro, dá para mudar a pose, os pés e o focinho sem perder o jeito de cada um. A folha antiga não deve aparecer no vídeo.
 2. **A imagem antiga do Chalão** veio do CapCut AI e tem marca d'água. Use a nova, desenhada do zero no estilo da série.
 3. **O AMONGO lembra o tripulante do jogo Among Us**, e o Laboratório leva o nome do jogo. Li as [regras da empresa do jogo para criações de fãs](https://www.innersloth.com/fan-creation-policy/) em 30/12/2026. O resumo:
    - **Pode** desenhar, animar e postar como fã, sem ganhar dinheiro com isso.
@@ -96,4 +96,6 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
    - **Para vender produto**, só em pouca quantidade (feito à mão, ou uma única leva de até 100 peças) e com o aviso de que não é oficial.
    - **Ganhar dinheiro com anúncios do YouTube** numa série de fã: a página não responde. Ela também avisa que a empresa pode mandar tirar um conteúdo do ar quando quiser.
    - O caminho mais seguro é usar nomes só seus. Por exemplo, "Laboratório do Amongo" no lugar de "Laboratório De Among-Us". No cenário limpo a placa já diz só "LABORATÓRIO".
-4. Na folha dos mutantes estava escrito "MULTANTES". O certo é **MUTANTES**, e já corrigi.
+4. **As músicas da trilha de teste têm dono.** O YouTube pode bloquear o vídeo ou passar o dinheiro dos anúncios para o dono da música. Uma música feita só para a série resolve isso.
+5. **O Relógio de Poder é um desenho próprio.** Para não parecer cópia do Omnitrix do Ben 10, ele é um relógio digital dos anos 90, com o raio do logo na tampa e o bicho em pixels na tela.
+6. Na folha dos mutantes estava escrito "MULTANTES". O certo é **MUTANTES**, e já corrigi.
