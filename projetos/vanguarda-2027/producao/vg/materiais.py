@@ -156,11 +156,15 @@ def _escovado(nt, direcao="x", escala=1.0, forca=.35, espaco="Object"):
 
 
 def _marcas(nt, escala=1.0):
-    """Manchas largas de manuseio (rugosidade), para quebrar o aspecto de CG."""
-    p = recursos.pbr("SurfaceImperfections007") or recursos.pbr("Fingerprints001") if False else {}
-    n = nt.no("ShaderNodeTexNoise", {"Vector": _coord(nt), "Scale": 1.7 * escala, "Detail": 5.0,
-                                     "Roughness": .62, "Distortion": .4})
-    return nt.faixa(n.outputs[0], .35, .75, 0, 1, "SMOOTHSTEP")
+    """Uso de verdade no metal (0..~1): passadas de pano, digitais, microrriscos e poeira.
+    Só mexe na rugosidade: aparece dentro dos reflexos, como numa peça real, e não suja a cor."""
+    v = nt.vet("SCALE", nt.no("ShaderNodeTexCoord").outputs["Object"], esc=.62 * escala)
+    ao_acaso = nt.vet("SCALE", (13.7, 7.3, 3.1), esc=nt.no("ShaderNodeObjectInfo").outputs["Random"])      # cada letra, um pedaço
+    im = nt.no("ShaderNodeTexImage", {"Vector": nt.vet("ADD", v, ao_acaso)}, image=recursos.textura("marcas_metal.jpg"),
+               projection="BOX", projection_blend=.2)
+    s = nt.no("ShaderNodeSeparateColor", {0: im.outputs[0]})
+    return nt.conta("ADD", nt.conta("MULTIPLY", s.outputs[0], .50),
+                    nt.conta("ADD", nt.conta("MULTIPLY", s.outputs[1], .60), nt.conta("MULTIPLY", s.outputs[2], .6)))
 
 
 def metal(nome, tipo="aluminio", rug=.22, aniso=.0, escova=None, riscos=.35, marcas=.05, escala=1.0,
@@ -176,7 +180,7 @@ def metal(nome, tipo="aluminio", rug=.22, aniso=.0, escova=None, riscos=.35, mar
         r = nt.conta("ADD", r, nt.conta("MULTIPLY", v, .07 * riscos / .35))
         nt.poe(b, "Normal", nor)
     if marcas:
-        r = nt.conta("ADD", r, nt.conta("MULTIPLY", _marcas(nt, escala), marcas))
+        r = nt.conta("ADD", r, nt.conta("MULTIPLY", _marcas(nt, escala), marcas + (.14 * rug if isinstance(rug, (int, float)) else 0)))
     if escova or marcas:
         r = nt.conta("MAXIMUM", r, .015)
     nt.poe(b, "Roughness", r)
@@ -304,6 +308,22 @@ def apaga(m, atributo, tipo="INSTANCER", cor=(.0035, .0035, .004), rug=.30, spec
     nt.t.links.new(pr.outputs[0], mx.inputs[1])
     nt.t.links.new(orig, mx.inputs[2])
     nt.t.links.new(mx.outputs[0], out.inputs[0])
+    return m
+
+
+def escurece(m, func, dur):
+    """Apaga o material inteiro ao longo do tempo: func(t) = 0 pleno, 1 preto. Serve para tirar do quadro
+    um reflexo que, de perto, viraria fundo colorido."""
+    from . import anim
+    nt = NT(m.node_tree)
+    out = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+    orig = out.inputs[0].links[0].from_socket
+    v = nt.no("ShaderNodeValue").outputs[0]
+    mx = nt.no("ShaderNodeMixShader", {0: v})
+    nt.t.links.new(orig, mx.inputs[1])
+    nt.t.links.new(nt.no("ShaderNodeBsdfDiffuse", {"Color": (.0008, .0008, .0008, 1)}).outputs[0], mx.inputs[2])
+    nt.t.links.new(mx.outputs[0], out.inputs[0])
+    anim.anima(nt.t, v.path_from_id("default_value"), func, dur)
     return m
 
 

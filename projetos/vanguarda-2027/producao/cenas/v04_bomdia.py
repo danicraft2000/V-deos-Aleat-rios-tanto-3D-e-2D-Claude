@@ -97,15 +97,7 @@ def monta():
     esp = M.metal("espelho", "prata", rug=.012, marcas=.012, escala=1.5)
     mold = M.metal("moldura", "aluminio", rug=.22, marcas=.05)
     # quando a imagem trava, as molduras escurecem: fora do letreiro não sobra grade, só preto
-    nm = M.NT(mold.node_tree)
-    sm_ = next(n for n in mold.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
-    metal_ = sm_.inputs[0].links[0].from_socket
-    apagada = nm.no("ShaderNodeValue").outputs[0]
-    mxm = nm.no("ShaderNodeMixShader", {0: apagada})
-    nm.t.links.new(metal_, mxm.inputs[1])
-    nm.t.links.new(nm.no("ShaderNodeBsdfDiffuse", {"Color": (.0008, .0008, .0008, 1)}).outputs[0], mxm.inputs[2])
-    nm.t.links.new(mxm.outputs[0], sm_.inputs[0])
-    A.anima(nm.t, apagada.path_from_id("default_value"), lambda t: A.suave(A.faixa(t, 5.5, 6.75)), DUR)
+    M.escurece(mold, lambda t: A.suave(A.faixa(t, 5.5, 6.75)), DUR)
     corpo = M.fosco("atras", (.004, .004, .005), .5)
     w = .484
     vs = [(-w, 0, -w), (w, 0, -w), (w, 0, w), (-w, 0, w), (-w, .07, -w), (w, .07, -w), (w, .07, w), (-w, .07, w)]
