@@ -154,9 +154,7 @@ def monta():
     # ------------------------------------------------ as letras-compromisso
     for n, (k, i, j, cor, t0) in enumerate(comp):
         o = b.todas()[k]
-        o.data.materials.clear()
-        for m in (esmalte[cor], quina[cor], lateral[cor]):
-            o.data.materials.append(m)
+        M.troca(o, (esmalte[cor], quina[cor], lateral[cor]))
         base, alt = b.base[k].copy(), (1.0 if k == "A" else .67)
         e0 = .80 / alt
         t1 = 2.93 + .03 * n
@@ -189,6 +187,21 @@ def monta():
         A.anima(o, "location", lambda t, p=b.base[k].copy(), n=n: (p.x, p.y - .10 * A.pulso(t - 4.86 - .016 * n, 4.0, .26), p.z), DUR)      # clique de carimbo
 
     # ------------------------------------------------ luz rasante no calendário + estúdio nas letras
+    # a noite engole o mês: um véu preto entre as letras e a parede fecha até sobrar só o metal
+    mv, nv, sv = M.novo("veu")
+    fecha = nv.no("ShaderNodeValue").outputs[0]
+    mx = nv.no("ShaderNodeMixShader", {0: fecha})
+    nv.t.links.new(nv.no("ShaderNodeBsdfTransparent").outputs[0], mx.inputs[1])
+    nv.t.links.new(nv.no("ShaderNodeEmission", {"Color": (0, 0, 0), "Strength": 0.0}).outputs[0], mx.inputs[2])
+    nv.t.links.new(mx.outputs[0], sv.inputs[0])
+    mv.cycles.emission_sampling = "NONE"
+    veu = c.plano("Veu da noite", (44, 26), (0, PAREDE - LADO / 2 - .02 + .9, 0), (math.radians(90), 0, 0), mv)
+    veu.visible_glossy = veu.visible_diffuse = veu.visible_shadow = veu.visible_transmission = False
+    A.anima(nv.t, fecha.path_from_id("default_value"), lambda t: A.suave(A.faixa(t, 3.25, 4.4)), DUR)
+    A.visivel(veu, [(0, False), (3.25, True)])
+    for o in c.colecao("Calendario").objects:
+        A.visivel(o, [(0, True), (4.45, False)])
+
     L = luz.degrade(c, .85)
     L[1].data.energy *= .6
     luz.acende(c, L, lambda t: A.suave(A.faixa(t, 2.5, 3.5)))

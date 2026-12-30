@@ -99,9 +99,7 @@ def monta():
     luz.desalinha(b, 1.2, 17)
     for k, o in b.o.items():
         if k == "R":
-            o.data.materials.clear()
-            for m in azul:
-                o.data.materials.append(m)
+            M.troca(o, azul)
         o.data.materials.append(anel)
         for p in o.data.polygons:
             y = p.center.y + prof / 2

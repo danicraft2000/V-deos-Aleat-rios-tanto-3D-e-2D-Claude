@@ -25,7 +25,7 @@ CHAO = .21                         # o chão fica logo atrás das letras deitada
 CORES = [(.95, .13, .008), (.93, .018, .10), (.90, .02, .015), (.98, .40, .012), (.78, .012, .30), (.99, .62, .03)]
 
 
-def gel(nome, cor, brilho=.0):
+def gel(nome, cor, brilho=.0, ior=1.49):
     """Acrílico tingido: transparente colorido (sombra = vitral) + corpo leitoso + reflexo de placa."""
     m, nt, out = M.novo(nome)
     tr = nt.no("ShaderNodeBsdfTransparent", {"Color": tuple(q ** .55 for q in cor)})
@@ -33,7 +33,7 @@ def gel(nome, cor, brilho=.0):
     tl = nt.no("ShaderNodeBsdfTranslucent", {"Color": tuple(min(1, 1.25 * q) for q in cor)})
     gl = nt.no("ShaderNodeBsdfGlossy", {"Roughness": .06})
     em = nt.no("ShaderNodeEmission", {"Color": cor, "Strength": brilho})
-    fr = nt.no("ShaderNodeFresnel", {"IOR": 1.49}).outputs[0]
+    fr = nt.no("ShaderNodeFresnel", {"IOR": ior}).outputs[0]
     lk = nt.t.links.new
 
     def mix(f, a, b):
@@ -128,10 +128,12 @@ def monta():
     # ------------------------------------------------ elenco
     face = M.aluminio("face", rug=.24, aniso=.55, escova="x", riscos=.22)
     mats = [face, M.cromo("bisel", rug=.05), M.aluminio("lado", rug=.18, aniso=0, escova=None)]
-    laranja, vermelho = gel("gel_G", (.96, .13, .006), .0), gel("gel_ENTE", (.92, .008, .016), .0)
-    b = Bloco(c, "gente", mats, prof=.40, mats_semente=[laranja] * 3, mats_nome=[vermelho] * 3, prof_nome=.20, avanco=.34)
+    laranja, vermelho = gel("gel_G", (.96, .13, .006), .0, 1.72), gel("gel_ENTE", (.92, .008, .016), .0, 1.72)
+    # acrílico de verdade conduz a luz por dentro e a devolve pelas arestas: a quina acende mais que a face
+    q_lar, q_ver = gel("gel_G_quina", (1.0, .30, .02), .0, 1.72), gel("gel_ENTE_quina", (1.0, .055, .035), .0, 1.72)
+    b = Bloco(c, "gente", mats, prof=.40, mats_semente=[laranja, q_lar, laranja], mats_nome=[vermelho, q_ver, vermelho], prof_nome=.20, avanco=.34)
     luz.desalinha(b, 1.0, 16)
-    for mt, f0 in ((laranja, .16), (vermelho, .20)):
+    for mt, f0 in ((laranja, .13), (vermelho, .16), (q_lar, .95), (q_ver, 1.0)):
         q = mt.node_tree.nodes["transparencia"].inputs[0]              # de vitral a esmalte: na assinatura precisa ler
         A.anima(mt.node_tree, q.path_from_id("default_value"), lambda t: .42 - .40 * noite(t), DUR)
         e = mt.node_tree.nodes[mt["em"]].inputs[1]

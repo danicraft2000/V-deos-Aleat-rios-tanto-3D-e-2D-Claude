@@ -174,7 +174,7 @@ def monta():
     ch = c.area("Rasante", (-9, -4.6, 5.5), (0, 0, 0), (1.2, 4), 1500, (.70, .90, 1))
     A.anima(ch.data, "energy", lambda t: 90 if t < CORTE else 200 + 620 * A.suave(A.faixa(t, 4.8, 6.9)), DUR)
     c.so_ilumina([fr, ch], list(b.todas().values()), "Cheios")
-    L = luz.degrade(c, .55, cores=((.92, .98, 1), (.60, .85, 1), (1, 1, 1)), centro=(0, -1.6, 0))
+    L = luz.degrade(c, .85, cores=((.92, .98, 1), (.60, .85, 1), (1, 1, 1)), centro=(0, -1.6, 0))
     luz.acende(c, L, lambda t: 0 if t < CORTE else A.suave(A.faixa(t, 5.8, 7.6)))
     c.so_ilumina(L, list(b.todas().values()), "Letras")
 
@@ -191,11 +191,16 @@ def monta():
     p_ = M.bsdf(azul)
     p_.inputs["Emission Color"].default_value, p_.inputs["Emission Strength"].default_value = (.004, .035, 1.0, 1), .42      # acrílico aceso por dentro: lê no preto
     azul.cycles.emission_sampling = "NONE"
+    # os cheios saem de dentro da luz e a trazem nas arestas: o acrílico conduz e devolve pela quina
+    for mt, cor_q, f0 in ((branco, (.42, .90, 1.0), .45), (azul_q, (.16, .42, 1.0), .60)):
+        q_ = M.bsdf(mt)
+        q_.inputs["Emission Color"].default_value = (*cor_q, 1)
+        mt.cycles.emission_sampling = "NONE"
+        A.anima(mt.node_tree, q_.inputs["Emission Strength"].path_from_id("default_value"),
+                lambda t, f0=f0: f0 * (.35 + .65 * A.suave(A.faixa(t, 5.4, 7.2)) + .8 * A.queda(t - 8.96, .5) * (t >= 8.96)), DUR)
     for k, o in b.todas().items():
         escuro = k == "A" or k.startswith("n_")
-        o.data.materials.clear()
-        for m in ((azul, azul_q, azul) if escuro else (ciano, branco, ciano)):
-            o.data.materials.append(m)
+        M.troca(o, (azul, azul_q, azul) if escuro else (ciano, branco, ciano))
     # saem dos negativos enquanto a porta ainda gira: a paralaxe mostra a extrusão nascendo
     sai = {"N": 5.45, "R": 5.62, "G": 5.80, "A3": 5.98, "V": 6.15, "U": 6.33, "D": 6.58, "A2": 7.08, "A": 7.59}
     for k, t0 in sai.items():

@@ -4,6 +4,7 @@ dispersão espectral (número de Abbe)."""
 import math
 
 import bpy
+import numpy as np
 
 from . import recursos
 
@@ -109,6 +110,17 @@ class NT:
         n.attribute_type = tipo
         n.attribute_name = nome
         return n
+
+
+def troca(o, mats):
+    """Troca os materiais da peça sem perder qual face usa qual (materials.clear() sozinho zera o índice das faces)."""
+    me = o.data
+    ix = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("material_index", ix)
+    me.materials.clear()
+    for m in mats:
+        me.materials.append(m)
+    me.polygons.foreach_set("material_index", ix)
 
 
 def saida(n):
