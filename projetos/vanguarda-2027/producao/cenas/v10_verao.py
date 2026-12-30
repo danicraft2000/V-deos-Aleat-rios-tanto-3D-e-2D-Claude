@@ -54,7 +54,7 @@ def monta():
     m.cycles.emission_sampling = "NONE"
     A.anima(nt.t, tempo.outputs[0].path_from_id("default_value"), lambda t: t, DUR)
     A.anima(nt.t, est.outputs[0].path_from_id("default_value"), lambda t: A.trilha(t, [(0, 0.0), (3.9, 0.0), (5.3, 1.0), (6.9, 2.0), (8.7, 2.0), (9.8, 3.0)]), DUR)
-    A.anima(nt.t, ganho.outputs[0].path_from_id("default_value"), lambda t: A.trilha(t, [(0, .5), (1.8, 1.5), (4.2, 1.9), (5.3, 1.35), (7.2, 1.25), (8.7, 1.2), (9.9, 1.0)]) + 1.0 * A.queda(t - 8.6, .35) * (t >= 8.6), DUR)
+    A.anima(nt.t, ganho.outputs[0].path_from_id("default_value"), lambda t: A.trilha(t, [(0, 2.2), (1.8, 5.0), (4.2, 4.6), (5.3, 1.35), (7.2, 1.25), (8.7, 1.2), (9.8, .20)]) + 1.0 * A.queda(t - 8.6, .35) * (t >= 8.6), DUR)
     import bmesh
     me = bpy.data.meshes.new("Cupula")
     bm = bmesh.new()
@@ -117,13 +117,11 @@ def monta():
 
     # ------------------------------------------------ letras-monólito
     aco = M.metal("aco_espelhado", "cromo", rug=.10, escova="z", riscos=.10, marcas=.06)
-    mats = [M.metal("face", "aluminio", rug=.085, aniso=.35, escova="z", riscos=.10, marcas=.05), M.cromo("bisel", rug=.05), aco]
-    quente, ntq, outq = M.novo("aquecido")
-    calor = ntq.no("ShaderNodeValue")
-    calor.outputs[0].default_value = 1.0
-    pr = ntq.no("ShaderNodeBsdfPrincipled", {"Base Color": (.95, .52, .02), "Metallic": .9, "Roughness": .28,
-                                             "Emission Color": (1, .36, .004), "Emission Strength": ntq.conta("MULTIPLY", calor.outputs[0], .90)})
-    ntq.t.links.new(pr.outputs[0], outq.inputs[0])
+    mats = [M.metal("face", "aluminio", rug=.17, aniso=.5, escova="x", riscos=.22, marcas=.05), M.cromo("bisel", rug=.05), aco]
+    # metal aquecido pelo sol: nasce em brasa e esfria até virar ouro escovado
+    quente = M.anodizado("aquecido", (1.0, .47, .035), rug=.22, escova="x")
+    pq = M.bsdf(quente)
+    pq.inputs["Emission Color"].default_value = (1, .36, .004, 1)
     quente.cycles.emission_sampling = "NONE"
     lado_q = M.anodizado("lado_quente", (.95, .22, .01), rug=.25, escova="z")
     b = Bloco(c, "verao", mats, prof=.50, mats_semente=mats, mats_nome=[quente, quente, lado_q], prof_nome=.24, avanco=.42)
@@ -153,6 +151,10 @@ def monta():
     k = len(P_)
     fs += [(i, i + nv, (i + 1) % k + nv, (i + 1) % k) for i in range(k)]
     til = c.malha("Til", vs, fs, [quente], suave=False, col="Tipografia")
+    uv = til.data.uv_layers.new(name="UV")                       # o escovado precisa de UV
+    for l_ in til.data.loops:
+        q = til.data.vertices[l_.vertex_index].co
+        uv.data[l_.index].uv = (q.x + .3 * q.y, q.z + .7 * q.y)
     bv = til.modifiers.new("Chanfro", "BEVEL")
     bv.width, bv.segments, bv.limit_method, bv.harden_normals = .02, 3, "ANGLE", True
     til.parent = b.raiz
@@ -184,7 +186,7 @@ def monta():
     A.anima(a_q, "location", lambda t: (base_a.x, base_a.y + .60 - .72 * A.mola(t - 8.62, 2.2, .5), base_a.z), DUR)
     A.visivel(a_q, [(0, False), (8.60, True)])
     A.visivel(a_comum, [(0, True), (8.95, False)])
-    A.anima(ntq.t, calor.outputs[0].path_from_id("default_value"), lambda t: .55 + 1.4 * A.queda(t - 8.6, .5) * (t >= 8.6) + 1.3 * A.queda(t - 10.34, .35) * (t >= 10.34), DUR)
+    A.anima(quente.node_tree, pq.inputs["Emission Strength"].path_from_id("default_value"), lambda t: .55 - .47 * A.suave(A.faixa(t, 9.0, 10.0)) + 1.4 * A.queda(t - 8.6, .5) * (t >= 8.6) + 1.3 * A.queda(t - 10.34, .35) * (t >= 10.34), DUR)
     for i, k_ in enumerate(("v", "e", "r", "o")):
         ob, base = b.nome[k_], b.base["n_" + k_].copy()
         t0 = 9.84 + i * .07
@@ -195,9 +197,18 @@ def monta():
     L = luz.degrade(c, 1.15, cores=((1, .84, .66), (.70, .80, 1), (1, .9, .8)))
     luz.acende(c, L, lambda t: A.suave(A.faixa(t, 7.8, 9.4)))
     c.so_ilumina(L, [*b.todas().values(), a_comum, a_q, til], "Letras")
-    br = c.area("Brasa", (.1, -.12, -.2), (.1, 5, -.2), (3.4, .9), 34, (1, .30, .04))
-    A.anima(br.data, "energy", lambda t: 34 * A.suave(A.faixa(t, 9.8, 10.4)), DUR)
-    c.so_ilumina([br], list(b.o.values()) + [a_comum], "Metal")
+    # depois que o sol passa, o metal deixa de ver céu e vê estúdio: rebatedor em degradê e recortes, só nas letras
+    P = [c.painel(n_, loc_, (0, 0, 0), tam_, f_, cor_, borda=bd_, vazado=True) for n_, loc_, tam_, f_, cor_, bd_ in (
+        ("Rebatedor", (-4.6, -14, 2.6), (13, 11), 1.15, (1, .93, .85), .5), ("Faixa", (2.4, -13, -3.0), (12, 1.6), 1.7, (1, .84, .66), .45),
+        ("Topo", (0, -2.6, 7), (10, 1.7), 5, (1, .92, .82), .35), ("Recorte E", (-7, 2.2, .6), (1, 8), 9, (1, .70, .40), .35), ("Recorte D", (7, 1.8, 0), (1, 8), 7, (.62, .74, 1), .35))]
+    c.so_ilumina(P, [*b.todas().values(), a_comum, a_q, til], "Estudio das letras")
+    luz.acende(c, P, lambda t: A.suave(A.faixa(t, 8.9, 9.9)))
+    # cada letra de VERÃO aquece o metal que tem atrás de si
+    for i, (k_, w_) in enumerate((("v", .34), ("e", .24), ("r", .26), ("o", .36))):
+        q = b.mundo("n_" + k_)
+        br = c.area(f"Brasa {k_}", (q.x, -.17, q.z), (q.x, 5, q.z), (w_, .34), 1.5, (1, .28, .03), disco=True)
+        A.anima(br.data, "energy", lambda t, a=9.95 + i * .07: 1.5 * (A.suave(A.faixa(t, a, a + .4)) + 2.2 * A.queda(t - 10.34, .3) * (t >= 10.34)), DUR)
+        c.so_ilumina([br], list(b.o.values()) + [a_comum], f"Metal {k_}")
 
     # ------------------------------------------------ câmera: lancha -> grua
     c.camera(24, f=.9)
@@ -216,7 +227,9 @@ def monta():
     ln_ = next(n_ for n_ in fm.node_tree.nodes if n_.type == "EMISSION")
     if not ln_.inputs["Color"].is_linked:
         A.anima(fm.node_tree, ln_.inputs["Color"].path_from_id("default_value"), lambda t: (*tinta(t), 1), DUR)
-    c.forca_painel(fio, lambda t: 1.6 * A.suave(A.faixa(t, .05, 1.0)) * (1 - .55 * A.suave(A.faixa(t, 8.9, 10.2))))
+    c.forca_painel(fio, lambda t: (1.6 + 5.4 * (1 - A.suave(A.faixa(t, 3.6, 5.3)))) * A.suave(A.faixa(t, .02, .6)) * (1 - .55 * A.suave(A.faixa(t, 8.9, 10.2))))
     c.so_ilumina([fio], [o], "Mar")
-    c.raios_de(lambda t: Vector(A.spline(t, kp)) + dir_sol(t) * 500, lambda t: .10 * A.suave(A.faixa(t, 4, 8.6)) + .16 * A.queda(t - 8.6, .5) * (t >= 8.6))
+    # raios do sol; no último toque (10,34) o til pousa e os raios saem do próprio Ã
+    c.raios_de(lambda t: Vector(A.spline(t, kp)) + dir_sol(t) * 500 if t < 9.9 else b.mundo("A2"),
+               lambda t: (.10 * A.suave(A.faixa(t, 4, 8.6)) + .16 * A.queda(t - 8.6, .5) * (t >= 8.6)) * (1 - A.suave(A.faixa(t, 9.1, 9.8))) + .15 * A.queda(t - 10.34, .30) * (t >= 10.34))
     return c

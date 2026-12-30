@@ -162,8 +162,8 @@ def monta():
         nu.visible_shadow = False
     grupos = (("Feixes ciano", [f for f in furos if f[0] not in anil], (.10, .62, .95)), ("Feixes anil", [f for f in furos if f[0] in anil], (.13, .11, 1.0)))
     for nome_, fu, cor in grupos:
-        fx = feixes(c, nome_, fu, -.01, 7.0, (-1.0, 9.5, 2.0), cor, .15)
-        c.forca_painel(fx, lambda t: A.suave(A.faixa(t, .3, 1.3)) * nivel(t) / 1.6 * (1 - .985 * A.suave(A.faixa(t, 2.30, 3.25))) if t < CORTE else .30 * A.suave(A.faixa(t, 6.7, 7.8)))
+        fx = feixes(c, nome_, fu, -.01, 7.0, (-1.0, 9.5, 2.0), cor, .115)
+        c.forca_painel(fx, lambda t: A.suave(A.faixa(t, .3, 1.3)) * nivel(t) / 1.6 * (1 - .985 * A.suave(A.faixa(t, 2.30, 3.25))) if t < CORTE else .30 * A.suave(A.faixa(t, 6.7, 7.8)) * (1 - A.suave(A.faixa(t, 8.9, 10.2))))      # recolhem: a assinatura fica no preto
         fx.parent = pivo
         ft = feixes(c, nome_ + " (verso)", [(k, f) for k, f in fu], ESPES + .01, -5.0, (.8, ESPES - 9.5, -1.4), cor, .20)
         c.forca_painel(ft, lambda t: 0.0 if t < CORTE else .9 * (1 - A.suave(A.faixa(t, 4.75, 5.35))))
@@ -220,4 +220,5 @@ def monta():
                    lambda t: A.trilha(t, [(0, 14), (2.6, -8), (CORTE - .01, -24)]) if t < CORTE - 1e-4 else A.trilha(t, [(CORTE, 9), (5.9, 5), (8.0, 0)]),
                    foco=lambda t: (0, -1.6, 0) if t > 6 else (0, 0, 0),
                    lente=lambda t: A.trilha(t, [(0, 24), (2.6, 24), (CORTE - .01, 16)]) if t < CORTE - 1e-4 else A.trilha(t, [(CORTE, 30), (5.2, 36), (8.6, 45), (11.8, 46)]), treme=.015, cortes=(CORTE,))
+    c.recentra(7.0, 8.6, dy=-.07)
     return c

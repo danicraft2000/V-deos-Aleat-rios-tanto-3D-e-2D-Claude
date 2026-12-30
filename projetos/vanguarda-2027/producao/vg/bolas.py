@@ -59,6 +59,7 @@ def _material(nome, rug=.45, bump=0.0, escala=60, tipo="voronoi", coat=0.0, shee
     al = nt.no("ShaderNodeAttribute", attribute_type="INSTANCER", attribute_name="alfa").outputs["Fac"]
     fixo = nt.no("ShaderNodeAttribute", attribute_type="OBJECT", attribute_name="solida").outputs["Fac"]
     f = nt.conta("MAXIMUM", al, fixo)
+    nt.poe(p, "Specular IOR Level", nt.conta("ADD", .10, nt.conta("MULTIPLY", fixo, .40)))      # as cópias congeladas são foscas: sem faíscas nos poros
     tr = nt.no("ShaderNodeBsdfTransparent")
     mx = nt.no("ShaderNodeMixShader", {0: f})
     nt.t.links.new(tr.outputs[0], mx.inputs[1])

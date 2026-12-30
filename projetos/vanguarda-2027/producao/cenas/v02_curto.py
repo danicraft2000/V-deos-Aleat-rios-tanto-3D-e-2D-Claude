@@ -80,4 +80,5 @@ def monta():
     alvo = lambda t: A.trilha(t, [(0, (-.5, 0, .9)), (.5, (-.3, 0, .8)), (.75, (.1, 0, .25), A.expo_sai), (1.3, (0, 0, 0), A.expo_sai)])
     rol = lambda t: A.trilha(t, [(0, 16), (.27, 14), (.45, 6, A.expo_sai), (.61, 5), (.8, -8, A.expo_sai), (1.03, -7), (1.3, 0, A.expo_sai)])
     c.anima_camera(pos, alvo, rol, foco=lambda t: (0, -.1, 0))
+    c.recentra(.62, 1.30, dy=-.03)
     return c

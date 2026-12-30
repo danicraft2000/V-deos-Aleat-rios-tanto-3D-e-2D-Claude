@@ -110,7 +110,7 @@ def monta():
         p_.inputs["Emission Color"].default_value, p_.inputs["Emission Strength"].default_value = (.86, .93, 1, 1), luz_
         m_.cycles.emission_sampling = "NONE"
         return m_
-    mats = [perola("perola", (.90, .92, .95), .34, .45, .20), perola("quina", (.95, .96, 1), .10, .9, .10), perola("lado", (.42, .47, .55), .22, .8, .02)]
+    mats = [perola("perola", (.90, .92, .95), .34, .45, .34), perola("quina", (.95, .96, 1), .10, .9, .10), perola("lado", (.42, .47, .55), .22, .8, .02)]
     h = .76
     gav, gtu = c.vazio("AVEN", pai=b.raiz), c.vazio("TURA", pai=b.raiz)
     av = texto(c, "AVEN", mats, h=h, peso="Demi", prof=.20, chanfro=.018, pai=gav, prefixo="aven", esp=.05)
@@ -226,7 +226,7 @@ def monta():
     A.anima(farol.data, "energy", lambda t: 22 * (1 - A.suave(A.faixa(t, 3.2, 3.9))), DUR)
     subiu = lambda t: A.suave(A.faixa(t, 3.4, 4.6))
     # o que a face espelha para esta câmera fica adiante e no alto: um céu em degradê, escuro de um lado
-    F_ = [c.painel("Ceu da face", (2.2, 6.6, 7.6), (0, 0, 0), (11, 6.5), .16, (.92, .96, 1), modo="gradiente"), c.area("Brilho 1", (-1.9, 3.0, 3.5), (-1.1, 0, 0), (.5, .4), 26, (1, .96, .90)), c.area("Brilho 2", (.9, 2.6, 3.1), (.4, 0, 0), (.45, .35), 24, (.86, .93, 1)), c.area("Brilho 3", (2.3, 1.6, 2.6), (1.3, -.8, 0), (.45, .35), 12, (1, 1, 1))]
+    F_ = [c.painel("Ceu da face", (2.2, 6.6, 7.6), (0, 0, 0), (11, 6.5), .16, (.92, .96, 1), modo="gradiente"), c.area("Brilho 1", (-1.9, 3.0, 3.5), (-1.1, 0, 0), (.5, .4), 11, (1, .96, .90)), c.area("Brilho 2", (.9, 2.6, 3.1), (.4, 0, 0), (.45, .35), 11, (.86, .93, 1)), c.area("Brilho 3", (2.3, 1.6, 2.6), (1.3, -.8, 0), (.45, .35), 9, (1, 1, 1))]
     c.so_ilumina(F_, torres, "So as torres")
     luz.acende(c, F_, subiu)
     # as paredes espelham o que está embaixo e na frente: uma cortina de luz com frestas
@@ -235,7 +235,7 @@ def monta():
     c.so_ilumina(W, torres, "So as torres")
     luz.acende(c, W, subiu)
     # AVENTURA tem a própria luz, vinda do alto: é a palavra que o olho lê primeiro
-    K = [c.area("Chave aventura", (-2.4, -3.2, 5.4), (0, .2, 0), (1.6, 1.0), 330, (1, .98, .95)), c.area("Contra aventura", (2.6, 4.4, 3.6), (.3, .3, 0), (2.4, .6), 260, (.86, .93, 1))]
+    K = [c.area("Chave aventura", (-3.2, -2.2, 5.2), (-.5, .5, 0), (2.2, 1.2), 620, (1, .98, .95)), c.area("Contra aventura", (2.6, 4.4, 3.6), (.3, .3, 0), (2.4, .6), 120, (.86, .93, 1))]
     c.so_ilumina(K, av + tu, "Aventura")
     luz.acende(c, K, subiu)
     luz.acende(c, P, lambda t: .55 * subiu(t))

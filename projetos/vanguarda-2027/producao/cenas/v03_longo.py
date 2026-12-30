@@ -205,21 +205,19 @@ def monta():
         x = o.location.x * k
         t0 = bate[i]
         A.anima(o, "location", lambda t, x=x, t0=t0: (x, -R + .2, -1.42 - 2.2 * (1 - A.sai(A.faixa(t, t0 - .30, t0 + .30), 4)) + .05 * A.pulso(t - t0 - .1, 3, .3)), DUR)
-        A.anima(o, "rotation_euler", lambda t, t0=t0: (math.radians(-68) * (1 - A.sai(A.faixa(t, t0 - .25, t0 + .5), 4)), 0, 0), DUR)
+        A.anima(o, "rotation_euler", lambda t, t0=t0: (math.radians(-9 - 60 * (1 - A.sai(A.faixa(t, t0 - .25, t0 + .5), 4))), 0, 0), DUR)      # para deitada 9 graus: a face vê o rebatedor, não o chão preto
         A.visivel(o, [(0, False), (t0 - .35, True)])
     dg = luz.degrade(c, .48, centro=(0, -R - .5, 1.6), esc=2.4)
-    dt = luz.degrade(c, 1.9, centro=(0, -R - .5, -1.2), esc=2.4)           # só para a palavra
+    dt = luz.degrade(c, 1.0, centro=(0, -R - .5, -1.2), esc=2.4)           # só para a palavra
+    dt.append(c.painel("Rebatedor da palavra", (-6.5, -R - 13, 4.4), (0, -R, -1.4), (17, 8), .85, (1, .98, .95), borda=.5, vazado=True))
     luz.acende(c, [*dg, *dt], lambda t: A.suave(A.faixa(t, 6.6, 8.2)))
     c.so_ilumina(dt, L, "Palavra")
     luz.acende(c, P, lambda t: .15 + .85 * A.suave(A.faixa(t, 6.4, 7.8)))
-    luz.varre(c, 8.9, 10.4, de=(-11, -13, -.8), ate=(11, -13, -1.6), forca=1500, tam=(.8, 6))
-    for i, a in enumerate((-34, -14, 8, 27)):          # raios rasantes sob a palavra
-        cone = E.cone_luz(c, f"Raio {i}", (a * .05, -R + 1.0, -2.2), (a * .30, -R - 9, -2.35 + abs(a) * .012), .05, 1.25, (.85, .92, 1), 1.0)
-        E.forca_mat(c, cone, lambda t, i=i: .09 * A.suave(A.faixa(t, 9.6 + i * .08, 10.1)) * (1 - A.suave(A.faixa(t, 10.5, 11.3))))
+    luz.varre(c, 8.9, 10.4, de=(-11, -13, -.8), ate=(11, -13, -1.6), forca=800, tam=(.8, 6))
     A.anima(raiz, "rotation_euler", lambda t: (0, 0, math.radians(26) * (1 - A.sai(A.faixa(t, 6.3, 8.35), 3))), DUR)
 
     # o piso não vê o estúdio: reflete só o logotipo, o resto é preto
-    c.so_ilumina(list(P.values()) + dg, [o for o in c.sc.objects if o.type == "MESH" and o.name != "Piso" and not o.name.startswith("Raio")], "Tudo menos o piso")
+    c.so_ilumina(list(P.values()) + dg, [o for o in c.sc.objects if o.type == "MESH" and o.name != "Piso"], "Tudo menos o piso")
 
     # ------------------------------------------------ câmera
     c.camera(22, f=.20)
@@ -242,4 +240,5 @@ def monta():
             return A.spline(t, ka)
         return A.mix((3.2, -3.0, 2.9), (0, -R, 1.0), A.suave(A.faixa(t, 6.4, 7.4)))
     c.anima_camera(pos, alvo, rol, foco=foco, lente=lente, fstop=lambda t: A.trilha(t, [(0, .16), (6.2, .14), (8, .6), (12.4, .6)]))
+    c.recentra(7.0, 8.6, dy=-.05)
     return c

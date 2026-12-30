@@ -443,6 +443,7 @@ def monta():
                    foco=lambda t: A.mix((float(A.spline(t, PO)[0]) - 1.15, 0, .12), A.spline(t, AL), A.suave(A.faixa(t, 1.3, 1.8))),
                    lente=lambda t: A.trilha(t, [(0, 24), (1.7, 24), (2.4, 30), (3.0, 26), (3.62, 28), (4.85, 26), (DUR, 26)]),
                    fstop=lambda t: A.trilha(t, [(0, .9), (1.6, .9), (2.4, .5), (3.4, 1.0), (DUR, 1.2)]), treme=.012)
+    c.recentra(3.6, 4.85, dx=-.06, dy=.02)
     return c
 
 

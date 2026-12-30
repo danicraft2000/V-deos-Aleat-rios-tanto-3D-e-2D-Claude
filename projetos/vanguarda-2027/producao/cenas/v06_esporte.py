@@ -135,8 +135,8 @@ def monta():
         pl.visible_shadow = False
     for i, (k, w) in enumerate((("n_s", 1.4), ("n_o", .9), ("n_t", 1.1))):
         p = b.mundo(k)
-        q = c.area(f"Brasa {i}", (p.x, -.10, p.z), (p.x, 5, p.z), (w, .7), 7, (1, .16, .02))
-        A.anima(q.data, "energy", lambda t: 7 * (A.suave(A.faixa(t, 9.8, 10.2)) + 1.6 * A.queda(t - 9.85, .2) * (t >= 9.85)), DUR)
+        q = c.area(f"Brasa {i}", (p.x, -.10, p.z), (p.x, 5, p.z), (w * .8, .5), 3.2, (1, .16, .02), disco=True)
+        A.anima(q.data, "energy", lambda t: 3.2 * (A.suave(A.faixa(t, 9.8, 10.2)) + 1.6 * A.queda(t - 9.85, .2) * (t >= 9.85)), DUR)
     p = b.mundo("R")
     luz_r = c.area("Sol no R", (p.x + .9, -2.6, p.z + 1.6), tuple(p), (.5, .5), 170, (1, .95, .82))
     A.anima(luz_r.data, "energy", lambda t: 170 * A.suave(A.faixa(t, 9.3, 9.8)), DUR)
@@ -146,7 +146,7 @@ def monta():
     luz.acende(c, L, lambda t: .35 + .65 * A.suave(A.faixa(t, 9.0, 10.0)))
     g1 = c.spot("Refletor 1", (-7, -7.5, 6.5), (0, 0, 0), 5200, (1, .95, .86), 44, .5, .35)
     g2 = c.spot("Refletor 2", (8, -6.5, -5.5), (0, 0, 0), 3000, (.74, .86, 1), 44, .5, .35)
-    luz.acende(c, [g1, g2], lambda t: 1 - .75 * A.suave(A.faixa(t, 9.1, 10.0)))
+    luz.acende(c, [g1, g2], lambda t: 1 - .88 * A.suave(A.faixa(t, 8.75, 9.2)) + .13 * A.suave(A.faixa(t, 9.6, 10.2)))      # apagam antes de a câmera cruzar o reflexo
     # a quadra não vê refletor nenhum: preto puro, só as linhas de cal e o reflexo das letras e bolas
     pecas = [*b.todas().values(), gr, b1, b2, b3, b4, *rastros]
     c.so_ilumina([*L, luz_r, g1, g2, *P.values()], pecas, "Letras e bolas")
@@ -193,4 +193,5 @@ def monta():
                    foco=foco,
                    lente=lambda t: A.trilha(t, [(0, 24), (9.0, 24), (10.0, 42), (12.15, 42)]),
                    fstop=lambda t: A.trilha(t, [(0, .20), (9.2, .22), (10, .5)]), cima=up)
+    c.recentra(9.2, 10.0, dx=-.03, dy=-.05)
     return c

@@ -169,4 +169,5 @@ def monta():
                    foco=lambda t: (A.spline(t, a1) if antes(t) else (0, -.2, 0) if t > 6.9 else tuple(O_)),
                    lente=lambda t: A.trilha(t, [(0, 26), (CORTE, 20)]) if antes(t) else A.trilha(t, [(CORTE, 22), (7.64, 43), (10.45, 43)]),
                    fstop=lambda t: A.trilha(t, [(0, .28), (1.1, .45), (5.3, .5)]) if antes(t) else .7, treme=.008, cortes=(CORTE,))
+    c.recentra(7.05, 7.64, dy=-.03)
     return c

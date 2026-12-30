@@ -197,4 +197,5 @@ def monta():
                    lambda t: A.trilha(t, [(0, 24), (1.6, 14), (3.9, -9), (6.0, 0)]),
                    foco=lambda t: A.mix((-3.4, 0, -1.0), (0, -.3, 0), A.suave(A.faixa(t, .4, 2.4))),
                    fstop=lambda t: A.trilha(t, [(0, .20), (2.0, .26), (4.5, 1.2)]))
+    c.recentra(5.2, 6.7, dx=-.10, dy=-.05)
     return c

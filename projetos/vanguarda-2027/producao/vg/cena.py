@@ -119,8 +119,9 @@ class Cena:
         return self.add(o, "Luzes")
 
     def painel(self, nome, loc, alvo=(0, 0, 0), tam=(3, 1), forca=8.0, cor=(1, 1, 1), borda=.35, modo="caixa",
-               camera=False):
-        """Softbox com queda suave nas bordas: é o que desenha os degradês bonitos no metal."""
+               camera=False, vazado=False):
+        """Softbox com queda suave nas bordas: é o que desenha os degradês bonitos no metal.
+        vazado: onde está apagado, deixa ver o que há atrás (soma luz em vez de tapar o céu ou o domo)."""
         m = bpy.data.materials.new("mat_" + nome)
         try:
             m.use_nodes = True
@@ -144,7 +145,13 @@ class Cena:
         g = nt.no("ShaderNodeNewGeometry")
         tr = nt.no("ShaderNodeBsdfTransparent")
         mx = nt.no("ShaderNodeMixShader", {0: g.outputs["Backfacing"]})
-        nt.t.links.new(e.outputs[0], mx.inputs[1])
+        luz_ = e.outputs[0]
+        if vazado:
+            soma = nt.no("ShaderNodeAddShader")
+            nt.t.links.new(luz_, soma.inputs[0])
+            nt.t.links.new(tr.outputs[0], soma.inputs[1])
+            luz_ = soma.outputs[0]
+        nt.t.links.new(luz_, mx.inputs[1])
         nt.t.links.new(tr.outputs[0], mx.inputs[2])
         nt.t.links.new(mx.outputs[0], out.inputs[0])
         o = self.plano(nome, tam, loc, mat=m)
@@ -321,6 +328,15 @@ class Cena:
         if fstop:
             anim.grava(self.cam.data, "dof.aperture_fstop", T, [fstop(t) for t in T], **k)
 
+    def recentra(self, t0, t1, dx=0.0, dy=0.0):
+        """Acerta a assinatura no quadro por deslocamento de lente: a imagem anda sem mudar perspectiva,
+        movimento nem sincronia. dx, dy = fração do quadro (positivo: para a direita / para cima); entra de t0 a t1."""
+        q = lambda t: anim.suave(anim.faixa(t, t0, t1))
+        for eixo, v in (("shift_x", -dx), ("shift_y", -dy * 9 / 16)):          # o Blender mede em larguras de quadro
+            if v:
+                anim.anima(self.cam.data, eixo, lambda t, v=v: v * q(t), self.dur, self.fps)
+        self._desvio = lambda t: (dx * q(t), dy * q(t))
+
     def raios_de(self, ponto, forca=None):
         """Feixes de sol do compositor saem sempre da posição real da fonte na tela. Chamar depois da câmera."""
         if self.sc.compositing_node_group is None:
@@ -332,7 +348,8 @@ class Cena:
             d = Quaternion(q).inverted() @ (Vector(ponto(t)) - Vector(l))
             z = max(1e-3, -d.z)
             k = f / self.cam.data.sensor_width
-            P.append((.5 + d.x / z * k, .5 + d.y / z * k * 16 / 9))
+            sx, sy = self._desvio(t) if hasattr(self, "_desvio") else (0, 0)
+            P.append((.5 + d.x / z * k + sx, .5 + d.y / z * k * 16 / 9 + sy))
         s = self.no_raios.inputs["Sun Position"]
         ng = self.sc.compositing_node_group
         anim.grava(ng, s.path_from_id("default_value"), T, np.clip(np.array(P), -2, 3), self.fps)
@@ -357,7 +374,7 @@ class Cena:
         if P["bloom"]:
             g = nt.no("CompositorNodeGlare", {"Image": img, "Type": "Bloom", "Quality": "High", "Threshold": P["limiar"],
                                               "Smoothness": .35, "Strength": P["bloom"], "Size": P["tam"],
-                                              "Saturation": 1.0, "Maximum": 30.0, "Clamp": True})
+                                              "Saturation": 1.0, "Maximum": P.get("teto", 30.0), "Clamp": True})
             img = g.outputs["Image"]
         if P["dispersao"]:
             ld = nt.no("CompositorNodeLensdist", {"Image": img, "Distortion": 0.0, "Dispersion": P["dispersao"], "Fit": False})
@@ -392,7 +409,7 @@ class Cena:
         c.use_denoising = True
         c.denoiser = "OPENIMAGEDENOISE"
         c.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-        c.denoising_prefilter = "ACCURATE" if p["spp"] > 60 else "FAST"
+        c.denoising_prefilter = "ACCURATE"
         c.max_bounces = p["saltos"]
         c.diffuse_bounces = min(4, p["saltos"])
         c.glossy_bounces = p["saltos"]
@@ -400,7 +417,7 @@ class Cena:
         c.transparent_max_bounces = 24
         c.volume_bounces = p["vol"]
         c.sample_clamp_indirect = 8.0
-        c.sample_clamp_direct = 0.0
+        c.sample_clamp_direct = 16.0                       # segura faísca isolada sem apagar os brilhos do metal
         c.caustics_reflective = False
         c.caustics_refractive = False
         c.blur_glossy = .3

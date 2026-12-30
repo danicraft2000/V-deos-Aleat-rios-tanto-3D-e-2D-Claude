@@ -54,7 +54,7 @@ def coroa(c, nome, r0, tam, cor_in, cor_out, forca):
 
 def monta():
     c = Cena("09_especial", "Vanguarda Especial", DUR)
-    c.pos.update(bloom=.34, limiar=1.3, tam=.70, vinheta=.26, dispersao=.012, raios=dict(limiar=4.0, forca=.12, tam=.40))
+    c.pos.update(bloom=.25, limiar=1.5, tam=.55, teto=9.0, vinheta=.26, dispersao=.012, raios=dict(limiar=4.0, forca=.12, tam=.40))
     P = luz.estudio(c, frente=.30, lateral=5, topo=4, amb=.20, cor_e=(1, .82, .60), cor_d=(.62, .78, 1))
     face = M.aluminio("face", rug=.23, aniso=.6, escova="x", riscos=.24)
     mats = [face, M.cromo("bisel", rug=.045), M.aluminio("lado", rug=.17, aniso=0, escova=None)]
@@ -68,13 +68,13 @@ def monta():
     sol = [(0, (-3.4, 7, -.9)), (1.9, (-2.3, 7, -.3)), (3.0, (-.2, 7, .25)), (4.0, (.9, 7, -.2)), (4.55, (olho.x * 1.55, 7, olho.z * 1.42)), (5.6, (.4, 7, .7)),
            (6.56, (-.4, 7, 1.9)), (7.5, (-.2, 6.6, 2.6)), (8.25, (0, 6.4, 2.35)), (11.95, (0, 6.4, 2.1))]
     ps = lambda t: Vector(A.spline(t, sol))
-    disco = c.painel("Sol", (0, 7, 0), (0, 0, 0), (1.15, 1.15), 34, (1, .80, .58), modo="disco", borda=.25, camera=True)
+    disco = c.painel("Sol", (0, 7, 0), (0, 0, 0), (1.15, 1.15), 34, (1, .80, .58), modo="disco", borda=.25, camera=True, vazado=True)
     disco.rotation_euler = (math.radians(90), 0, 0)
     brilho = lambda t: (.05 + .55 * A.suave(A.faixa(t, .2, 2.8)) + .55 * A.queda(t - 3.01, .5) * (t >= 3.01) + 1.5 * A.queda(t - 4.5, .45) * (t >= 4.5)
                         + .35 * A.suave(A.faixa(t, 6.2, 7.5)) + .8 * A.queda(t - 8.25, .5) * (t >= 8.25)) * (1 - .72 * A.suave(A.faixa(t, 8.5, 10.4)))
     c.forca_painel(disco, brilho)
     cor = coroa(c, "Coroa", .60, 17.0, (1, .84, .64), (.05, .04, .22), 2.3)
-    c.forca_painel(cor, lambda t: .10 + .9 * brilho(t))
+    c.forca_painel(cor, lambda t: .10 + .9 * min(1.15, brilho(t)))          # no anel de diamante quem cresce é o disco, não a névoa
     for o, dy in ((disco, 0), (cor, .15)):
         A.anima(o, "location", lambda t, dy=dy: tuple(ps(t) + Vector((0, dy, 0))), DUR)
     # a mesma luz, agora iluminando de verdade as laterais (contraluz real)

@@ -164,4 +164,5 @@ def monta():
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka), lambda t: A.trilha(t, [(0, -16), (2.2, 12), (4.3, -10), (6.6, 0)]),
                    foco=lambda t: A.spline(t, ka), lente=lambda t: A.trilha(t, [(0, 22), (4, 24), (6.9, 42), (8.7, 43)]),
                    fstop=lambda t: A.trilha(t, [(0, .10), (4.5, .12), (6.8, .6)]), treme=.03)
+    c.recentra(5.4, 6.9, dx=-.02, dy=-.03)
     return c

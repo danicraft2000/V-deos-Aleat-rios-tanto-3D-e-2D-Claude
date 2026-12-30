@@ -18,7 +18,7 @@ from vg.cena import Cena
 
 DUR = 6.7
 AUDIO = (27.33, 6.67)
-STORY = [.12, .62, 1.0, 1.7, 2.35, 3.0, 3.6, 4.75, 6.2]
+STORY = [.12, .62, 1.0, 1.35, 1.7, 2.35, 3.0, 3.6, 6.2]
 VERM, MAG, AZUL, CIANO = (1.0, .035, .02), (1.0, .03, .30), (.03, .10, 1.0), (.02, .50, .85)
 TELETIPO = [2.88, 3.30, 3.45, 3.57, 3.71, 3.82, 3.95, 4.08, 4.20, 4.44, 4.58, 4.83, 4.95, 5.07, 5.50]
 NQ, PASSO, CRESCE, GIRO = 13, .66, .20, 5.0          # quadros do túnel: quantos, distância, crescimento, graus por quadro
@@ -156,4 +156,5 @@ def monta():
                    foco=lambda t: A.mix(tuple(n0), alvo(t), A.suave(A.faixa(t, 1.0, 1.45))),
                    lente=lambda t: A.trilha(t, [(0, 21), (T_RECUA, 21), (T_ESTALO, 30), (2.6, 35), (3.85, 44), (DUR, 44)]),
                    fstop=lambda t: A.trilha(t, [(0, .8), (1.2, .8), (T_ESTALO, 1.1), (2.6, .8), (3.8, .36)]), treme=.010)
+    c.recentra(3.4, 4.6, dx=.02, dy=.02)
     return c
