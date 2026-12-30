@@ -1,4 +1,4 @@
-"""Os pais do DANICRAFT2000 e o senhor de uniforme verde."""
+"""Os pais do DANICRAFT2000 e o Chalão, dono do hotel."""
 from .comum import *  # noqa: F401,F403
 
 
@@ -143,8 +143,8 @@ def mae(t):
     t.traco("861,295 868,288 876,287", 3.2, (150, 16, 60), afina=(0.4, 0.4))
 
 
-def senhor(t):
-    """Senhor de uniforme verde (o original veio do CapCut AI; aqui ele entra no traço da série).
+def chalao(t):
+    """Chalão, empresário e dono do hotel (o original veio do CapCut AI; aqui ele entra no traço da série).
     Caixa: 0..340 x 0..450."""
     VD, VD_L = (34, 124, 82), (8, 58, 40)
     OURO, OURO_L = (250, 200, 52), (170, 104, 6)
@@ -192,15 +192,16 @@ def senhor(t):
         t.forma("-12,1* -11,-8* -5,-3* -1,-13* 4,-4* 9,-9* 12,1*", BR, linha=1.8, sombra=2)
         t.forma("-15,-1~1 16,-1~1 16,6~1 -15,6~1", OURO, linha=2.0, sombra=1.6)
 
-    # --- chave pendurada
+    # --- chave do hotel, pendurada
     t.forma(elipse(173, 279, 5.4), OURO, linha=2.2, sombra=1.6)
     t.traco(elipse(173, 291, 8.4, 9.4), 5.4, LINHA, afina=None, fechado=True)
     t.traco(elipse(173, 291, 8.4, 9.4), 2.4, (212, 214, 226), afina=None, fechado=True)
     with t.peca("169.6,318* 176.4,318* 176.4,345~1 184.6,345~1 184.6,350.6~1 180.6,350.6* 180.6,353~1 184.6,353* 184.6,359~1 169.6,359~2", OURO, linha=2.2, sombra=1.8):
         pass
     with t.peca(elipse(173, 309, 12.4), OURO, linha=2.4, sombra=3):
-        t.traco(elipse(173, 309, 8), 1.5, OURO_L, afina=None, fechado=True)
-        t.mancha(elipse(169, 304.6, 3.6, 2.2, -35), (255, 255, 255), 0.8)
+        t.traco(elipse(173, 309, 9), 1.3, OURO_L, afina=None, fechado=True)
+        t.pintar(t.m_texto("H", 173, 309.2, 13.5), OURO_L)
+        t.mancha(elipse(166.6, 302.6, 2.8, 1.7, -35), (255, 255, 255), 0.85)
 
     # --- braços
     for lado in (-1, 1):

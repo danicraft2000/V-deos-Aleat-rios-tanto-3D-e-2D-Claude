@@ -19,8 +19,10 @@ FICHAS = {
     "saulo-e-saule": ("SAULO E SAULE", ["saulo", "saule"], (255, 250, 224), (255, 200, 74)),
     "amongo-e-dona-iguilda": ("AMONGO E DONA IGUILDA", ["amongo", "dona_iguilda"], (236, 255, 250), (92, 210, 204)),
     "dona-iguilda-robo": ("DONA IGUILDA ROBÔ", ["dona_iguilda_robo"], (255, 240, 232), (244, 122, 112)),
-    "senhor-do-uniforme-verde": ("SENHOR DO UNIFORME VERDE", ["senhor_do_uniforme_verde"], (255, 252, 234), (236, 200, 132)),
+    "chalao": ("CHALÃO", ["chalao"], (255, 252, 234), (236, 200, 132)),
 }
+# quem está sozinho na ficha pode ganhar uma plaquinha dizendo o que ele é
+PAPEL = {"chalao": "EMPRESÁRIO E DONO DO HOTEL"}
 # espaço entre um e outro (o normal é 150 quando são dois)
 VAO = {"herois-normais": 8, "herois-mutantes": -14}
 
@@ -95,9 +97,11 @@ def ficha(chave, largura=1920, reforco=2):
         pes = _por(t, p, cx, chao, f)
         if n > 1:
             etiqueta(t, p.nome, pes, 667, p.cor, 22 if n > 2 else 25)
+        elif chave in PAPEL:
+            etiqueta(t, PAPEL[chave], pes, 667, p.cor, 25)
         x += p.larg * f + vao
     cenarios.titulo(t, titulo, 640, 70, 78, largura=1150)
-    t.pintar(t.m_texto("ÉPICAS AVENTURAS DE DANICRAFT2000", 640, 704 if n > 1 else 676, 15, espaco=1.2), (255, 255, 255), 0.92)
+    t.pintar(t.m_texto("ÉPICAS AVENTURAS DE DANICRAFT2000", 640, 704 if n > 1 or chave in PAPEL else 676, 15, espaco=1.2), (255, 255, 255), 0.92)
     return t.imagem(reforco).convert("RGB")
 
 
@@ -106,8 +110,9 @@ def ficha(chave, largura=1920, reforco=2):
 CENAS = {
     "herois-na-cidade": ("cidade", [("samu_gamer", 190, 676, 0.60), ("danicraft2000", 420, 678, 0.60), ("leo", 672, 678, 0.60),
                                     ("rafa_pro_rei", 868, 676, 0.60), ("lcjunior2", 1076, 678, 0.60)]),
-    "viloes-no-laboratorio": ("laboratorio", [("prefeito_fake", 1082, 700, 0.44), ("xerife_mal", 902, 704, 0.42),
-                                              ("dona_iguilda_robo", 652, 702, 0.46), ("amongo", 290, 706, 0.62)]),
+    "viloes-no-laboratorio": ("laboratorio", [("saulo", 372, 672, 0.43), ("saule", 856, 672, 0.43),
+                                              ("prefeito_fake", 1146, 700, 0.44), ("xerife_mal", 984, 704, 0.42),
+                                              ("dona_iguilda_robo", 618, 702, 0.46), ("amongo", 190, 706, 0.62)]),
 }
 # letreiro de cada cenário: (texto, meio, altura, tamanho)
 LETREIROS = {"laboratorio": ("LABORATÓRIO DE AMONG-US", 640, 52, 62), "cidade": ("CIDADE", 1010, 92, 84)}

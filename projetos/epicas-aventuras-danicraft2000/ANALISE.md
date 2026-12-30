@@ -59,15 +59,23 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
 - **LCJUNIOR2**: o cabelo estava cortado reto no alto da imagem; completei as pontas.
 - **LÉO**: mesma cara de esperto, com cabelo brilhando e sombra redonda na cabeça.
 
-**Heróis mutantes**: corpo novo, desenhado do zero (o motivo está em "Cuidados"). Os olhos têm a mesma cor da versão normal: Dani azul, Samu e Rafa vermelho. Todos fazem joinha.
+**Heróis mutantes**: corpo novo, desenhado do zero (o motivo está em "Cuidados"). Todos fazem joinha.
 
-**Família**: pai e mãe com o mesmo jeitão, mãos completas e roupa com dobras.
+- **DANICRAFT2000 e SAMU_GAMER**: cachorros. Os olhos têm a mesma cor da versão normal, azul e vermelho.
+- **RAFA_PRO_REI**: gato. Ganhou nariz rosa, bigodes, pupila em pé, listras e rabo fino. Os olhos vermelhos e o dentinho para fora continuam.
+- **LCJUNIOR2**: urso. Ganhou focinho e barriga claros, garras e um rabinho curto. As orelhas redondas e o cabelo verde espetado continuam.
+- **LÉO**: galo, com crista, bico e rabo de penas.
 
-**Prefeito Fake, Xerife Mal e companhia**
+**Pais e Chalão**
+
+- **Pai e mãe**: o mesmo jeitão, com mãos completas e roupa com dobras.
+- **Chalão**: empresário e dono do hotel. Uniforme verde com dourado, gravata-borboleta e a chave do hotel no paletó, agora com um H.
+
+**Vilões e companhia**
 
 - **Prefeito Fake**: martelo de madeira de juiz, calça com botão e bolso.
 - **Xerife Mal**: ganhou uma estrela no paletó, para dar para ver que é xerife.
-- **Saulo e Saule**: óculos com reflexo e gravata listrada.
+- **Saulo e Saule**: óculos com reflexo e gravata listrada. Na cena de teste, aparecem com os outros vilões na frente do Laboratório.
 - **AMONGO**: vidro do capacete com brilho e dentes encaixados.
 - **Dona Iguilda**: sorriso maior e sapato de fivela.
 - **Dona Iguilda Robô**: metade gente e metade lata com parafusos; os quatro braços viraram mangueiras de aço com garras.
@@ -80,7 +88,7 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
 ## Cuidados antes de publicar
 
 1. **Não use a folha antiga dos mutantes no vídeo.** Por baixo da pintura dá para ver a captura de tela de outro desenho animado (o "1.5x" do player ainda aparece). Isso pode dar problema de direitos autorais no YouTube. Os mutantes novos não têm nada dela.
-2. **O senhor do uniforme verde** veio do CapCut AI e tinha marca d'água. O novo foi desenhado do zero no estilo da série.
+2. **A imagem antiga do Chalão** veio do CapCut AI e tem marca d'água. Use a nova, desenhada do zero no estilo da série.
 3. **O AMONGO lembra o tripulante do jogo Among Us**, e o Laboratório leva o nome do jogo. Li as [regras da empresa do jogo para criações de fãs](https://www.innersloth.com/fan-creation-policy/) em 30/12/2026. O resumo:
    - **Pode** desenhar, animar e postar como fã, sem ganhar dinheiro com isso.
    - **Não pode parecer oficial.** Ajuda colocar na descrição do vídeo: "Série de fã, sem ligação com a Innersloth".

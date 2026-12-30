@@ -105,11 +105,12 @@ def sapato(t, x, y, lado, c=(58, 56, 66), sola=None, esc=1.0, linha=None):
 
 
 # ------------------------------------------------------------------------ olhos
-def pupila(t, x, y, rx, ry, iris, linha=2.2, brilho=(-0.32, -0.40), olhar=(0, 0)):
-    """Íris colorida com pupila e dois brilhos."""
+def pupila(t, x, y, rx, ry, iris, linha=2.2, brilho=(-0.32, -0.40), olhar=(0, 0), fenda=False):
+    """Íris colorida com pupila e dois brilhos. fenda=True faz a pupila em pé, de gato."""
+    px, py = (0.27, 0.76) if fenda else (0.52, 0.56)
     with t.peca(elipse(x, y, rx, ry), iris, linha=linha, sombra=0, vivo=0.1,
                 grad=("reto", x, y - ry, x, y + ry, [(0, escurecer(iris, 0.35)), (0.55, iris), (1, clarear(iris, 0.35))])):
-        t.mancha(elipse(x + olhar[0], y + olhar[1], rx * 0.52, ry * 0.56), LINHA)
+        t.mancha(elipse(x + olhar[0], y + olhar[1], rx * px, ry * py), LINHA)
     t.mancha(elipse(x + brilho[0] * rx, y + brilho[1] * ry, rx * 0.30, ry * 0.25), (255, 255, 255))
     t.mancha(elipse(x - brilho[0] * rx * 1.1, y - brilho[1] * ry * 1.05, rx * 0.15, ry * 0.12), (255, 255, 255), 0.85)
 

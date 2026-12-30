@@ -39,7 +39,7 @@ Cada personagem é uma função em `estudio/`. As cores ficam no começo dela, e
 |---|---|
 | `estudio/herois.py` | Samu, Dani, Rafa, LC e Léo |
 | `estudio/mutantes.py` | As versões mutantes |
-| `estudio/adultos.py` | Pai, mãe e o senhor do uniforme verde |
+| `estudio/adultos.py` | Pai, mãe e o Chalão |
 | `estudio/viloes.py` | Prefeito, Xerife, Saulo, Saule, Amongo, Dona Iguilda e a versão Robô |
 | `estudio/cenarios.py` | Laboratório e Cidade |
 | `estudio/fichas.py` | Cartazes e cenas de teste |

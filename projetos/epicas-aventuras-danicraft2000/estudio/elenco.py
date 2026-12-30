@@ -42,13 +42,13 @@ _LISTA = [
     # heróis mutantes
     Pessoa("danicraft2000_mutante", "DANICRAFT2000", mutantes.dani_cachorro, (-16, -46, 249, 398), (122, 44, 224)),
     Pessoa("samu_gamer_mutante", "SAMU_GAMER", mutantes.samu_cachorro, (-16, -46, 249, 398), (226, 40, 44)),
-    Pessoa("rafa_pro_rei_mutante", "RAFA_PRO_REI", mutantes.rafa_raposa, (-16, -46, 249, 398), (224, 36, 196)),
-    Pessoa("lcjunior2_mutante", "LCJUNIOR2", mutantes.lc_ursinho, (-16, -46, 249, 398), (36, 168, 58)),
+    Pessoa("rafa_pro_rei_mutante", "RAFA_PRO_REI", mutantes.rafa_gato, (-16, -46, 249, 398), (224, 36, 196)),
+    Pessoa("lcjunior2_mutante", "LCJUNIOR2", mutantes.lc_urso, (-16, -46, 249, 398), (36, 168, 58)),
     Pessoa("leo_mutante", "LÉO", mutantes.leo_galo, (-16, -46, 249, 398), (14, 128, 140)),
     # família e adultos
     Pessoa("pai_de_danicraft2000", "PAI", adultos.pai, (223, 43, 538, 711), (34, 120, 74), 1.2),
     Pessoa("mae_de_danicraft2000", "MÃE", adultos.mae, (717, 35, 1173, 721), (226, 20, 140), 1.4),
-    Pessoa("senhor_do_uniforme_verde", "SENHOR DO UNIFORME VERDE", adultos.senhor, (33, -8, 313, 444), (24, 110, 70), 1.2),
+    Pessoa("chalao", "CHALÃO", adultos.chalao, (33, -8, 313, 444), (24, 110, 70), 1.2),
     # vilões e companhia
     Pessoa("prefeito_fake", "PREFEITO FAKE", viloes.prefeito, (89, 9, 584, 715), (0, 150, 170), 1.4),
     Pessoa("xerife_mal", "XERIFE MAL", viloes.xerife, (632, 90, 900, 719), (150, 72, 24), 1.2),

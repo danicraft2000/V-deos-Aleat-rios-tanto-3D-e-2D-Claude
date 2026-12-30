@@ -7,20 +7,25 @@ CABECA = ("112,14 147,23 169,50 177,82* 193,79 213,88 222,109 212,133 187,152 15
           " 82,165 66,157* 50,160 36,155~1 46,148 47,141* 32,138 22,128~1 34,124 37,117* 31,92 38,62 57,33 84,18")
 
 
-def _pata(t, x, y, lado, c, linha=3.0):
-    """Patona de bicho, chão em y+42."""
+def _pata(t, x, y, lado, c, linha=3.0, garra=None):
+    """Patona de bicho, chão em y+42. garra: cor das unhas, se tiver."""
     cl = escurecer(c, 0.45)
     with t.em(x, y, espelha=lado < 0):
         with t.peca("-6,-4* 6,-4* 17,1 32,-10 52,-10 69,0 80,16 82,31 74,41.6~3 44,42.6 -10,42~4 -21,36 -17,12", c, linha=linha, sombra=8, grad=False):
             t.traco("61,42 57,31 61,21", 2.6, cl, afina=(1, 0.15))
             t.traco("42,42.6 37.6,31 41,21", 2.6, cl, afina=(1, 0.15))
             t.mancha("30,-5 44,-7.4 58,-4.2 66,2.4 56,0.4 42,-2.2", (255, 255, 255), 0.30, macio=0.4)
+        if garra:
+            for gx, gy, r in ((78, 33, -8), (59, 37.6, 2), (39, 38.4, 5)):
+                with t.em(gx, gy, rot=r, esc=0.86):
+                    t.forma("-7,3.6* -7.4,-3 -1,-7 5,-3.4 9,6.6~1 1,5.6", garra, linha=2.4, sombra=2)
 
 
 def _emenda_perna(t, x, lado, c, r=8.4):
     """A perna entra na pata sem linha no meio."""
+    b = min(r + 5, 13.4)  # não deixa passar por cima do contorno da pata
     with t.em(x, 350, espelha=lado < 0):
-        t.mancha(f"{-r},-4* {r},-4* {r + .1},0.4 {r + 5},2.4 {r + 5},13 0,16.4 {-r - 5},14 {-r - 4},6 {-r},3", c)
+        t.mancha(f"{-r},-4* {r},-4* {r + .1},0.4 {b},2.4 {b},13 0,16.4 {-b},14 {1 - b},6 {-r},3", c)
 
 
 def _mao_quadril(t, c, linha):
@@ -44,7 +49,8 @@ def _joinha(t, x, y, c, linha, rot=0.0, esc=1.0):
 TRONCO = "98,150* 136,150* 143,186 150,220 143,247 119,259 95,252 83,230 86,192"
 
 
-def _corpo(t, c, barriga=None, pata=None, perna=None, rabo=None, linha=3.0):
+def _corpo(t, c, barriga=None, pata=None, perna=None, rabo=None, linha=3.0, tronco=TRONCO, grosso=1.0, marcas=None):
+    """grosso: pernas e braços mais cheios. marcas: listras pintadas no tronco."""
     if rabo:
         rabo()
     # pernas e patas
@@ -53,13 +59,15 @@ def _corpo(t, c, barriga=None, pata=None, perna=None, rabo=None, linha=3.0):
         if perna:
             perna(cam, x)
         else:
-            tubo(t, cam, 19, 17, c, linha)
-            _emenda_perna(t, x, lado, c)
+            tubo(t, cam, 19 * grosso, 17 * grosso, c, linha)
+            _emenda_perna(t, x, lado, c, 8.4 * grosso)
     # braços (saem de trás do tronco)
-    tubo(t, "100,184 68,190 45,212 55,232 80,244", 17, 15, c, linha)
-    tubo(t, "130,184 150,208 172,219 193,206 203,188", 17, 14, c, linha)
+    tubo(t, "100,184 68,190 45,212 55,232 80,244", 17 * grosso, 15 * grosso, c, linha)
+    tubo(t, "130,184 150,208 172,219 193,206 203,188", 17 * grosso, 14 * grosso, c, linha)
     # tronco em formato de pera
-    with t.peca(TRONCO, c, linha=linha, sombra=8):
+    with t.peca(tronco, c, linha=linha, sombra=8):
+        if marcas:
+            marcas()
         if barriga:
             t.mancha("112,182 128,184 137,206 137,232 124,247 109,243 102,222 103,198", barriga, 1.0, macio=0.3)
         t.sombra_projetada("20,130* 230,130* 214,140 187,156 150,170 112,174 60,166 20,150*", 0, 8, opac=0.55)
@@ -67,14 +75,14 @@ def _corpo(t, c, barriga=None, pata=None, perna=None, rabo=None, linha=3.0):
     _joinha(t, 206, 176, c, linha, rot=8, esc=0.94)
 
 
-def _rosto(t, iris=None, linha=3.0, canino=False, nariz=True, boca=True, sobr=None, c=(255, 255, 255)):
+def _rosto(t, iris=None, linha=3.0, canino=False, nariz=True, boca=True, sobr=None, c=(255, 255, 255), fenda=False):
     sobr = sobr or LINHA
     for cx, cy, rx, ry in ((151, 74, 22.6, 36.6), (110, 79, 28.4, 40)):
         with t.peca(elipse(cx, cy, rx, ry, -8), BRANCO_OLHO, linha=linha * 0.9, sombra=0, vivo=0.12, grad=False):
             t.mancha(ler(elipse(cx, cy, rx * 1.12, ry * 1.12, -8)) + elipse(cx + 1.4, cy + 7, rx * 1.02, ry * 1.02, -8), (196, 200, 226), 0.85, macio=0.6, regra=1)
     if iris:
-        pupila(t, 124.6, 84, 10.6, 16, iris, linha=2.0)
-        pupila(t, 156, 79, 9.0, 15, iris, linha=2.0)
+        pupila(t, 124.6, 84, 10.6, 16, iris, linha=2.0, fenda=fenda)
+        pupila(t, 156, 79, 9.0, 15, iris, linha=2.0, fenda=fenda)
     else:
         pupila_preta(t, 124.6, 84, 9.6, 15.6, -8)
         pupila_preta(t, 156, 79, 8.4, 15, -8)
@@ -96,15 +104,22 @@ def _rosto(t, iris=None, linha=3.0, canino=False, nariz=True, boca=True, sobr=No
         t.traco("207,110 207.6,117 203,122", 2.6, LINHA, afina=(1, 0.5))
 
 
-def _cabeca(t, c, linha=3.2, grad=None):
-    with t.peca(CABECA, c, linha=linha, sombra=13, grad=grad):
+def _cabeca(t, c, linha=3.2, grad=None, forma=CABECA, marcas=None):
+    with t.peca(forma, c, linha=linha, sombra=13, grad=grad):
+        if marcas:
+            marcas()
         t.mancha(elipse(66, 60, 13, 8, -48), (255, 255, 255), 0.30, macio=4)
 
 
-def _topete(t, c):
-    """Uns fiozinhos em pé no alto da cabeça."""
-    t.forma("84,27* 74,18 62,12~1 76,10.6 84,14* 78,4 74,-6~1 88,2 96,9* 96,2 99,-5~1 106,3 113,14.4*", c, linha=2.8, sombra=0, grad=False)
-    t.mancha("86.6,30* 87,18* 96,12.6 108,12 115,15.6* 115,30*", c)
+def _topete(t, c, grad=None):
+    """Uns fiozinhos em pé no alto da cabeça, com o mesmo degradê dela para não aparecer emenda."""
+    if grad is None:
+        x0, y0, x1, y1 = ler(CABECA).limites()
+        grad = ("reto", x0, y0, x1, y1, [(0, clarear(c, 0.07)), (0.55, c), (1, escurecer(c, 0.07))])
+    fios = "84,27* 74,18 62,12~1 76,10.6 84,14* 78,4 74,-6~1 88,2 96,9* 96,2 99,-5~1 106,3 113,14.4*"
+    t.mancha(fios, c, grad=grad)
+    t.mancha("86.6,30* 87,18* 96,12.6 108,12 115,15.6* 115,30*", c, grad=grad)
+    t.traco(fios, 2.8, afina=(0.3, 1), vivo=0.28)
 
 
 def dani_cachorro(t):
@@ -146,43 +161,64 @@ def samu_cachorro(t):
     _rosto(t, (238, 34, 30), sobr=(70, 4, 14), c=V)
 
 
-def rafa_raposa(t):
-    A, A_L, CL = (255, 184, 66), (190, 106, 14), (255, 226, 160)
+# focinho curto, bochecha lisa (para os bigodes aparecerem) e a orelha da frente na mesma linha da cabeça
+CABECA_GATO = ("92,20* 112,14 148,22 172,46 181,78* 193,79 206,88 212,106 206,130 186,150 152,165 112,170"
+               " 82,165 66,157* 52,161 39,155~1 47,147 45,138* 35,116 30,90 26,62 21,34 17,2 16,-26~3 40,-16 64,0")
+
+
+def rafa_gato(t):
+    A, CL = (255, 184, 66), (255, 226, 160)
+    LISTRA = (232, 176, 92)  # multiplica a cor de baixo, então a sombra continua aparecendo
     rosa = (255, 140, 138)
     g = ("reto", 0, -22, 0, 170, [(0, clarear(A, 0.10)), (0.5, A), (1, A)])
 
+    def listras(lista, w=6.4):
+        for a in lista:
+            t.pintar(t.m_traco(a, w, (1, 0.1)), LISTRA, 0.95, "mult")
+
     def rabo():
-        with t.peca("96,244 66,252 30,244 8,216 6,184 20,158~3 32,176 40,196 56,212 76,220 94,222", A, linha=3.0, sombra=7):
-            t.mancha("0,140* 44,140* 38,188* 30,180* 26,192* 18,184* 12,197* 0,190*", CL)
-            t.traco("34,222 50,232 70,236", 2.0, A_L, afina=(0.2, 0.2))
-    _corpo(t, A, barriga=CL, rabo=rabo)
-    with t.peca("128,24* 146,-6 170,-28 196,-44~3 202,-16 198,22 184,62*", A, linha=3.2, sombra=7):
-        with t.peca("152,14* 168,-8 188,-26~2 190,0 184,26 176,44*", rosa, linha=2.2, sombra=4):
-            t.traco("162,20 172,6 180,-6", 1.6, (206, 84, 96), afina=(0.2, 0.2))
-    orelha = "92,19* 58,2 22,-14 -14,-22~3 -2,14 14,46 38,88* 80,80*"
-    t.forma(orelha, A, linha=3.2, sombra=0, grad=g)
-    _cabeca(t, A, grad=g)
-    fundir(t, CABECA, orelha, A, 3.2, grad=g)
-    with t.peca("66,28* 40,12 10,-2~2 18,22 30,42 42,58*", rosa, linha=2.2, sombra=4):
-        t.traco("50,38 36,26 26,16", 1.6, (206, 84, 96), afina=(0.2, 0.2))
-    _topete(t, clarear(A, 0.05))
-    for a in ("40,112 52,113 62,117", "41,124 53,123 63,125"):
-        t.traco(a, 2.0, A_L, afina=(0.3, 0.1))
-    _rosto(t, (238, 34, 30), canino=True, sobr=(120, 58, 10), c=A)
+        """Rabo fino e comprido, com anéis."""
+        cam = "104,238 72,268 30,262 9,230 19,198 4,170"
+        tubo(t, cam, 16, 13, A, 3.0)
+        with t.recorte(t.m_traco(cam, 1, None, perfil=(16, 13))):
+            for a in ("66,254 62,280", "38,252 28,276", "20,238 0,250", "4,212 28,218"):
+                t.pintar(t.m_traco(a, 8, (1, 1)), LISTRA, 0.95, "mult")
+            t.pintar(t.m_forma(elipse(3, 168, 15, 14, 30)), LISTRA, 0.95, "mult")
+
+    _corpo(t, A, barriga=CL, rabo=rabo, marcas=lambda: listras(["150,196 142,199 137,201", "154,212 145,214 140,215", "152,229 144,229 139,228"], 7))
+    # orelhas em pé
+    with t.peca("132,24* 148,-2 166,-22 184,-35~3 192,-8 191,24 180,60*", A, linha=3.2, sombra=7):
+        with t.peca("152,16* 164,-4 179,-20~2 182,2 178,26 172,44*", rosa, linha=2.2, sombra=4):
+            t.traco("160,18 168,6 174,-4", 1.6, (206, 84, 96), afina=(0.2, 0.2))
+    _cabeca(t, A, grad=g, forma=CABECA_GATO, marcas=lambda: listras(["26,79 41,83 53,81", "26,94 41,97 53,95", "30,109 44,110 54,107"]))
+    with t.peca("70,26* 48,10 27,-10~2 30,12 34,34 43,54*", rosa, linha=2.2, sombra=4):
+        t.traco("54,34 44,22 36,10", 1.6, (206, 84, 96), afina=(0.2, 0.2))
+    _topete(t, A, grad=g)
+    _rosto(t, (238, 34, 30), canino=True, sobr=(120, 58, 10), c=A, nariz=False, fenda=True)
+    # nariz pequeno e bigodes
+    t.traco("197,102 197.6,110 194,117", 2.4, LINHA, afina=(1, 0.5))
+    with t.peca("181,86 196,82 211,86~4 207,95 197.4,103~4 187,95", (240, 104, 122), linha=2.4, sombra=3):
+        t.mancha(elipse(192, 87.4, 5.4, 2.4, -6), (255, 255, 255), 0.85)
+    for a in ("66,121 42,113 6,112", "64,129 38,128 0,134", "67,137 44,142 12,156",
+              "207,107 226,100 245,99", "208,115 228,113 247,116", "208,124 225,127 242,135"):
+        t.traco(a, 2.4, LINHA, afina=(1, 0.1))
 
 
-def lc_ursinho(t):
-    C = (166, 168, 178)
+def lc_urso(t):
+    C, CLARO = (160, 162, 174), (214, 216, 226)
     VERDE, VERDE_L = (66, 224, 52), (16, 124, 34)
 
     def rabo():
-        t.forma("100,232 86,254 68,262 54,254 54,240 68,232 86,226", C, linha=3.0, sombra=5)
-    _corpo(t, C, rabo=rabo)
-    with t.peca("140,26 150,4 172,-4 194,4 204,24 196,46 176,54", C, linha=3.2, sombra=7):
-        t.mancha("156,22 166,10 182,10 190,24 184,38 170,42", (198, 200, 210), 1.0, macio=0.3)
-    _cabeca(t, C)
-    with t.peca("58,40 38,32 14,40 2,62 6,88 24,100 42,92 50,66", C, linha=3.2, sombra=7):
-        t.mancha("36,46 20,52 12,66 16,82 28,87 38,76 42,60", (198, 200, 210), 1.0, macio=0.3)
+        """Toquinho de rabo."""
+        t.forma("98,242 92,262 78,271 63,265 60,250 72,240", C, linha=3.0, sombra=5)
+
+    _corpo(t, C, barriga=CLARO, rabo=rabo, grosso=1.24, tronco="95,150* 139,150* 151,184 158,220 150,250 119,263 87,254 75,230 81,190",
+           pata=lambda x, lado: _pata(t, x, 350, lado, C, garra=(70, 68, 84)))
+    # orelhinhas redondas, uma de cada lado
+    for x, y, r in ((49, 34, -30), (164, 18, 20)):
+        with t.peca(elipse(x, y, 25, 23.5, r), C, linha=3.2, sombra=6):
+            t.mancha(elipse(x, y + 1, 14.5, 13, r), CLARO, macio=0.3)
+    _cabeca(t, C, marcas=lambda: t.mancha("98,121 130,117 153,104 176,87 200,78 226,88 230,112 216,138 190,156 150,168 112,170 86,160 74,142 80,127", CLARO, macio=0.3))
     # cabelo verde espetado (o mesmo jeitão da versão normal)
     with t.peca("62,38* 58,24 46,14~1.5 64,14 74,18* 70,0 62,-14~1.5 82,-4 92,6* 94,-14 104,-32~1.5 112,-12 114,2*"
                 " 124,-12 140,-22~1.5 138,-4 134,8* 146,2 160,4~1.5 150,14 140,24* 122,17 100,17 80,24", VERDE, linha=3.0, sombra=5):
