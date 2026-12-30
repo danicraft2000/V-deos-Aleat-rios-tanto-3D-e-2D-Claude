@@ -88,8 +88,8 @@ def monta():
         calor[nome] = (nt.t, v.outputs[0].path_from_id("default_value"), v)
         return m
     azul = [tit("titanio_face", .20), tit("titanio_quina", .08), tit("titanio_lado", .22)]
-    # MOTO sai incandescente do fogo e esfria até o azul-escuro
-    nome_m = [M.anodizado("moto_" + q, cor, rug=rg, escova="x", filme_metal=.6) for q, cor, rg in (("face", (.004, .016, .17), .24), ("quina", (.03, .12, .60), .10), ("lado", (.003, .012, .12), .26))]
+    # MOTO sai incandescente do fogo e esfria até o azul de chama de maçarico
+    nome_m = [M.anodizado("moto_" + q, cor, rug=rg, escova="x", filme_metal=.6) for q, cor, rg in (("face", (.012, .085, .78), .24), ("quina", (.09, .30, .95), .10), ("lado", (.004, .022, .24), .26))]
     for m in nome_m:
         p = M.bsdf(m)
         p.inputs["Emission Color"].default_value = (1, .20, .012, 1)
@@ -243,7 +243,7 @@ def monta():
     L = luz.degrade(c, 1.0, cores=((1, .95, .88), (.70, .85, 1), (1, 1, 1)))
     L[1].data.energy *= .7
     luz.acende(c, L, lambda t: .25 + .75 * A.suave(A.faixa(t, 4.6, 6.0)))
-    c.so_ilumina(L, list(b.o.values()), "Letras")
+    c.so_ilumina(L, list(b.o.values()) + list(b.nome.values()), "Letras")
     o1 = c.area("Oficina", (-4.6, 1.2, -4.2), (0, .8, 0), (1.0, 3.6), 520, (1, .93, .84))
     o2 = c.area("Oficina fria", (4.5, 2.6, -3.0), (0, 1.0, 0), (1.0, 3.0), 360, (.55, .75, 1))
     luz.acende(c, [o1, o2], lambda t: 1 - A.suave(A.faixa(t, 4.2, 5.4)))

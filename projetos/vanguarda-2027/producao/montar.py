@@ -64,6 +64,11 @@ def som(nome, modo):
     return None
 
 
+def aspas(p):
+    """Caminho para a lista do ffmpeg: apóstrofo no nome da pasta (D'Ávila) não pode fechar as aspas."""
+    return "'" + p.replace("'", "'\\''") + "'"
+
+
 def quadros(pasta):
     return sorted(f for f in glob.glob(os.path.join(pasta, "[0-9][0-9][0-9][0-9].*")) if f.endswith((".png", ".exr")))
 
@@ -73,8 +78,8 @@ def com_ffmpeg(fr, passo, s, dur, saida, crf):
     lista = saida + ".txt"
     with open(lista, "w", encoding="utf-8") as f:
         for q in fr:
-            f.write(f"file '{q}'\nduration {passo / FPS:.6f}\n")
-        f.write(f"file '{fr[-1]}'\n")
+            f.write(f"file {aspas(q)}\nduration {passo / FPS:.6f}\n")
+        f.write(f"file {aspas(fr[-1])}\n")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lista]
     if s:
         cmd += ["-ss", f"{s[1]:.4f}", "-t", f"{dur:.4f}", "-i", s[0]]
@@ -100,13 +105,13 @@ def une_ffmpeg(videos, blocos, saida, crf):
     with open(lv, "w", encoding="utf-8") as v, open(la, "w", encoding="utf-8") as a:
         for i, (arq, (_, _, s, dur)) in enumerate(zip(videos, blocos)):
             ult = i == len(videos) - 1
-            v.write(f"file '{arq}'\n" + ("" if ult else f"file '{preto}'\n"))
+            v.write(f"file {aspas(arq)}\n" + ("" if ult else f"file {aspas(preto)}\n"))
             if com_som:
                 n = int(round((int(round(dur * FPS)) + (0 if ult else PAUSA)) * 48000 / FPS))
                 w = f"{saida}.{i:02d}.wav"
                 fonte = ["-ss", f"{s[1]:.4f}", "-t", f"{dur:.4f}", "-i", s[0]] if s else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
                 subprocess.run([*ff, *fonte, "-vn", "-ar", "48000", "-ac", "2", "-af", f"aresample=48000,afade=t=out:st={max(0, dur - .08):.3f}:d=0.08,apad=whole_len={n},atrim=end_sample={n}", w], check=True)
-                a.write(f"file '{w}'\n")
+                a.write(f"file {aspas(w)}\n")
                 tmp.append(w)
     try:
         subprocess.run([*ff, "-f", "concat", "-safe", "0", "-i", lv] + (["-f", "concat", "-safe", "0", "-i", la, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "320k"] if com_som else ["-map", "0:v"])
