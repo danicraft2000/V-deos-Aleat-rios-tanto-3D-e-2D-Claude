@@ -70,7 +70,9 @@ def monta():
     ps = lambda t: Vector(A.spline(t, sol))
     disco = c.painel("Sol", (0, 7, 0), (0, 0, 0), (1.15, 1.15), 34, (1, .80, .58), modo="disco", borda=.25, camera=True, vazado=True)
     disco.rotation_euler = (math.radians(90), 0, 0)
-    brilho = lambda t: (.05 + .55 * A.suave(A.faixa(t, .2, 2.8)) + .55 * A.queda(t - 3.01, .5) * (t >= 3.01) + 1.5 * A.queda(t - 4.5, .45) * (t >= 4.5)
+    # depois da ignição a trilha ainda bate duas vezes (9,20 e 9,75 s): o sol lampeja e o ouro responde
+    eco = lambda t, tau: 1.0 * A.queda(t - 9.20, tau) + .6 * A.queda(t - 9.75, tau)
+    brilho = lambda t: .55 * eco(t, .32) + (.05 + .55 * A.suave(A.faixa(t, .2, 2.8)) + .55 * A.queda(t - 3.01, .5) * (t >= 3.01) + 1.5 * A.queda(t - 4.5, .45) * (t >= 4.5)
                         + .35 * A.suave(A.faixa(t, 6.2, 7.5)) + .8 * A.queda(t - 8.25, .5) * (t >= 8.25)) * (1 - .72 * A.suave(A.faixa(t, 8.5, 10.4)))
     c.forca_painel(disco, brilho)
     cor = coroa(c, "Coroa", .60, 17.0, (1, .84, .64), (.05, .04, .22), 2.3)
@@ -105,7 +107,7 @@ def monta():
     nt.t.links.new(sup.outputs[0], ad.inputs[0])
     nt.t.links.new(em.outputs[0], ad.inputs[1])
     nt.t.links.new(ad.outputs[0], saida.inputs[0])
-    A.anima(nt.t, em.inputs[1].path_from_id("default_value"), lambda t: (4.5 * A.queda(t - 8.25, .55) + .10 if t >= 8.25 else .9 * A.entra(A.faixa(t, 7.6, 8.25), 3)), DUR)
+    A.anima(nt.t, em.inputs[1].path_from_id("default_value"), lambda t: (4.5 * A.queda(t - 8.25, .55) + 1.9 * eco(t, .40) + .10 if t >= 8.25 else .9 * A.entra(A.faixa(t, 7.6, 8.25), 3)), DUR)
     A3.data.materials[0], A3.data.materials[1], A3.data.materials[2] = q_m, ouro[1], ouro[2]
     # antes da ignição ele é igual aos outros: troca só de luz (o escuro esconde)
     ordem = ["e", "s", "p", "e2", "c", "i", "l"]
@@ -114,7 +116,7 @@ def monta():
         base = b.base["n_" + k].copy()
         t0 = 7.13 + i * .15
         A.anima(o, "location", lambda t, base=base, t0=t0: (base.x, base.y - .0, base.z - .75 * (1 - A.sai(A.faixa(t, t0, t0 + .75), 4))), DUR)
-        A.anima(o, "rotation_euler", lambda t, t0=t0: (math.radians(-94) * (1 - A.sai(A.faixa(t, t0, t0 + .95), 4)), 0, 0), DUR)
+        A.anima(o, "rotation_euler", lambda t, t0=t0, i=i: (math.radians(-94) * (1 - A.sai(A.faixa(t, t0, t0 + .95), 4)) + .16 * A.pulso(t - 9.20 - .018 * i, 4.6, .07) + .10 * A.pulso(t - 9.75 - .018 * i, 4.6, .07), 0, 0), DUR)
         A.visivel(o, [(0, False), (t0, True)])
 
     # ------------------------------------------------ câmera: telescópio (macro -> recuo -> órbita curta)

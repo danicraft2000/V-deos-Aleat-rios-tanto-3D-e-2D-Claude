@@ -419,7 +419,7 @@ def monta():
     c.so_ilumina([domo], laca_ + filete + [rotor, cordas], "Laca")
 
     # no mergulho a laca enche o quadro: ela se apaga para a turbina girar no preto, e reacende quando a viola inteira aparece
-    M.escurece(laca, lambda t: .93 * A.suave(A.faixa(t, 1.62, 2.08)) * (1 - A.suave(A.faixa(t, 3.02, 3.58))), DUR)
+    M.escurece(laca, lambda t: 1.0 * A.suave(A.faixa(t, 1.50, 1.93)) * (1 - A.suave(A.faixa(t, 3.02, 3.58))), DUR)
 
     # ------------------------------------------------ luz de estúdio (só nas peças; o fundo é preto)
     todas = pecas + laca_ + [rotor, cone]
