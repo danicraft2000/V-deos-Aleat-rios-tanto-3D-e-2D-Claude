@@ -18,6 +18,7 @@ from vg.cena import Cena
 
 DUR = 10.45
 AUDIO = (112.38, 10.44)
+SINCRONIA = 8.96
 STORY = [.3, 1.2, 2.0, 3.2, 4.8, 5.7, 6.4, 7.0, 9.6]
 T_ = [.15, 1.65, 2.50, 4.21, 5.29, 6.05]                      # entrada de cada letra; o último apaga
 CORTE = 6.1333                                               # 6,14 s: dentro do O, tela preta
@@ -143,11 +144,14 @@ def monta():
     verde = [fv, M.anodizado("quina_verde", (.10, .85, .40), rug=.12), M.anodizado("lado_verde", (.006, .22, .085), rug=.22, escova="z")]
     b = Bloco(c, "video", mats, prof=.40, mats_semente=verde, mats_nome=verde, prof_nome=.26, avanco=.34)
     luz.desalinha(b, 1.3, 14)
-    for o in b.todas().values():
+    for k, o in b.todas().items():
         A.visivel(o, [(0, False), (CORTE, True)])
+        # última batida: a imagem perde a sincronia por um instante, cada linha escorrega para um lado e trava de volta
+        lado = -1 if k in ("G", "U", "A2", "R") else 1
+        A.anima(o, "location", lambda t, q=b.base[k].copy(), lado=lado: (q.x + lado * .30 * A.pulso(t - SINCRONIA, 4.4, .12), q.y, q.z), DUR)
     L = luz.degrade(c, 1.1, cores=((.92, 1, .95), (.70, 1, .86), (1, 1, 1)))
     L[1].data.energy *= .5
-    luz.acende(c, L, lambda t: 0 if t < CORTE else .25 + .75 * A.suave(A.faixa(t, CORTE + .1, CORTE + 1.0)))
+    luz.acende(c, L, lambda t: 0 if t < CORTE else .25 + .75 * A.suave(A.faixa(t, CORTE + .1, CORTE + 1.0)) + (1.2 * A.queda(t - SINCRONIA, .20) if t >= SINCRONIA else 0))
     # epílogo: o feixe volta e varre o metal de cima a baixo, dois campos como na TV (7,63-8,35 e 8,35-8,95)
     fx = [luz.varre(c, a_, b_, de=(0, -4.4, 3.6), ate=(0, -4.4, -3.6), forca=80, cor=(.72, 1, .84), tam=(7.0, .30), giro=0, curva=lambda x: x, nome="Feixe no metal") for a_, b_ in ((7.63, 8.35), (8.35, 8.95))]
     c.so_ilumina([*L, *fx], list(b.todas().values()), "Letras")
