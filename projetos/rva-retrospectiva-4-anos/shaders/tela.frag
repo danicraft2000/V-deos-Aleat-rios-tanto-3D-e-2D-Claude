@@ -13,7 +13,7 @@ void main(){
     vec2 z=vec2(q.x/ax,q.y/ay); float dentro=step(abs(z.x),.5)*step(abs(z.y),.5); u=lg<1.?z+.5:u;
     float rola=smoothstep(.02,.0,abs(fract(u.y-t*.13)-.5)-.46)*.05; u.x+=(ruido(vec2(u.y*220.,t*40.))-.5)*.0022*(1.+chiado*14.);
     c=vec3(amostra(u+vec2(.0016,0)).r,amostra(u).g,amostra(u-vec2(.0016,0)).b); c=lin(c);
-    float ch=hash2(floor(u*vec2(360,270))+floor(t*30.)*vec2(17.3,9.1)+semente); c=mix(c,vec3(ch*ch*.85),chiado);
+    float ch=chiadoRnd(floor(u*vec2(360,270)),floor(t*30.),semente); c=mix(c,vec3(ch*ch*1.05),chiado);
     float ny=u.y*262., fy=clamp(fwidth(ny)*1.3,0.,1.), nx=u.x*640., fx=clamp(fwidth(nx)*.8,0.,1.);
     c*=mix(.72+.56*pow(sin(ny*3.14159),2.),1.,fy); vec3 mk=.75+.75*vec3(step(fract(nx/3.),.33),step(.33,fract(nx/3.))*step(fract(nx/3.),.66),step(.66,fract(nx/3.)));
     c*=mix(mk,vec3(1.),fx); c+=rola; c*=1.-.55*pow(length(q)*1.25,3.); c*=dentro*mix(5.,1.,smoothstep(.5,1.,lg));
@@ -21,7 +21,7 @@ void main(){
     c+=vec3(.006,.007,.009);
   } else {
     c=lin(amostra(u));
-    if(chiado>0.) c=mix(c,vec3(pow(hash2(floor(u*vec2(320,180))+floor(t*30.)*vec2(17.3,9.1)+semente),2.)),chiado);
+    if(chiado>0.) c=mix(c,vec3(pow(chiadoRnd(floor(u*vec2(320,180)),floor(t*30.),semente),2.)),chiado);
     if(modo==2){ float ny=u.y*res.y*.5; c*=mix(.9+.2*step(.5,fract(ny)),1.,clamp(fwidth(ny)*1.5,0.,1.)); }          // LED
     if(modo==3){ float g=fbm(u*res*.18)*.12+.92; c*=g; }                                                          // papel
   }

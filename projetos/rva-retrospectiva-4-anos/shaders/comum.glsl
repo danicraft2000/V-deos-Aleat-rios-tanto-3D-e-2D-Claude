@@ -1,5 +1,6 @@
 // utilidades compartilhadas por todos os shaders
 float hash1(float n){ return fract(sin(n*91.3458)*47453.5453); }
+float chiadoRnd(vec2 p,float q,float s){ uvec3 v=uvec3(ivec3(ivec2(p)+4096,int(q)+int(s*97.)+4096)); v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; return float(v.x>>8u)/16777215.; }
 float hash2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float ruido(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y); }

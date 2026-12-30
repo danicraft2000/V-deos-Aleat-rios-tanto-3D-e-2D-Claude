@@ -109,7 +109,7 @@ def marco2025(q, t, D):
     q.titulo("O SINAL VOLTA", 960, 985, 130, .3, D - .05, "bate", "preta", sai="zoom")
 
 
-FALAS = [("“manoooo pq fez isso”", -2.15, 2.0, 1.5), ("“Oxe, mas eu gostava dos arquivos da tv vanguarda....”", .0, .60, 2.5), ("“Por que trocou de canal?”", 2.25, 1.25, 3.4)]
+FALAS = [("“manoooo pq fez isso”", -1.72, 2.05, 1.5), ("“Oxe, mas eu gostava dos arquivos da tv vanguarda....”", .1, .52, 2.5), ("“Por que trocou de canal?”", 1.82, 1.08, 3.4)]
 
 
 def danicraft(q, t, D):
