@@ -81,5 +81,11 @@ O número de frestas é aproximado: o programa também marca algumas quinas que 
 
 1. **Não use a folha antiga dos mutantes no vídeo.** Por baixo da pintura dá para ver a captura de tela de outro desenho animado (o "1.5x" do player ainda aparece). Isso pode dar problema de direitos autorais no YouTube. Os mutantes novos não têm nada dela.
 2. **O senhor do uniforme verde** veio do CapCut AI e tinha marca d'água. O novo foi desenhado do zero no estilo da série.
-3. **O AMONGO lembra o tripulante do jogo Among Us**, e o Laboratório leva o nome do jogo. A empresa do jogo tem [regras para criações de fãs](https://innersloth.com/fanpolicy.php). Pelo resumo que achei na busca, arte de fã sem venda pode, e vender produto tem limites. Não consegui abrir a página inteira, então **não conferi o que ela diz sobre vídeos**. Vale ler antes de monetizar ou vender algo com ele.
+3. **O AMONGO lembra o tripulante do jogo Among Us**, e o Laboratório leva o nome do jogo. Li as [regras da empresa do jogo para criações de fãs](https://www.innersloth.com/fan-creation-policy/) em 30/12/2026. O resumo:
+   - **Pode** desenhar, animar e postar como fã, sem ganhar dinheiro com isso.
+   - **Não pode parecer oficial.** Ajuda colocar na descrição do vídeo: "Série de fã, sem ligação com a Innersloth".
+   - **Não pode** usar os personagens nem o nome do jogo na propaganda do canal. Por segurança, evite na capa do vídeo também.
+   - **Para vender produto**, só feito à mão, em pouca quantidade e com o aviso de que não é oficial.
+   - **Ganhar dinheiro com anúncios do YouTube** numa série de fã: a página não responde. Ela também avisa que a empresa pode mandar tirar um conteúdo do ar quando quiser.
+   - O caminho mais seguro é usar nomes só seus. Por exemplo, "Laboratório do Amongo" no lugar de "Laboratório De Among-Us". No cenário limpo a placa já diz só "LABORATÓRIO".
 4. Na folha dos mutantes estava escrito "MULTANTES". O certo é **MUTANTES**, e já corrigi.
