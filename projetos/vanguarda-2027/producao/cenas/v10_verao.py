@@ -102,11 +102,17 @@ def monta():
         dist = nt2.vet("DISTANCE", xy, (x_, y_, 0))
         A.anima(nt2.t, raio.outputs[0].path_from_id("default_value"), lambda t, ti=ti, k_=k_: .05 + 2.9 * k_ * max(0.0, t - ti) ** .72, DUR)
         A.anima(nt2.t, forca_.outputs[0].path_from_id("default_value"), lambda t, ti=ti, cai=cai: A.queda(t - ti, cai) if t >= ti else 0.0, DUR)
-        anel = nt2.faixa(nt2.conta("ABSOLUTE", nt2.conta("SUBTRACT", dist, raio.outputs[0])), 0, .34 * k_, 1, 0, "SMOOTHSTEP")
-        miolo = nt2.conta("MULTIPLY", nt2.faixa(dist, 0, raio.outputs[0], .0, .30, "SMOOTHSTEP"), nt2.conta("LESS_THAN", dist, raio.outputs[0]))      # rastro aceso dentro do anel
+        letra = k_ > 1.0                                        # anel de letra é fio de luz: a água por dentro dele continua preta
+        anel = nt2.faixa(nt2.conta("ABSOLUTE", nt2.conta("SUBTRACT", dist, raio.outputs[0])), 0, .30 if letra else .34, 1, 0, "SMOOTHSTEP")
+        miolo = nt2.conta("MULTIPLY", nt2.faixa(dist, 0, raio.outputs[0], .0, .02 if letra else .30, "SMOOTHSTEP"), nt2.conta("LESS_THAN", dist, raio.outputs[0]))      # rastro aceso dentro do anel
         brilho = nt2.conta("ADD", brilho, nt2.conta("MULTIPLY", nt2.conta("ADD", anel, miolo), forca_.outputs[0]))
     graos_ = nt2.no("ShaderNodeTexNoise", {"Vector": xy, "Scale": 7.5, "Detail": 8, "Roughness": .74}).outputs[0]
     brilho = nt2.conta("MULTIPLY", brilho, nt2.faixa(graos_, .44, .64, .05, 1.0, "SMOOTHSTEP"))
+    # rente à lente o mar é sempre preto: só acende o que está em volta das letras
+    perto = nt2.no("ShaderNodeValue")
+    A.anima(nt2.t, perto.outputs[0].path_from_id("default_value"), lambda t: A.suave(A.faixa(t, 2.4, 3.8)), DUR)
+    longe = nt2.faixa(nt2.no("ShaderNodeCameraData").outputs["View Distance"], 3.2, 9.5, 0, 1, "SMOOTHSTEP")
+    brilho = nt2.conta("MULTIPLY", brilho, nt2.conta("ADD", nt2.conta("SUBTRACT", 1.0, perto.outputs[0]), nt2.conta("MULTIPLY", perto.outputs[0], longe)))
     nt2.poe(p, "Emission Color", nt2.rampa(brilho, [(0, (0, 0, 0)), (.18, (.0, .035, .40)), (.55, (.01, .30, 1.0)), (1, (.45, .92, 1.0))]))
     nt2.poe(p, "Emission Strength", 2.2)
     m.cycles.emission_sampling = "NONE"
