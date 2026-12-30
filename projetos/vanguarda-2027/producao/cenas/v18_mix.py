@@ -52,7 +52,13 @@ def monta():
         nt = M.NT(m.node_tree)
         p = M.bsdf(m)
         rgb = nt.no("ShaderNodeRGB")
-        A.anima(nt.t, rgb.outputs[0].path_from_id("default_value"), lambda t: tuple(min(1, (1.0 if q != 1 else 1.0) * v) for v in cor_t(t, q % 2)), DUR)
+        claro = .0 if nome != "mix_quina" else .38                      # quina polida: devolve mais luz que a face
+
+        def viva(t):                                                    # clareia sem mudar o matiz (amarelo não vira limão)
+            v = cor_t(t, q % 2)[:3]
+            k = 1.0 if claro else min(1.45, 1 / max(v))
+            return (*(min(1, claro + k * u) for u in v), 1)
+        A.anima(nt.t, rgb.outputs[0].path_from_id("default_value"), viva, DUR)
         cor = rgb.outputs[0]
         if q == 0:                                        # degradê claro -> escuro dentro da letra, como no original
             z = nt.no("ShaderNodeSeparateXYZ", {0: nt.no("ShaderNodeTexCoord").outputs["Object"]})
@@ -63,10 +69,10 @@ def monta():
         s = nt.atrib("solido", "OBJECT").outputs["Fac"]
         nt.poe(p, "Base Color", nt.mistura(s, (.0022, .0022, .0028, 1), cor))
         nt.poe(p, "Roughness", nt.mistura(s, .045, rug, tipo="FLOAT"))
-        nt.poe(p, "Metallic", nt.mistura(s, 0.0, .62, tipo="FLOAT"))
-        nt.poe(p, "Coat Weight", nt.mistura(s, 1.0, .45, tipo="FLOAT"))
+        nt.poe(p, "Metallic", nt.mistura(s, 0.0, .94, tipo="FLOAT"))      # anodizado: a cor está no metal, não numa tinta por cima
+        nt.poe(p, "Coat Weight", nt.mistura(s, 1.0, .30, tipo="FLOAT"))
         return m
-    tin = [tinta("mix_face", 0, .24, "x"), tinta("mix_quina", 0, .10), tinta("mix_lado", 1, .22, "z")]
+    tin = [tinta("mix_face", 0, .21, "x"), tinta("mix_quina", 0, .07), tinta("mix_lado", 1, .20, "z")]
     ferro = M.laca("ferrofluido", (.0020, .0020, .0026), rug=.05, coat=1.0, coat_rug=.02)
 
     # ------------------------------------------------ órbita dos ímãs (as oito letras de metal + A)
@@ -213,7 +219,12 @@ def monta():
     L = luz.degrade(c, 1.0, cores=((1, .95, .90), (.86, .84, 1), (1, 1, 1)))
     L[1].data.energy *= .7
     luz.acende(c, L, lambda t: .45 + .55 * A.suave(A.faixa(t, 3.0, 4.6)))
-    c.so_ilumina(L, [*b.o.values(), *prontas, *[q for q in c.colecao("Fluido").objects if q.name.startswith("Gota ") and q is not mae]], "Letras")
+    cristal = [*prontas, *[q for q in c.colecao("Fluido").objects if q.name.startswith("Gota ") and q is not mae]]
+    c.so_ilumina(L, [*b.o.values(), *cristal], "Letras")
+    # rebatedor na direção exata para onde a face inclinada de MIX olha: o metal colorido precisa ter o que refletir
+    RM = c.painel("Rebatedor MIX", (3.3, -8.4, -1.7), (0, -1, 0), (12, 8), 1.0, (1, .97, 1), borda=.6)
+    luz.acende(c, [RM], lambda t: A.suave(A.faixa(t, 2.0, 2.6)) * (1 + .5 * sum(A.queda(t - h, .14) for h in BATE if 2 < h <= t < h + 1)))
+    c.so_ilumina([RM], cristal, "Cristal")
 
     # ------------------------------------------------ câmera: rasante sobre os espinhos -> recuo na divisão -> frontal
     c.camera(35, f=.28)

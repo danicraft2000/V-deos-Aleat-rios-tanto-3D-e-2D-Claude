@@ -51,9 +51,9 @@ def monta():
     luz.estudio(c, frente=.40, lateral=7, topo=5, amb=.30, cor_e=(.75, .9, 1), cor_d=(.55, .8, 1))
     face = M.aluminio("face", rug=.31, aniso=.55, escova="x", riscos=.25)
     mats = [face, M.cromo("bisel", rug=.05), M.aluminio("lado", rug=.2, aniso=0, escova=None)]
-    verm = M.anodizado("vermelho", (.86, .040, .008), rug=.25)
-    lar = M.anodizado("laranja", (.92, .115, .006), rug=.25)
-    b = Bloco(c, "servico", mats, prof=.36, mats_semente=[verm, verm, verm], mats_nome=[lar, lar, lar], prof_nome=.22, avanco=.46)
+    verm = M.peca_anodizada("vermelho", (.86, .040, .008), lado=.8)
+    lar = M.peca_anodizada("laranja", (1.0, .19, .008), lado=.8)
+    b = Bloco(c, "servico", mats, prof=.36, mats_semente=verm, mats_nome=lar, prof_nome=.22, avanco=.46)
     luz.desalinha(b, 1.5, 11)
     L = luz.degrade(c, 1.15)
 

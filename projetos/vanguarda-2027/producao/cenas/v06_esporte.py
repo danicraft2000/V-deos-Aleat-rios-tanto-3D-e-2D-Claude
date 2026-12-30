@@ -27,9 +27,8 @@ def monta():
     P = luz.estudio(c, frente=.25, lateral=6, topo=4, amb=.22)
     face = M.aluminio("face", rug=.23, aniso=.55, escova="x", riscos=.25)
     mats = [face, M.cromo("bisel", rug=.05), M.aluminio("lado", rug=.18, aniso=0, escova=None)]
-    verde = M.anodizado("verde_anodizado", (.06, .72, .035), rug=.28)
-    verde_l = M.anodizado("verde_lado", (.03, .40, .02), rug=.24, escova="z")
-    b = Bloco(c, "esporte", mats, prof=.36, mats_nome=[verde, verde, verde_l], prof_nome=.24, avanco=.30)
+    verde = M.peca_anodizada("verde_anodizado", (.06, .72, .035), rug=.28, lado=.55)
+    b = Bloco(c, "esporte", mats, prof=.36, mats_nome=verde, prof_nome=.24, avanco=.30)
     luz.desalinha(b, 1.1, 5)
     W = lambda k, dx=0.0, dz=0.0: (lambda v: (v.x, v.z))(b.mundo(k) + Matrix.Rotation(-math.radians(26), 3, "Y") @ Vector((dx, 0, dz)))
 

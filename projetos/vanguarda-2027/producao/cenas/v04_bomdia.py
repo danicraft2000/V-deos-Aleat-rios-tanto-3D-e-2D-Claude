@@ -96,6 +96,16 @@ def monta():
     pts = geo.nuvem_pontos(c, "Heliostatos", pos, at)
     esp = M.metal("espelho", "prata", rug=.012, marcas=.012, escala=1.5)
     mold = M.metal("moldura", "aluminio", rug=.22, marcas=.05)
+    # quando a imagem trava, as molduras escurecem: fora do letreiro não sobra grade, só preto
+    nm = M.NT(mold.node_tree)
+    sm_ = next(n for n in mold.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+    metal_ = sm_.inputs[0].links[0].from_socket
+    apagada = nm.no("ShaderNodeValue").outputs[0]
+    mxm = nm.no("ShaderNodeMixShader", {0: apagada})
+    nm.t.links.new(metal_, mxm.inputs[1])
+    nm.t.links.new(nm.no("ShaderNodeBsdfDiffuse", {"Color": (.0008, .0008, .0008, 1)}).outputs[0], mxm.inputs[2])
+    nm.t.links.new(mxm.outputs[0], sm_.inputs[0])
+    A.anima(nm.t, apagada.path_from_id("default_value"), lambda t: A.suave(A.faixa(t, 5.5, 6.75)), DUR)
     corpo = M.fosco("atras", (.004, .004, .005), .5)
     w = .484
     vs = [(-w, 0, -w), (w, 0, -w), (w, 0, w), (-w, 0, w), (-w, .07, -w), (w, .07, -w), (w, .07, w), (-w, .07, w)]
@@ -162,6 +172,7 @@ def monta():
             (Matrix.Rotation(3.4 * gx * (1 - A.sai(A.faixa(t, t0 - .55, t0 + .1), 3)), 3, "Z")
              @ Matrix.Rotation(-2.6 * (1 - A.sai(A.faixa(t, t0 - .55, t0 + .1), 3)), 3, "X") @ R).to_quaternion()), DUR)
         A.visivel(o, [(0, False), (t0 - .55, True)])
+        o.visible_glossy = False                       # sem imagem dupla no espelho: o nome lê limpo
     # o sol nasce DENTRO do espelho preto: um disco de fogo atrás da câmera, sobe por trás do letreiro refletido
     sm, snt, sout = M.novo("sol_no_espelho")
     uv = snt.vet("SUBTRACT", snt.no("ShaderNodeTexCoord").outputs["UV"], (.5, .5, 0))
@@ -183,6 +194,7 @@ def monta():
     luz.acende(c, PN, lambda t: A.suave(A.faixa(t, 5.6, 6.6)))
     L = luz.degrade(c, 1.5, cores=((1, .84, .66), (.74, .84, 1), (1, .95, .9)), centro=(-1.0, -1.4, .8), esc=1.2)
     L.append(c.area("Bom dia", (2.2, -4.6, -1.6), tuple(ancora(1.75, -.5)), (1.6, .8), 190, (1, .93, .84)))
+    L.append(c.area("Bom dia alto", (4.6, -4.2, 3.4), tuple(ancora(2.5, -.5)), (1.8, .8), 260, (1, .90, .76)))
     # os três toques finais da trilha: a luz responde
     toque = lambda t: 1.1 * A.queda(t - 7.53, .11) + 1.1 * A.queda(t - 7.75, .13) + 1.3 * A.queda(t - 8.10, .26)
     luz.acende(c, L, lambda t: A.suave(A.faixa(t, 5.6, 6.8)) * (1 + toque(t)))

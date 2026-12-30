@@ -227,6 +227,13 @@ def anodizado(nome, cor, rug=.26, aniso=.5, escova="x", filme_metal=.95):
     return m
 
 
+def peca_anodizada(nome, cor, rug=.25, lado=.45):
+    """A peça inteira: [face escovada, quina polida mais clara, lateral mais escura]. A quina é o que diz 'metal' ao olho."""
+    return [anodizado(nome, cor, rug=rug, escova="x"),
+            anodizado(nome + "_quina", tuple(min(1, .25 + 1.1 * q) for q in cor), rug=.09, escova="x"),
+            anodizado(nome + "_lado", tuple(lado * q for q in cor), rug=.22, escova="z")]
+
+
 def vidro(nome="cristal", cor=(1, 1, 1), ior=1.52, abbe=28, dispersao=1.0, rug=.0, absorve=None,
           densidade=1.0, sombra=.85, filme=0.0, normal=None):
     """Vidro com dispersão espectral. absorve=(r,g,b) tinge pela espessura (Beer-Lambert)."""

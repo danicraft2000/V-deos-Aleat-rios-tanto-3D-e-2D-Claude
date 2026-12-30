@@ -124,7 +124,8 @@ def monta():
     pq.inputs["Emission Color"].default_value = (1, .36, .004, 1)
     quente.cycles.emission_sampling = "NONE"
     lado_q = M.anodizado("lado_quente", (.95, .22, .01), rug=.25, escova="z")
-    b = Bloco(c, "verao", mats, prof=.50, mats_semente=mats, mats_nome=[quente, quente, lado_q], prof_nome=.24, avanco=.42)
+    quina_q = M.anodizado("quina_quente", (1.0, .74, .30), rug=.09, escova="x")
+    b = Bloco(c, "verao", mats, prof=.50, mats_semente=mats, mats_nome=[quente, quina_q, lado_q], prof_nome=.24, avanco=.42)
     luz.desalinha(b, 1.0, 3)
     # o A comum (sem til) dá lugar ao A quente; o til é peça separada
     b.o["A2"].hide_render = True
@@ -134,7 +135,7 @@ def monta():
     a_comum.parent = b.raiz
     base_a = b.base["A2"].copy()
     base_a.z = b.base["G"].z
-    a_q = tipos.letra("A", "A2_quente", [quente, quente, lado_q], c.colecao("Tipografia"), prof=.52, b=.02)
+    a_q = tipos.letra("A", "A2_quente", [quente, quina_q, lado_q], c.colecao("Tipografia"), prof=.52, b=.02)
     tipos.centraliza(a_q, "xyz")
     a_q.parent = b.raiz
     # til extraído do Ã (contorno acima da altura da maiúscula)
@@ -150,13 +151,14 @@ def monta():
     fs = [tuple(f) for f in f2] + [tuple(q + nv for q in f[::-1]) for f in f2]
     k = len(P_)
     fs += [(i, i + nv, (i + 1) % k + nv, (i + 1) % k) for i in range(k)]
-    til = c.malha("Til", vs, fs, [quente], suave=False, col="Tipografia")
+    til = c.malha("Til", vs, fs, [quente, quina_q], suave=False, col="Tipografia")
     uv = til.data.uv_layers.new(name="UV")                       # o escovado precisa de UV
     for l_ in til.data.loops:
         q = til.data.vertices[l_.vertex_index].co
         uv.data[l_.index].uv = (q.x + .3 * q.y, q.z + .7 * q.y)
     bv = til.modifiers.new("Chanfro", "BEVEL")
     bv.width, bv.segments, bv.limit_method, bv.harden_normals = .02, 3, "ANGLE", True
+    bv.material = 1
     til.parent = b.raiz
     rep = Vector((base_a.x - larg / 2 + (ct[0] - x0), base_a.y - .05, base_a.z - .5 + ct[1]))
     A.anima(til, "location", lambda t: (rep.x + 3.2 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 1.6)), rep.y - 1.2 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 2)),
