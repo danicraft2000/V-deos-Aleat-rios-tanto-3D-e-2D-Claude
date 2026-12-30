@@ -2,8 +2,9 @@
 
 Uma central de distribuição vista como máquina de precisão: setas de vidro ciano, com fibra
 óptica no miolo, correm em trilhos lineares e ENTREGAM as letras de VANGUARDA no lugar, uma por
-batida (grade de 0,375 s). O V vermelho chega como encomenda especial. A câmera também é um
-eixo de máquina: só anda em linha reta, um eixo de cada vez, sempre no compasso.
+batida (grade de 0,375 s). Os trilhos não existem no escuro: um risco de luz corre na frente e os revela,
+anunciando cada entrega. O V vermelho chega como encomenda especial. A câmera também é um eixo de
+máquina: só anda em linha reta, um eixo de cada vez, sempre no compasso.
 """
 import math
 
@@ -68,18 +69,27 @@ def monta():
     for f in (fibra, fibra_v):
         f.cycles.emission_sampling = "NONE"
 
-    # ------------------------------------------------ trilhos ao fundo (perfil de alumínio)
-    tr = M.metal("trilho", "aluminio", rug=.3, tinta=None, marcas=.08)
-    for i in range(9):
-        for eixo in "xz":
-            v = -4.8 + i * 1.2
-            for d in (-.05, .05):
-                h = .012
-                if eixo == "x":
-                    vs = [(-13, 1.9, v + d - h), (13, 1.9, v + d - h), (13, 1.9, v + d + h), (-13, 1.9, v + d + h)]
-                else:
-                    vs = [(v + d - h, 2.0, -9), (v + d + h, 2.0, -9), (v + d + h, 2.0, 9), (v + d - h, 2.0, 9)]
-                c.malha(f"Trilho {eixo}{i}{d}", vs, [(0, 1, 2, 3)], tr, suave=False, col="Trilhos").parent = b.raiz
+    # ------------------------------------------------ trilhos: invisíveis até o risco de luz passar
+    tr, nt, out = M.novo("trilho")
+    x_ = nt.no("ShaderNodeSeparateXYZ", {0: nt.no("ShaderNodeTexCoord").outputs["Object"]}).outputs[0]
+    d_ = nt.conta("SUBTRACT", nt.atrib("ponta", "OBJECT").outputs["Fac"], x_)          # >0 = o risco já passou
+    ras = nt.conta("MULTIPLY", nt.faixa(d_, 0, .10, 0, 1, "SMOOTHSTEP"), nt.conta("EXPONENT", nt.conta("DIVIDE", nt.conta("MAXIMUM", d_, 0), -2.6)))
+    cab = nt.conta("MULTIPLY", nt.faixa(d_, 0, .10, 0, 1, "SMOOTHSTEP"), nt.conta("EXPONENT", nt.conta("DIVIDE", nt.conta("MAXIMUM", d_, 0), -.22)))
+    f_ = nt.conta("MULTIPLY", nt.conta("ADD", nt.conta("MULTIPLY", ras, .9), nt.conta("MULTIPLY", cab, 7.0)), nt.atrib("brilho", "OBJECT").outputs["Fac"])
+    nt.t.links.new(nt.no("ShaderNodeEmission", {"Color": nt.atrib("cor", "OBJECT").outputs["Color"], "Strength": f_}).outputs[0], out.inputs[0])
+    tr.cycles.emission_sampling = "NONE"
+
+    def trilho(k, ponto, ang, t0, cor):
+        """Par de guias passando pelo encaixe da letra; `ponta` corre .30 s na frente da seta."""
+        for lado in (-1, 1):
+            h, z = .0085, lado * .25
+            o = c.malha(f"Trilho {k}{lado}", [(-14, .02, z - h), (14, .02, z - h), (14, .02, z + h), (-14, .02, z + h)], [(0, 1, 2, 3)], tr, suave=False, col="Trilhos")
+            o.parent, o.location, o.rotation_euler = b.raiz, ponto, (0, -ang, 0)
+            o["cor"], o["ponta"], o["brilho"] = cor, 0.0, 1.0
+            o.visible_shadow = False
+            A.anima(o, '["ponta"]', lambda t: -13.5 + 13.8 * A.sai(A.faixa(t, t0 - 1.05, t0 - .22), 2.0) + 24 * A.entra(A.faixa(t, t0 - .02, t0 + .95), 1.7), DUR)
+            A.anima(o, '["brilho"]', lambda t: 1 - .75 * A.faixa(t, t0 - .2, t0 + .9), DUR)
+            A.visivel(o, [(0, t0 < 1.0), (max(.01, t0 - 1.05), True), (t0 + 1.5, False)])
 
     # ------------------------------------------------ entregas: (letra, batida, direção de chegada)
     dirs = {"E": (1, 0), "O": (-1, 0), "S": (0, 1), "N": (0, -1)}         # sentido do movimento em (u, w)
@@ -96,6 +106,7 @@ def monta():
         s = seta(c, f"Seta {k}", 6.5 if not esp else 8, .36, .15, ciano if not esp else azul, fibra if not esp else fibra_v, b.raiz)
         s.rotation_euler = (0, -ang, 0)
         yy = .56
+        trilho(k, (base.x, yy + .12, base.z), ang, t0, (.25, .72, 1.0) if not esp else (1.0, .16, .05))
 
         def loc(t, base=base, u=u, w=w, t0=t0):
             e = cam(t, t0, 11.0) - .10 * A.pulso(t - t0, 4.2, .24)
@@ -121,8 +132,8 @@ def monta():
     # ------------------------------------------------ tráfego permanente (sempre na grade de 0,375 s)
     faixas_u = [-2.05, -1.25, -.62, .42, 1.62, 2.2]
     faixas_w = [-3.3, -2.35, -1.05, .15, 1.35, 2.75, 3.5]
-    for i in range(30):
-        t0 = B * (i * .72 + .3)
+    for i in range(24):
+        t0 = B * (i * .44 + .3)
         t0 = round(t0 / B) * B
         hor = i % 2 == 0
         sg = 1 if (i // 2) % 2 == 0 else -1
@@ -143,19 +154,20 @@ def monta():
             return (v, y, fx) if hor else (fx, y, v)
         A.anima(s, "location", loc, DUR)
         for q in (s, *s.children):
-            A.visivel(q, [(0, False), (max(.01, t0), True), (t0 + B * 11, False)])
+            A.visivel(q, [(0, False), (max(.01, t0), True), (t0 + B * 8.2, False)])
 
     # luz vermelha que acompanha o V chegando
     lv = c.area("Entrega especial", (0, -2.4, 1.4), tuple(b.mundo("V")), (.6, .6), 80, (1, .3, .12))
     A.anima(lv.data, "energy", lambda t: 80 * (A.queda(t - 3.07, .5) if t >= 3.07 else 0) + 30 * A.suave(A.faixa(t, 3.0, 3.3)), DUR)
     L[1].data.energy *= .45
-    c.so_ilumina(L, list(b.todas().values()), "Letras")
+    va = luz.varre(c, 6.45, 7.45, de=(-6, -4.4, 1.4), ate=(6, -4.4, -.4), forca=420, cor=(.85, .95, 1))      # última passada de luz
+    c.so_ilumina([*L, va], list(b.todas().values()), "Letras")
     c.so_ilumina([lv], [b.o["V"]], "SoV")
 
     # ------------------------------------------------ câmera-pórtico: um eixo por vez
     c.camera(62, f=.42)
     K = [(0.0, (-7.2, -8.5, -4.4)), (.82, (-7.2, -8.5, -4.4)), (1.19, (5.8, -8.5, -4.4)), (1.76, (5.8, -8.5, -4.4)), (2.13, (5.8, -8.5, 3.6)), (2.49, (5.8, -8.5, 3.6)),
-         (2.87, (5.8, -13.2, 3.6)), (3.07, (5.8, -13.2, 3.6)), (3.44, (0, -13.2, 3.6)), (3.60, (0, -13.2, 3.6)), (3.95, (0, -13.2, 0)), (7.9, (0, -12.2, 0))]
+         (2.87, (5.8, -13.2, 3.6)), (3.07, (5.8, -13.2, 3.6)), (3.44, (0, -13.2, 3.6)), (3.60, (0, -13.2, 3.6)), (3.95, (0, -13.2, 0)), (4.35, (0, -13.2, 0)), (4.62, (0, -12.85, 0)), (5.33, (0, -12.85, 0)), (5.60, (0, -12.4, 0)), (6.63, (0, -12.4, 0)), (6.90, (0, -12.0, 0)), (7.9, (0, -12.0, 0))]
 
     def pos(t):
         p = A.trilha(t, [(a, v, A.vai_vem) for a, v in K])

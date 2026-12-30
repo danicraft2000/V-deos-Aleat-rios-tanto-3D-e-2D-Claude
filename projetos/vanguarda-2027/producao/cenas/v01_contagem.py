@@ -67,8 +67,8 @@ def monta():
         return nt.atrib("filme", "INSTANCER").outputs["Fac"]
     ti = M.metal("titanio_anodizado", "cromo", rug=.17, escova=None, marcas=.10, escala=.8, filme=filme, filme_ior=2.36)
     lado = M.metal("titanio_lateral", "titanio", rug=.28, marcas=.06, filme=filme, filme_ior=2.36)
-    M.apaga(ti, "aceso", rug=.36, spec=.13)
-    M.apaga(lado, "aceso", rug=.40, spec=.10)
+    M.apaga(ti, "aceso", rug=.36, spec=.055)
+    M.apaga(lado, "aceso", rug=.40, spec=.045)
     w, p, f = .485, .56, 7.0
     pist = geo.peca(c, "Pistao", [(-w, 0, -w), (w, 0, -w), (w, 0, w), (-w, 0, w), (0, -p, 0),
                                   (-w, f, -w), (w, f, -w), (w, f, w), (-w, f, w)],

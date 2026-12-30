@@ -277,7 +277,10 @@ def apaga(m, atributo, tipo="INSTANCER", cor=(.0035, .0035, .004), rug=.30, spec
     nt = NT(m.node_tree)
     out = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
     orig = out.inputs[0].links[0].from_socket
-    pr = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": cor, "Roughness": rug, "Specular IOR Level": spec})
+    # reflexo constante (sem Fresnel): vista rasante não acende um cinza no fundo
+    pr = nt.no("ShaderNodeAddShader")
+    nt.t.links.new(nt.no("ShaderNodeBsdfDiffuse", {"Color": cor}).outputs[0], pr.inputs[0])
+    nt.t.links.new(nt.no("ShaderNodeBsdfAnisotropic", {"Color": (.08 * spec,) * 3, "Roughness": rug}).outputs[0], pr.inputs[1])
     mx = nt.no("ShaderNodeMixShader", {0: nt.atrib(atributo, tipo).outputs["Fac"]})
     nt.t.links.new(pr.outputs[0], mx.inputs[1])
     nt.t.links.new(orig, mx.inputs[2])

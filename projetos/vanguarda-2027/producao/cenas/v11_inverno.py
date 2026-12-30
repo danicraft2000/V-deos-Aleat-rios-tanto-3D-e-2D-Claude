@@ -158,6 +158,11 @@ def monta():
     corre = c.area("Vela", (-4, -2.6, 1.6), (0, 0, 0), (.35, .35), 55, (.9, .96, 1))
     A.anima(corre, "location", lambda t: (3.4 * math.sin(t * 1.15 - 1.2), -2.4, 1.9 * math.cos(t * .9)), DUR)
 
+    # a aurora passa pelas letras: duas cortinas de luz que cruzam o gelo em 4,61-5,76 e 5,62-6,84 s
+    v1 = luz.varre(c, 4.55, 5.80, de=(-6, -4.4, 2.2), ate=(6, -4.4, -.6), forca=170, cor=(.55, 1, .86))
+    v2 = luz.varre(c, 5.55, 6.90, de=(6, -4.6, -1.8), ate=(-6, -4.4, 1.4), forca=170, cor=(.66, .74, 1))
+    c.so_ilumina([v1, v2], list(b.todas().values()), "Aurora")
+
     # ------------------------------------------------ nome em gelo: brota facetado
     for i, k in enumerate(("i", "n", "e", "r", "n2", "o")):
         o, base = b.nome[k], b.base["n_" + k].copy()
@@ -202,7 +207,8 @@ def monta():
     g = geo.GN("GN Neve")
     t = g.tempo
     _, nv = g.ruido(g.posicao(), .35, 1.0, w=g.conta("MULTIPLY", t, .35))
-    dsl = g.vet("ADD", g.vet("SCALE", (.10, .16, -.52), esc=t), g.vet("SCALE", g.vet("SUBTRACT", nv, (.5, .5, .5)), esc=1.1))
+    raj = g.conta("ADD", g.conta("MULTIPLY", g.faixa(t, 5.0, 5.75), 1.9), g.conta("MULTIPLY", g.faixa(t, 6.45, 7.25), 1.1))      # rajadas nos toques de 5,13 e 6,55 s
+    dsl = g.vet("ADD", g.vet("ADD", g.vet("SCALE", (.10, .16, -.52), esc=t), g.vet("SCALE", (1.0, .12, .16), esc=raj)), g.vet("SCALE", g.vet("SUBTRACT", nv, (.5, .5, .5)), esc=1.1))
     rot = g.vet("ADD", g.atr("ini", "FLOAT_VECTOR"), g.vet("SCALE", g.atr("vv", "FLOAT_VECTOR"), esc=g.conta("MULTIPLY", t, .9)))
     g.fim(g.instancia(g.move(g.ent, desl=dsl), g.colecao(col), escala=g.atr("tm"), rot=g.rotor(rot), escolhe=g.atr("qual")), pts)
     # o cristal-portal: a câmera passa pelo hexágono central
@@ -217,7 +223,7 @@ def monta():
     planos = [
         (0, [(0, (N.x - .95, f - .62, N.z - .80)), (C1, (N.x - .62, f - .74, N.z - .52))], [(0, (N.x - .20, f, N.z - .20)), (C1, (N.x + .02, f, N.z + .06))], (-20, -13)),
         (C1, [(C1, (G_.x + .95, f - .56, G_.z + .30)), (C2, (G_.x + .62, f - .70, G_.z + .42))], [(C1, (G_.x + .10, f, G_.z + .02)), (C2, (G_.x - .06, f, G_.z + .10))], (16, 9)),
-        (C2, [(C2, (U_.x + 1.0, f - 1.25, U_.z - .62)), (2.77, (U_.x + .95, f - 1.7, U_.z - .40)), (3.5, (.25, -6.4, .25)), (4.13, (.05, -9.7, .05)), (7.25, (0, -9.1, 0))],
+        (C2, [(C2, (U_.x + 1.0, f - 1.25, U_.z - .62)), (2.77, (U_.x + .95, f - 1.7, U_.z - .40)), (3.5, (.25, -6.4, .25)), (4.13, (.35, -9.9, .20)), (5.62, (-.30, -9.35, -.10)), (7.25, (0, -8.55, 0))],
          [(C2, (U_.x + .30, f, U_.z + .10)), (2.77, (U_.x + .45, f, U_.z + .15)), (3.5, (0, f, 0)), (7.25, (0, f, 0))], (-9, 0)),
     ]
     plano = lambda t: [q for q in planos if t >= q[0] - 1e-4][-1]

@@ -25,7 +25,7 @@ LINHA = {"V": "VAN", "A": "VAN", "N": "VAN", "G": "GUAR", "U": "GUAR", "A2": "GU
 
 def monta():
     c = Cena("02_curto", "Interprograma Curto", DUR)
-    c.pos.update(bloom=.45, limiar=1.3, tam=.7, vinheta=.32)
+    c.pos.update(bloom=.28, limiar=1.7, tam=.62, vinheta=.32)
     face = M.aluminio("face", rug=.24, aniso=.6, escova="x", riscos=.22)
     b = Bloco(c, "curto", [face, M.cromo("bisel", rug=.06), M.aluminio("lado", rug=.17, aniso=.0, escova=None)], prof=.40)
     luz.desalinha(b, 1.8, 9)
@@ -64,7 +64,7 @@ def monta():
         ca, cb = FATIA[lin]
         for s, cor in ((-1, ca), (1, cb)):
             a = c.area(f"Contra {lin}{s}", (s * 4.6, 2.6, z[lin] * 1.9), (s * .4, .3, z[lin]), (.5, 2.2), 900, cor)
-            A.anima(a.data, "energy", lambda t, t0=t0: 900 * (.0 + (2.4 * A.queda(t - t0, .16) + .55 * A.suave(A.faixa(t, t0, t0 + .2)) if t >= t0 else 0)), DUR)
+            A.anima(a.data, "energy", lambda t, t0=t0: 900 * (.0 + (1.25 * A.queda(t - t0, .16) + .55 * A.suave(A.faixa(t, t0, t0 + .2)) if t >= t0 else 0)), DUR)
         E.faiscas(c, f"Faiscas {lin}", t0, (0, -.05, z[lin] - .45), n=130, vel=8, abre=1.1, direcao=(0, -1, .5), vida=.5,
                   area=(2.0, .05, .05), semente=len(lin) * 7 + int(t0 * 100), forca=45)
 

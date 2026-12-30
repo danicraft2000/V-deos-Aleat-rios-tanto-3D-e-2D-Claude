@@ -23,7 +23,7 @@ STORY = [.62, 1.45, 2.5, 4.2, 5.7, 7.0, 8.55, 9.3, 9.75, 11.3]
 
 def monta():
     c = Cena("06_esporte", "Vanguarda Esporte", DUR, exposicao=.1)
-    c.pos.update(bloom=.34, limiar=1.4, tam=.6, vinheta=.32)
+    c.pos.update(bloom=.20, limiar=1.8, tam=.5, vinheta=.32)
     P = luz.estudio(c, frente=.25, lateral=6, topo=4, amb=.22)
     face = M.aluminio("face", rug=.23, aniso=.55, escova="x", riscos=.25)
     mats = [face, M.cromo("bisel", rug=.05), M.aluminio("lado", rug=.18, aniso=0, escova=None)]
@@ -50,20 +50,19 @@ def monta():
     nt.t.links.new(pr.outputs[0], out.inputs[0])
     s = liga.node.inputs[0]
     A.anima(nt.t, s.path_from_id("default_value"), lambda t: 1 - A.suave(A.faixa(t, 9.0, 9.75)), DUR)
-    c.plano("Quadra", (60, 60), (0, .42, 0), (math.radians(90), 0, 0), m)
+    quadra = c.plano("Quadra", (60, 60), (0, .42, 0), (math.radians(90), 0, 0), m)
 
     # ------------------------------------------------ bolas: toques nos tempos da trilha
     bq = bolas.Quique([(.14, W("A3", .15, -.12)), (.34, W("A3", -.05, .0)), (.55, W("D", .1, .1)), (1.79, W("A2", .0, -.1)), (2.62, W("G", .1, .05))],
                       .30, entra=.3, sai=.55, vh=3.6, h0=1.4)
     tn = bolas.Quique([(3.86, W("N", .15, .1)), (4.47, W("V", .0, .1)), (4.87, W("V", -1.0, -.6))], .17, g=7.5, entra=.9, sai=.4, vh=2.2, h0=1.6)
+    tn.ve = (1.5, -1.1)                                          # chega pelo lado oposto ao da câmera
     vl = bolas.Quique([(5.31, W("V", -.1, .15)), (5.93, W("U", 0, .1)), (7.17, W("D", 0, 0)), (7.40, W("A3", 0, .1))], .29, g=6.2, entra=.45, sai=.6, vh=3.6, h0=2.2)
     fb = bolas.Quique([(8.24, (b.mundo("G").x - 2.2, b.mundo("G").z - 1.9)), (9.20, W("R", .02, .12))], .33, g=8.6, entra=.7, sai=.01, vh=1.05, h0=2.0)
     alvo_O = b.mundo("n_o")
     b1, b2, b3, b4 = bolas.basquete(c), bolas.tenis(c), bolas.volei(c), bolas.futebol(c, .33)
-    bolas.anima_bola(c, b1, bq, dt=.115)
-    bolas.anima_bola(c, b2, tn, dt=.075, tau=.40)
-    bolas.anima_bola(c, b3, vl, dt=.115)
-    bolas.anima_bola(c, b4, fb, dt=.10)
+    rastros = [bolas.anima_bola(c, b1, bq, dt=.115), bolas.anima_bola(c, b2, tn, dt=.090, tau=.34),
+               bolas.anima_bola(c, b3, vl, dt=.115), bolas.anima_bola(c, b4, fb, dt=.10)]
     # a bola encolhe e se aninha no O de ESPORTE
     r0 = fb.pos(9.20)
     alvo = Vector((alvo_O.x, -.42, alvo_O.z))
@@ -144,19 +143,33 @@ def monta():
 
     # ------------------------------------------------ luz: refletores rasantes de ginásio
     L = luz.degrade(c, 1.15)
-    c.so_ilumina(L + [luz_r], [*b.todas().values(), gr, b1, b2, b3, b4])
     luz.acende(c, L, lambda t: .35 + .65 * A.suave(A.faixa(t, 9.0, 10.0)))
     g1 = c.spot("Refletor 1", (-7, -7.5, 6.5), (0, 0, 0), 5200, (1, .95, .86), 44, .5, .35)
     g2 = c.spot("Refletor 2", (8, -6.5, -5.5), (0, 0, 0), 3000, (.74, .86, 1), 44, .5, .35)
     luz.acende(c, [g1, g2], lambda t: 1 - .75 * A.suave(A.faixa(t, 9.1, 10.0)))
+    # a quadra não vê refletor nenhum: preto puro, só as linhas de cal e o reflexo das letras e bolas
+    pecas = [*b.todas().values(), gr, b1, b2, b3, b4, *rastros]
+    c.so_ilumina([*L, luz_r, g1, g2, *P.values()], pecas, "Letras e bolas")
+    c.domo(pecas, "studio_small_09", .24, rot=2.2)
+    cal = c.spot("Luz das linhas", (2, -11, 5), (0, 0, 0), 5200, (1, .97, .92), 70, .7, .4)
+    cal.visible_glossy = False
+    c.so_ilumina([cal], [quadra], "Quadra so linhas")
 
     # ------------------------------------------------ câmera: voa rente ao "chão" e levanta no fim
     c.camera(26, f=.16)
     v = lambda k, h, dx=0, dz=0: (b.mundo(k).x + dx, -h, b.mundo(k).z + dz)
-    kp = [(0, v("A3", .75, 1.9, -1.5)), (.55, v("A3", .62, 1.5, -1.6)), (1.79, v("A2", .85, 1.2, -1.55)), (2.75, v("U", 1.15, 1.1, -1.4)),
-          (3.5, v("N", .85, 1.7, .95)), (4.47, v("A", .65, .7, 1.0)), (5.31, v("V", 1.0, -1.5, 1.2)), (6.4, v("U", 4.4, -.9, .3)), (7.3, v("D", 2.1, -1.7, -1.3)),
+    kp = [(0, v("A3", .75, 1.9, -1.5)), (.55, v("A3", .62, 1.5, -1.6)), (1.79, v("A2", .85, 1.2, -1.55)), (2.75, v("U", 1.25, 1.1, -1.5)),
+          (3.5, v("N", 1.55, 1.9, .75)), (4.47, v("A", 1.35, .9, 1.35)), (5.31, v("V", 1.15, -1.6, 1.3)), (6.4, v("U", 4.4, -.9, .3)), (7.3, v("D", 2.1, -1.7, -1.3)),
           (8.15, v("R", .95, 1.15, -1.25)), (9.05, v("R", .80, 1.0, -1.35)), (9.45, v("A2", 4.6, .4, -1.6)), (10.0, (-.15, -10.2, -.10)), (12.15, (.05, -9.3, .14))]
-    bola = lambda t: (Vector(bq.pos(t)) if t < 3.0 else Vector(tn.pos(t)) if t < 4.95 else Vector(vl.pos(t)) if t < 7.8 else Vector(fb.pos(min(t, 9.2))))
+
+    def bola(t):
+        """Bola da vez; na troca de esporte o olhar passa de uma para a outra sem tranco."""
+        p = Vector(bq.pos(min(t, bq.t1)))
+        for q, tc in ((tn, 3.30), (vl, 4.98), (fb, 7.85)):
+            x = A.suave(A.faixa(t, tc - .30, tc + .30))
+            if x > 0:
+                p = p.lerp(Vector(q.pos(min(max(t, q.t0), 9.2))), x)
+        return p
     ref = [(0, v("D", .1)), (1.79, v("G", .1, .6, .2)), (2.9, v("G", .1, -.2, .5)), (3.6, v("A", .1)), (4.6, v("V", .1, -.8, -.5)), (5.6, v("G", .1, .4)),
            (6.4, v("U", .1, .2, 0)), (7.3, v("A3", .1, .2, .1)), (8.35, v("R", .1, -.2)), (9.2, v("R", .1)), (10.0, (0, 0, .14)), (12.15, (0, 0, .14))]
 
@@ -168,9 +181,16 @@ def monta():
             d *= 2.2 / d.length
         return a + d * q
     up = lambda t: Vector((0, -1, 0)).lerp(Vector((0, 0, 1)), A.suave(A.faixa(t, 9.15, 9.95))) + Vector((0, 0, .75 * A.suave(A.faixa(t, 5.5, 6.3)) * (1 - A.suave(A.faixa(t, 6.7, 7.3)))))
+    olho = lambda t: Vector(A.spline(t, kp))
+
+    def foco(t):
+        """Foco na bola, mas nunca a menos de 1,3 da lente (bola colada na câmera vira borrão, não tela cheia)."""
+        p, a = olho(t), alvo_c(t)
+        q = bola(t).lerp(Vector((0, -.2, 0)), A.suave(A.faixa(t, 9.2, 9.8)))
+        return max(1.3, (q - p).dot((a - p).normalized()))
     hits = [(h, p) for q in (bq, vl, fb) for (h, _), p in zip(q.T, [.5] * 6)]
-    c.anima_camera(lambda t: Vector(A.spline(t, kp)) + Vector(E.treme(t, hits, .03)), alvo_c, lambda t: A.trilha(t, [(0, 8), (2.7, -8), (4.5, 10), (6.4, -6), (8.4, 7), (9.9, 0)]),
-                   foco=lambda t: tuple(bola(t).lerp(Vector((0, -.2, 0)), A.suave(A.faixa(t, 9.2, 9.8)))),
+    c.anima_camera(lambda t: olho(t) + Vector(E.treme(t, hits, .03)), alvo_c, lambda t: A.trilha(t, [(0, 8), (2.7, -8), (4.5, 10), (6.4, -6), (8.4, 7), (9.9, 0)]),
+                   foco=foco,
                    lente=lambda t: A.trilha(t, [(0, 24), (9.0, 24), (10.0, 42), (12.15, 42)]),
-                   fstop=lambda t: A.trilha(t, [(0, .10), (9.2, .12), (10, .5)]), cima=up)
+                   fstop=lambda t: A.trilha(t, [(0, .20), (9.2, .22), (10, .5)]), cima=up)
     return c

@@ -14,6 +14,7 @@ Opções principais
 Quadros já existentes são pulados: se a energia cair, é só rodar de novo.
 """
 import argparse
+import ast
 import importlib
 import os
 import sys
@@ -31,6 +32,26 @@ def lista_cenas():
 def acha(nome):
     nome = nome.lstrip("v")
     return [c for c in lista_cenas() if nome == "todas" or c[1:].startswith(nome)]
+
+
+def total_quadros(nome, fps=30):
+    """Duração da vinheta lida do arquivo, sem montar a cena."""
+    with open(os.path.join(AQUI, "cenas", nome + ".py"), encoding="utf-8") as f:
+        for n in ast.parse(f.read()).body:
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "DUR":
+                return int(round(ast.literal_eval(n.value) * fps))
+    return 0
+
+
+def conta_colecao(raiz, ext):
+    """(prontos, total) somando as vinte vinhetas."""
+    pr = tot = 0
+    for nome in lista_cenas():
+        tot += total_quadros(nome)
+        d = os.path.join(raiz, nome[1:])
+        if os.path.isdir(d):
+            pr += sum(1 for f in os.listdir(d) if f.endswith(ext) and f[:4].isdigit() and len(f) == 4 + len(ext))
+    return pr, tot
 
 
 def main():
@@ -72,7 +93,8 @@ def main():
         if g.blend:
             p = g.blend if g.blend.endswith(".blend") else os.path.join(g.blend, nome[1:] + ".blend")
             os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
-            c.salva(os.path.abspath(p))
+            c.salva(os.path.abspath(p), f"{c.titulo}\n\n{(mod.__doc__ or '').strip()}\n\nRenderizar: F12 (quadro) ou Ctrl+F12 (animação). Em Editar > Preferências > Sistema, ligue OptiX.\n"
+                    f"Gerado por producao/cenas/{nome}.py; quem quiser mudar o movimento pela raiz mexe lá e gera de novo.\n")
             print(f"[{nome}] blend -> {p}", flush=True)
         if g.so_blend:
             continue
@@ -95,6 +117,7 @@ def main():
         if not g.exr:
             im.color_depth = "8"
             im.compression = 30
+        geral = conta_colecao(os.path.join(RAIZ, "build", g.perfil), ext) if not g.saida and g.passo == 1 else None
         feitos, ini = 0, time.time()
         for i, f in enumerate(fr):
             arq = os.path.join(base, f"{f:04d}{ext}")
@@ -109,7 +132,8 @@ def main():
             feitos += 1
             m = (time.time() - ini) / feitos
             print(f"[{nome}] {100 * (i + 1) / len(fr):5.1f}% quadro {f} ({i + 1}/{len(fr)}) · {m:.1f}s/quadro · faltam "
-                  f"{m * (len(fr) - i - 1) / 60:.1f} min", flush=True)
+                  f"{m * (len(fr) - i - 1) / 60:.1f} min" + (f" · COLEÇÃO {100 * (geral[0] + feitos) / geral[1]:.1f}% pronta "
+                  f"({geral[0] + feitos} de {geral[1]} quadros)" if geral else ""), flush=True)
 
 
 if __name__ == "__main__":

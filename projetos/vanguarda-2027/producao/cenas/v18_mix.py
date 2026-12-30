@@ -203,15 +203,16 @@ def monta():
     # ------------------------------------------------ luz: preto líquido precisa de contornos limpos de cor
     K = [c.area("Laranja", (-3.4, -1.2, 2.6), (0, 0, 0), (.7, 3.2), 420, (1, .34, .05)), c.area("Violeta", (3.4, -.6, -2.2), (0, 0, 0), (.7, 3.2), 480, (.30, .13, 1)),
          c.area("Fio branco", (.6, -2.4, 3.4), (0, 0, 0), (2.8, .35), 210, (1, 1, 1)), c.area("Contra", (0, 3.6, 1.0), (0, 0, 0), (4.6, .5), 300, (.8, .85, 1))]
+    c.so_ilumina(K, [*b.o.values(), *c.colecao("Fluido").objects], "Metal e liquido")
     luz.acende(c, K, lambda t: (.75 + .5 * sum(A.queda(t - h, .12) for h in BATE if 0 <= t - h < 1)) * (1 - .82 * A.suave(A.faixa(t, 3.4, 4.6))))
     # dois véus enormes que só o líquido enxerga: é o contorno que desenha preto sobre preto
-    V = [c.painel("Veu laranja", (-4.2, 1.6, 1.4), (0, -.4, 0), (3.2, 7), 2.6, (1, .30, .04), borda=.5), c.painel("Veu violeta", (4.2, 1.6, -1.0), (0, -.4, 0), (3.2, 7), 3.0, (.26, .12, 1), borda=.5),
-         c.painel("Veu alto", (0, -1.5, 5.0), (0, 0, 0), (6, 1.6), 1.6, (.9, .93, 1), borda=.5)]
+    V = [c.painel("Veu laranja", (-4.2, 1.6, 1.4), (0, -.4, 0), (4.2, 8), 5.0, (1, .30, .04), borda=.5), c.painel("Veu violeta", (4.2, 1.6, -1.0), (0, -.4, 0), (4.2, 8), 6.0, (.26, .12, 1), borda=.5),
+         c.painel("Veu alto", (0, -2.5, 5.0), (0, 0, 0), (7, 2.2), 4.0, (.9, .93, 1), borda=.5)]
     c.so_ilumina(V, [q for q in c.colecao("Fluido").objects], "Liquido")
-    luz.acende(c, V, lambda t: 1 - .9 * A.suave(A.faixa(t, 3.0, 3.6)))
+    luz.acende(c, V, lambda t: .22 + .78 * A.suave(A.faixa(t, 1.0, 1.25)) - .55 * A.suave(A.faixa(t, 1.95, 2.3)) - .4 * A.suave(A.faixa(t, 2.9, 3.5)))
     L = luz.degrade(c, 1.0, cores=((1, .95, .90), (.86, .84, 1), (1, 1, 1)))
     L[1].data.energy *= .7
-    luz.acende(c, L, lambda t: .20 + .80 * A.suave(A.faixa(t, 3.0, 4.6)))
+    luz.acende(c, L, lambda t: .45 + .55 * A.suave(A.faixa(t, 3.0, 4.6)))
     c.so_ilumina(L, [*b.o.values(), *prontas, *[q for q in c.colecao("Fluido").objects if q.name.startswith("Gota ") and q is not mae]], "Letras")
 
     # ------------------------------------------------ câmera: rasante sobre os espinhos -> recuo na divisão -> frontal

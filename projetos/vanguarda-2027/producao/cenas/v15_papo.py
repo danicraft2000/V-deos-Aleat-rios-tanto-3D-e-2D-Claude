@@ -143,7 +143,13 @@ def monta():
         # a letra viaja dentro, balançando; no estouro cai no lugar com peso
         fase = t0 * 5
 
-        def loc(t, base=base, centro=centro):
+        # epílogo: cada letra dá a sua resposta nos últimos toques, e no fim todas concordam
+        vez = {"n_p": 7.35, "A": 7.60, "n_p2": 7.85, "n_o": 8.11}[k]
+
+        def fala(t, vez=vez):
+            return sum(p * math.sin(math.pi * A.faixa(t, h, h + .26)) for h, p in ((vez, 1.0), (8.51, .45)))
+
+        def loc(t, base=base, centro=centro, fala=fala):
             if t < ESTOURO:
                 p = centro(t)
                 return (p.x, p.y + .02, p.z - .05)
@@ -151,11 +157,11 @@ def monta():
             x = A.faixa(t, ESTOURO, ESTOURO + .62)
             q = Vector((p0.x, p0.y, p0.z)).lerp(base, A.suave(x))
             q.z += .55 * math.sin(math.pi * x) * (1 - x * .4)
-            return (q.x, q.y + (.07 * A.pulso(t - ESTOURO - .62, 4, .2)), q.z)
+            return (q.x, q.y + (.07 * A.pulso(t - ESTOURO - .62, 4, .2)) - .22 * fala(t), q.z + .15 * fala(t))
 
         def rot(t, fase=fase, o=o):
             v = 1 - A.suave(A.faixa(t, ESTOURO, ESTOURO + .60))
-            return (v * .35 * math.sin(t * 1.1 + fase) + o["dx"], v * .28 * math.sin(t * .9 + fase * 1.7), v * (.55 * math.sin(t * .8 + fase * .6)) + o["dz"])
+            return (v * .35 * math.sin(t * 1.1 + fase) + o["dx"], v * .28 * math.sin(t * .9 + fase * 1.7) + .16 * (-1 if fase % 2 > 1 else 1) * A.pulso(t - vez, 3.2, .22), v * (.55 * math.sin(t * .8 + fase * .6)) + o["dz"])
         A.anima(o, "location", loc, DUR)
         A.anima(o, "rotation_euler", rot, DUR)
         esc = .80 * R / (1.0 if k == "A" else .52) * (.86 if k == "A" else .95)
@@ -186,6 +192,15 @@ def monta():
         A.anima(bo, "scale", lambda t, R=R, t0=t0: (max(.001, R * A.sai(A.faixa(t, t0 - .2, t0 + .3), 3)),) * 3, DUR)
         arv.nodes["vibra"].outputs[0].default_value = .03
         A.visivel(bo, [(0, False), (max(.01, t0 - .2), True), (ESTOURO + .06 * (i % 6) + (1.0 if i > 9 else 0), False)])
+
+    # a última palavra: o O sopra uma bolha só, que sobe na frente do metal até o fim
+    boc = b.mundo("n_o") + Vector((.02, -.30, .05))
+    bo, arv = bolha(c, "Última bolha", sabao, 5)
+    A.anima(bo, "location", lambda t: tuple(boc + Vector((.62 * A.sai(A.faixa(t, 8.05, 10.6), 1.6) + .05 * math.sin(t * 2.6), -.9 * A.sai(A.faixa(t, 8.05, 9.4), 2), .80 * A.faixa(t, 8.05, 10.05) ** 1.15))), DUR)
+    A.anima(bo, "scale", lambda t: (max(.001, .27 * A.mola(t - 8.08, 1.6, .5)),) * 3, DUR)
+    nv = arv.nodes["vibra"].outputs[0]
+    A.anima(arv, nv.path_from_id("default_value"), lambda t: .02 + .16 * A.queda(t - 8.11, .5) * (t > 8.11), DUR)
+    A.visivel(bo, [(0, False), (8.08, True)])
 
     # ------------------------------------------------ o metal escuta no fundo e depois assume
     for n, k in enumerate(("V", "N", "G", "U", "A2", "R", "D", "A3")):

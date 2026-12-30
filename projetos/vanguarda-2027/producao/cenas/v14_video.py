@@ -101,7 +101,7 @@ def monta():
     cor = nt.no("ShaderNodeRGB")
     alt, fx = nt.atrib("altura").outputs["Fac"], nt.atrib("feixe").outputs["Fac"]
     ganho = nt.no("ShaderNodeValue")
-    f = nt.conta("ADD", nt.conta("ADD", .09, nt.conta("MULTIPLY", nt.conta("MAXIMUM", alt, 0.0), 1.15)), nt.conta("MULTIPLY", fx, nt.conta("ADD", .22, nt.conta("MULTIPLY", nt.conta("MAXIMUM", alt, 0.0), 1.6))))
+    f = nt.conta("ADD", nt.conta("ADD", .018, nt.conta("MULTIPLY", nt.conta("MAXIMUM", alt, 0.0), 1.15)), nt.conta("MULTIPLY", fx, nt.conta("ADD", .06, nt.conta("MULTIPLY", nt.conta("MAXIMUM", alt, 0.0), 1.6))))
     claro = nt.mistura(nt.conta("MULTIPLY", fx, .45, clamp=True), cor.outputs[0], (1, 1, 1, 1))
     e = nt.no("ShaderNodeEmission", {"Color": claro, "Strength": nt.conta("MULTIPLY", f, ganho.outputs[0])})
     nt.t.links.new(e.outputs[0], out.inputs[0])

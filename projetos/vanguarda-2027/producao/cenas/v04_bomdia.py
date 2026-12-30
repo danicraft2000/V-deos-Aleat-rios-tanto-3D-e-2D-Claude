@@ -31,7 +31,7 @@ def monta():
     c.pos.update(bloom=.40, limiar=1.15, tam=.6, vinheta=.30, dispersao=.010)
 
     # ------------------------------------------------ amanhecer (só existe nos reflexos)
-    c.mundo("spruit_sunrise", .5, rot=math.radians(48 - 13), tinta=(1, 1, 1))
+    c.mundo("spruit_sunrise", .5, rot=math.radians(48 - 13), tinta=(1, 1, 1), corte=2.2)
     c.anima_mundo(forca=lambda t: (.05 + .24 * A.suave(A.faixa(t, .8, 4.2))) * (1 - A.suave(A.faixa(t, 4.3, 5.9))),
                   tinta=lambda t: A.mix((.22, .38, 1.0), (1, .96, .90), A.suave(A.faixa(t, 2.0, 7.0))))
 
@@ -124,7 +124,7 @@ def monta():
     # ------------------------------------------------ TV + BOM DIA: metal na frente, alinhado por anamorfose
     face = M.aluminio("face", rug=.22, aniso=.55, escova="x", riscos=.22)
     mats = [face, M.cromo("bisel", rug=.05), M.aluminio("lado", rug=.2, aniso=0, escova=None)]
-    PLANO = -.75
+    PLANO = -.17                       # quase encostado: o espelho vira a espessura da letra, sem fantasma
     k = (PLANO - CAM.y) / (FUNDO - CAM.y)
     R = Matrix.Rotation(-g, 3, "Y")
 
@@ -134,15 +134,15 @@ def monta():
     esc = ESC * k
     peças = []
     V = b.base["V"]
-    tl = tipos.letra("T", "T", mats, c.colecao("Tipografia"), prof=.36, b=.022)
+    tl = tipos.letra("T", "T", mats, c.colecao("Tipografia"), prof=.15, b=.020)
     lt = tl["larg"]; tipos.centraliza(tl, "xyz")
-    vl = tipos.letra("V", "V_metal", mats, c.colecao("Tipografia"), prof=.36, b=.022)
+    vl = tipos.letra("V", "V_metal", mats, c.colecao("Tipografia"), prof=.15, b=.020)
     lv = vl["larg"]; tipos.centraliza(vl, "xyz")
     peças += [(tl, V.x - lv / 2 - lt / 2 + .12, V.z, esc, 6.60), (vl, V.x, V.z, esc, 6.72)]
     x, HB = .98, .56
     cx = b.centro.x
     for i, (ch, dx) in enumerate(zip("BOMDIA", (0, 0, 0, .16, 0, 0))):
-        o = tipos.letra(ch, f"bd{i}_{ch}", mats, c.colecao("Tipografia"), peso="Demi", prof=.5, b=.032)
+        o = tipos.letra(ch, f"bd{i}_{ch}", mats, c.colecao("Tipografia"), peso="Demi", prof=.17, b=.026)
         l = o["larg"] * HB
         tipos.centraliza(o, "xyz")
         x += dx + (-.02 if ch == "A" else 0)
@@ -176,12 +176,16 @@ def monta():
     A.anima(sol, "location", lambda t: (11.6, -46, -26 + 33.4 * A.sai(A.faixa(t, 4.4, 7.4), 2.4)), DUR)
     A.visivel(sol, [(0, False), (4.4, True)])
     # estúdio das peças de metal (não aparece nos espelhos)
-    PN = [c.painel("Rebatedor", (-4, -15, 3), (0, 0, 0), (13, 11), .42, (1, .93, .84), borda=.5), c.painel("Topo", (0, -4, 8), (0, 0, 0), (11, 2), 5, (1, .92, .80)),
+    PN = [c.painel("Rebatedor", (-4, -15, 3), (0, 0, 0), (13, 11), .42, (1, .93, .84), borda=.5),
+          c.painel("Rebatedor nome", (6.4, -15, .2), (3.2, 0, .3), (10, 6), .95, (1, .95, .88), borda=.4),       # é ele que o nome reflete c.painel("Topo", (0, -4, 8), (0, 0, 0), (11, 2), 5, (1, .92, .80)),
           c.painel("Recorte D", (8, .6, 0), (0, 0, 0), (1.2, 8), 9, (1, .62, .30)), c.painel("Recorte E", (-8, .6, 0), (0, 0, 0), (1.2, 8), 7, (.62, .78, 1))]
     c.so_ilumina(PN, [p[0] for p in peças], "Pecas")
     luz.acende(c, PN, lambda t: A.suave(A.faixa(t, 5.6, 6.6)))
-    L = luz.degrade(c, 1.15, cores=((1, .84, .66), (.74, .84, 1), (1, .95, .9)), centro=(-1.0, -1.4, .8), esc=1.2)
-    luz.acende(c, L, lambda t: A.suave(A.faixa(t, 5.6, 6.8)))
+    L = luz.degrade(c, 1.5, cores=((1, .84, .66), (.74, .84, 1), (1, .95, .9)), centro=(-1.0, -1.4, .8), esc=1.2)
+    L.append(c.area("Bom dia", (2.2, -4.6, -1.6), tuple(ancora(1.75, -.5)), (1.6, .8), 190, (1, .93, .84)))
+    # os três toques finais da trilha: a luz responde
+    toque = lambda t: 1.1 * A.queda(t - 7.53, .11) + 1.1 * A.queda(t - 7.75, .13) + 1.3 * A.queda(t - 8.10, .26)
+    luz.acende(c, L, lambda t: A.suave(A.faixa(t, 5.6, 6.8)) * (1 + toque(t)))
     c.so_ilumina(L, [p[0] for p in peças])               # não aparecem dentro dos espelhos
 
     # ------------------------------------------------ câmera: rente ao vidro -> recuo -> ponto exato
@@ -192,5 +196,5 @@ def monta():
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka),
                    lambda t: A.trilha(t, [(0, 24), (1.6, 14), (3.9, -9), (6.0, 0)]),
                    foco=lambda t: A.mix((-3.4, 0, -1.0), (0, -.3, 0), A.suave(A.faixa(t, .4, 2.4))),
-                   fstop=lambda t: A.trilha(t, [(0, .10), (2.0, .16), (4.5, 1.2)]))
+                   fstop=lambda t: A.trilha(t, [(0, .20), (2.0, .26), (4.5, 1.2)]))
     return c

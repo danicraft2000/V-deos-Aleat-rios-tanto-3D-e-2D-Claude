@@ -172,8 +172,9 @@ class Cena:
         return o
 
     def mundo(self, hdri="studio_small_09", forca=.5, rot=0.0, fundo=(0, 0, 0), visivel=False, tinta=None,
-              inclina=0.0):
-        """HDRI só para reflexos/iluminação; a câmera sempre vê preto absoluto (direção de arte: fundo preto em tudo)."""
+              inclina=0.0, corte=0.0):
+        """HDRI só para reflexos/iluminação; a câmera sempre vê preto absoluto (direção de arte: fundo preto em tudo).
+        corte > 0 apaga do HDRI tudo que for mais escuro que isso: nos espelhos sobra só o sol, sobre preto."""
         w = bpy.data.worlds.new("Mundo")
         self.sc.world = w
         try:
@@ -189,6 +190,9 @@ class Cena:
             env = nt.no("ShaderNodeTexEnvironment", {"Vector": mp.outputs[0]})
             env.image = bpy.data.images.load(p, check_existing=True)
             cor = env.outputs[0]
+            if corte:
+                lum = nt.no("ShaderNodeRGBToBW", {0: cor}).outputs[0]
+                cor = nt.mistura(1.0, cor, nt.faixa(lum, corte, corte * 4, 0, 1, "SMOOTHSTEP"), modo="MULTIPLY")
             if tinta:
                 cor = nt.mistura(1.0, cor, (*tinta, 1), modo="MULTIPLY")
                 self.no_tinta = cor.node.inputs[7]          # animável com anima_tinta()
@@ -207,6 +211,31 @@ class Cena:
             nt.t.links.new(mx.outputs[0], out.inputs[0])
         self.out_mundo = out
         return w
+
+    def domo(self, objetos, hdri="studio_small_09", forca=.3, rot=0.0, tinta=(1, 1, 1), raio=80, nome="Domo"):
+        """O mesmo HDRI, só que ligado a uma lista de objetos: as peças ganham reflexos ricos e o piso polido
+        continua refletindo preto. Substitui o mundo da cena."""
+        import bmesh
+        from . import materiais
+        self.mundo(None, 0.0)
+        self.no_mundo.inputs[0].default_value = (0, 0, 0, 1)
+        m, nt, out = materiais.novo("mat_" + nome)
+        d = nt.vet("NORMALIZE", nt.no("ShaderNodeTexCoord").outputs["Object"])
+        env = nt.no("ShaderNodeTexEnvironment", {"Vector": nt.no("ShaderNodeMapping", {"Vector": d, "Rotation": (0, 0, rot)}).outputs[0]})
+        env.image = bpy.data.images.load(recursos.hdri(hdri), check_existing=True)
+        e = nt.no("ShaderNodeEmission", {"Color": nt.mistura(1.0, env.outputs[0], (*tinta, 1), modo="MULTIPLY"), "Strength": forca})
+        nt.t.links.new(e.outputs[0], out.inputs[0])
+        m.cycles.emission_sampling = "NONE"
+        me = bpy.data.meshes.new(nome)
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=raio)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(m)
+        o = self.add(bpy.data.objects.new(nome, me), "Luzes")
+        o.visible_camera = o.visible_shadow = False
+        self.so_ilumina([o], objetos, nome)
+        return o
 
     def anima_mundo(self, forca=None, tinta=None, rot=None):
         """Amanhecer/anoitecer: força, cor e giro do HDRI ao longo do tempo."""
@@ -376,6 +405,11 @@ class Cena:
         c.caustics_refractive = False
         c.blur_glossy = .3
         c.use_light_tree = True
+        if p["res"][0] <= 640:                             # prévia: mar com malha mais leve
+            for o in s.objects:
+                for m in o.modifiers:
+                    if m.type == "OCEAN":
+                        m.resolution = min(m.resolution, 9)
         configura_dispositivo(s, dispositivo)
         if self.sc.compositing_node_group is None:
             self.compositor()
@@ -387,8 +421,28 @@ class Cena:
         if hasattr(self, "no_vinheta"):
             self.no_vinheta.inputs["Size"].default_value = (520 * k, 520 * k)
 
-    def salva(self, caminho):
+    def salva(self, caminho, nota=""):
+        """Grava o .blend autossuficiente: imagens embutidas, sem as fontes comerciais (as letras já são malha),
+        pronto para abrir e renderizar na placa de vídeo."""
+        s = self.sc
+        for im in bpy.data.images:
+            if im.source == "FILE" and im.packed_file is None and im.users:
+                im.pack()
+        from . import tipos
+        for cu in [q for q in bpy.data.curves if q.users == 0]:
+            bpy.data.curves.remove(cu)
+        for f in list(bpy.data.fonts):
+            bpy.data.fonts.remove(f)
+        tipos._fontes.clear()
+        tx = bpy.data.texts.get("LEIA-ME") or bpy.data.texts.new("LEIA-ME")
+        tx.clear()
+        tx.write(nota or self.titulo)
+        antes = (s.cycles.device, s.render.filepath)
+        s.cycles.device = "GPU"                            # sem placa configurada o Blender usa a CPU sozinho
+        s.render.filepath = f"//render/{self.nome}/"
+        s.frame_set(1)
         bpy.ops.wm.save_as_mainfile(filepath=caminho, compress=True, copy=True, relative_remap=True)
+        s.cycles.device, s.render.filepath = antes
 
 
 def configura_dispositivo(s, disp="CPU"):

@@ -82,6 +82,12 @@ def gota_letra(c, ch, h, mats, n=110, semente=2):
     L = K[-1]
     nf = np.cross(L[F[:, 1]] - L[F[:, 0]], L[F[:, 2]] - L[F[:, 0]])
     nf /= np.maximum(np.linalg.norm(nf, axis=1), 1e-12)[:, None]
+    # UV planar pela normal da letra pronta: sem ela a tangente do metal escovado não existe e a face sai preta
+    lo = F.ravel()
+    ex = np.repeat(np.abs(nf).argmax(1), 3)
+    co = L[lo]
+    uv = np.where((ex == 0)[:, None], co[:, [1, 2]], np.where((ex == 1)[:, None], co[:, [0, 2]], co[:, [0, 1]]))
+    me.uv_layers.new(name="UV").data.foreach_set("uv", uv.astype(np.float32).ravel())
     e2f = {}
     for i, f in enumerate(F):
         for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):

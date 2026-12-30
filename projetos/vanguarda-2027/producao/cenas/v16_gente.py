@@ -59,7 +59,6 @@ def monta():
     P = luz.estudio(c, frente=.34, lateral=6, topo=5, amb=.28, cor_e=(1, .84, .66), cor_d=(1, .70, .66))
     noite = lambda t: A.suave(A.faixa(t, 5.0, 6.3))
     luz.acende(c, P, lambda t: .42 + .58 * noite(t))
-    c.anima_mundo(forca=lambda t: .30 - .08 * noite(t))
 
     # ------------------------------------------------ o chão: granito preto polido, só devolve reflexo
     m, nt, out = M.novo("granito_preto")
@@ -247,7 +246,10 @@ def monta():
     luz.acende(c, L, noite)
     c.so_ilumina(L, list(b.todas().values()), "Letras")
 
-    c.so_ilumina(list(P.values()), [*b.todas().values(), *c.colecao("Multidao").objects], "Elenco")      # o chão não vê o estúdio
+    # o chão não vê nem o estúdio nem o sol: só devolve o reflexo das letras e a luz que cada uma projeta
+    elenco = [*b.todas().values(), *c.colecao("Multidao").objects]
+    c.so_ilumina([*P.values(), sol], elenco, "Elenco")
+    c.domo(elenco, "studio_small_09", .27, rot=2.2)
 
     # ------------------------------------------------ câmera: drone na vertical, abre com a multidão e assenta de frente
     c.camera(35, f=2.0)

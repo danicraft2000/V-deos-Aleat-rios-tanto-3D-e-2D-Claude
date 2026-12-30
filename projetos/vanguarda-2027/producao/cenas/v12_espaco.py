@@ -162,8 +162,8 @@ def monta():
         nu.visible_shadow = False
     grupos = (("Feixes ciano", [f for f in furos if f[0] not in anil], (.10, .62, .95)), ("Feixes anil", [f for f in furos if f[0] in anil], (.13, .11, 1.0)))
     for nome_, fu, cor in grupos:
-        fx = feixes(c, nome_, fu, -.01, 7.0, (-1.0, 9.5, 2.0), cor, .20)
-        c.forca_painel(fx, lambda t: A.suave(A.faixa(t, .3, 1.3)) * nivel(t) / 1.6 * (1 - .82 * A.suave(A.faixa(t, 3.0, 3.75))) if t < CORTE else .30 * A.suave(A.faixa(t, 6.7, 7.8)))
+        fx = feixes(c, nome_, fu, -.01, 7.0, (-1.0, 9.5, 2.0), cor, .15)
+        c.forca_painel(fx, lambda t: A.suave(A.faixa(t, .3, 1.3)) * nivel(t) / 1.6 * (1 - .985 * A.suave(A.faixa(t, 2.30, 3.25))) if t < CORTE else .30 * A.suave(A.faixa(t, 6.7, 7.8)))
         fx.parent = pivo
         ft = feixes(c, nome_ + " (verso)", [(k, f) for k, f in fu], ESPES + .01, -5.0, (.8, ESPES - 9.5, -1.4), cor, .20)
         c.forca_painel(ft, lambda t: 0.0 if t < CORTE else .9 * (1 - A.suave(A.faixa(t, 4.75, 5.35))))

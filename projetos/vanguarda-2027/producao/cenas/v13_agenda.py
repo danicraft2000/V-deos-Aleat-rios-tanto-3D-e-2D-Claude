@@ -161,19 +161,21 @@ def monta():
         e0 = .80 / alt
         t1 = 2.93 + .03 * n
         meio = .20 if k == "A" else .12
+        t2 = 4.46 + .052 * n                                  # "vira a folha": cada letra dá uma volta inteira nos últimos toques
+        folha = lambda t, t2=t2: A.suave(A.faixa(t, t2, t2 + .40)) + (.030 * A.pulso(t - t2 - .40, 5.0, .25) if t > t2 + .40 else 0)
         ax, sg = next((e[1], e[2]) for e in eventos[i, j] if e[3] is None)       # rola junto com o cubo
         vira = lambda t, t0=t0, ax=ax, sg=sg: Quaternion(EIXO[ax], sg * math.pi / 2 * (giro(t, t0) - 1))
 
-        def loc(t, i=i, j=j, base=base, t1=t1, meio=meio, vira=vira):
+        def loc(t, i=i, j=j, base=base, t1=t1, meio=meio, vira=vira, t2=t2, alt=alt):
             p = pos_cubo(min(t, 2.70), i, j) + vira(t) @ Vector((0, -LADO / 2 - meio, 0))
             x = A.suave(A.faixa(t, t1 - .28, t1 + .42))
             r = p.lerp(base, x)
-            r.y -= 1.5 * math.sin(math.pi * x)
+            r.y -= 1.5 * math.sin(math.pi * x) + (.55 if alt == 1 else .38) * math.sin(math.pi * A.faixa(t, t2 - .04, t2 + .44))
             return tuple(r)
         A.anima(o, "location", loc, DUR)
         o.rotation_mode = "QUATERNION"
         fino = Matrix.Rotation(o["dx"], 3, "X").to_quaternion()
-        A.anima(o, "rotation_quaternion", lambda t, vira=vira, fino=fino, t1=t1: tuple((fino if t > t1 else Quaternion()) @ vira(t)), DUR)
+        A.anima(o, "rotation_quaternion", lambda t, vira=vira, fino=fino, t1=t1, folha=folha: tuple((fino if t > t1 else Quaternion()) @ Quaternion(EIXO["X"], -2 * math.pi * folha(t)) @ vira(t)), DUR)
         A.anima(o, "scale", lambda t, e0=e0, t1=t1: (A.mix(e0, 1.0, A.suave(A.faixa(t, t1 - .28, t1 + .42))),) * 3, DUR)
         A.visivel(o, [(0, False), (t0 - T_GIRO, True)])
 
@@ -184,11 +186,14 @@ def monta():
         A.anima(o, "rotation_euler", lambda t, o=o, t0=t0: (o["dx"], 0, o["dz"] + math.radians(-96) * (1 - A.mola(t - t0 + .16, 2.3, .52))), DUR)
         A.visivel(o, [(0, False), (t0 - .16, True)])
 
+        A.anima(o, "location", lambda t, p=b.base[k].copy(), n=n: (p.x, p.y - .10 * A.pulso(t - 4.86 - .016 * n, 4.0, .26), p.z), DUR)      # clique de carimbo
+
     # ------------------------------------------------ luz rasante no calendário + estúdio nas letras
     L = luz.degrade(c, .85)
     L[1].data.energy *= .6
     luz.acende(c, L, lambda t: A.suave(A.faixa(t, 2.5, 3.5)))
-    c.so_ilumina(L, list(b.todas().values()), "Letras")
+    va = luz.varre(c, 4.95, 5.95, de=(-6, -4.4, 1.6), ate=(6, -4.4, -.8), forca=130)
+    c.so_ilumina([*L, va], list(b.todas().values()), "Letras")
     luz.acende(c, P, lambda t: .35 + .65 * A.suave(A.faixa(t, 2.4, 3.3)))
     c.so_ilumina(list(P.values()), list(b.todas().values()), "Estudio")
     r1 = c.area("Rasante", (-6.5, -1.6, 5.0), (0, 1.2, -.4), (3.4, .7), 900, (1, .94, .86))
@@ -197,7 +202,7 @@ def monta():
 
     # ------------------------------------------------ câmera: tele oblíqua que se endireita junto com os giros
     c.camera(58, f=.35)
-    kp = [(0, (-6.6, -2.5, -2.9)), (.80, (-6.1, -4.6, -2.0)), (1.55, (-4.4, -7.8, 2.3)), (2.30, (-1.3, -10.2, 1.2)), (2.93, (-.2, -10.7, .15)), (3.6, (0, -9.9, 0)), (6.65, (0, -9.1, 0))]
+    kp = [(0, (-6.6, -2.5, -2.9)), (.80, (-6.1, -4.6, -2.0)), (1.55, (-4.4, -7.8, 2.3)), (2.30, (-1.3, -10.2, 1.2)), (2.93, (-.2, -10.7, .15)), (3.6, (-.25, -9.9, .05)), (4.45, (-.75, -9.65, .16)), (5.40, (.45, -9.35, -.05)), (6.65, (0, -9.1, 0))]
     ka = [(0, (-1.9, 1.2, .1)), (.80, (-1.2, 1.2, .2)), (1.55, (-.6, 1.2, .1)), (2.30, (-.2, .9, .05)), (2.93, (0, 0, 0)), (6.65, (0, 0, 0))]
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka), lambda t: A.trilha(t, [(0, 13), (1.55, -7), (2.93, 0)]),
                    foco=lambda t: tuple(Vector(A.spline(t, ka))) if t < 2.3 else (0, A.mix(.9, -.2, A.faixa(t, 2.3, 3.1)), 0),

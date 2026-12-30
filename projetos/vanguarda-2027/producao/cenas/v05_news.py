@@ -1,14 +1,16 @@
 """05 · VANGUARDA NEWS — "Plasma"
 
 Neon de verdade: vidro dobrado a fogo, gás apagado (cinza leitoso) e a descarga correndo dentro
-do tubo com a cabeça mais quente que o corpo. A câmera recua por um túnel de Ns vermelhos e azuis
-que acendem um a um; o túnel sanfona e vira UM N, encaixado no VAN. O metal só existe porque o
-neon o ilumina. E-W-S riscam no ritmo do teletipo da trilha original.
+do tubo com a cabeça mais quente que o corpo. A câmera nasce colada no N e recua em parafuso por um
+túnel de Ns, passando exatamente pela janela triangular da letra; cada N acende no instante em que ela
+o atravessa. O túnel sanfona de volta num estalo e vira UM N, encaixado no VAN. O metal só existe
+porque o neon o ilumina. E-W-S riscam no ritmo do teletipo, e os Ns voltam como ondas de rádio.
 """
 import math
 
+from mathutils import Vector
+
 from vg import anim as A
-from vg import efeitos as E
 from vg import luz, tubos
 from vg import materiais as M
 from vg.bloco import Bloco
@@ -16,9 +18,11 @@ from vg.cena import Cena
 
 DUR = 6.7
 AUDIO = (27.33, 6.67)
-STORY = [.35, 1.0, 1.6, 2.3, 3.4, 4.1, 6.0]
-VERM, AZUL = (1.0, .035, .02), (.03, .10, 1.0)
-TELETIPO = [2.88, 3.30, 3.45, 3.57, 3.71, 3.82, 3.95, 4.08, 4.20, 4.44, 4.58, 4.83, 4.95, 5.07, 5.45]
+STORY = [.12, .62, 1.0, 1.7, 2.35, 3.0, 4.75, 6.2]
+VERM, MAG, AZUL, CIANO = (1.0, .035, .02), (1.0, .03, .30), (.03, .10, 1.0), (.02, .50, .85)
+TELETIPO = [2.88, 3.30, 3.45, 3.57, 3.71, 3.82, 3.95, 4.08, 4.20, 4.44, 4.58, 4.83, 4.95, 5.07, 5.50]
+NQ, PASSO, CRESCE, GIRO = 13, .66, .20, 5.0          # quadros do túnel: quantos, distância, crescimento, graus por quadro
+T_RECUA, T_ESTALO = 1.03, 1.47
 
 
 def pisca(t, t0, sem=0.0):
@@ -39,89 +43,117 @@ def pisca(t, t0, sem=0.0):
 
 def monta():
     c = Cena("05_news", "Vanguarda News", DUR)
-    c.pos.update(bloom=.55, limiar=1.1, tam=.68, vinheta=.30, dispersao=.012)
+    c.pos.update(bloom=.20, limiar=1.9, tam=.48, vinheta=.30, dispersao=.012)
     P = luz.estudio(c, frente=.10, lateral=2.2, topo=1.2, amb=.10, cor_e=(1, .5, .5), cor_d=(.45, .6, 1))
     face = M.aluminio("face", rug=.21, aniso=.55, escova="x", riscos=.25)
     b = Bloco(c, "news", [face, M.cromo("bisel", rug=.05), M.aluminio("lado", rug=.16, aniso=0, escova=None)], prof=.40)
     luz.desalinha(b, 1.8, 3)
     L = luz.degrade(c, .85)
     # o metal sai do escuro: primeiro só o neon, depois o estúdio
-    luz.acende(c, L, lambda t: .0 + 1.0 * A.suave(A.faixa(t, 1.9, 3.4)))
-    luz.acende(c, P, lambda t: .10 + .90 * A.suave(A.faixa(t, 1.7, 3.2)))
+    luz.acende(c, L, lambda t: .16 * A.suave(A.faixa(t, T_ESTALO - .02, T_ESTALO + .2)) + .70 * A.suave(A.faixa(t, 2.2, 3.5)))
+    luz.acende(c, P, lambda t: .06 + .54 * A.suave(A.faixa(t, T_ESTALO - .04, T_ESTALO + .25)) + .40 * A.suave(A.faixa(t, 2.2, 3.4)))
 
-    plasma_v, plasma_a = tubos.mat_plasma("plasma_vermelho", VERM, 16), tubos.mat_plasma("plasma_azul", AZUL, 16)
+    plasma = [tubos.mat_plasma(n, k, 16) for n, k in (("plasma_vermelho", VERM), ("plasma_azul", AZUL), ("plasma_magenta", MAG), ("plasma_ciano", CIANO))]
     bulbo = tubos.mat_bulbo()
     # o N do bloco e as letras do nome são de neon; os N/E/W/S de metal só guardam a posição
     b.o["N"].hide_render = True
     cam_N = tubos.contorno_letra("N", "Bold", recuo=.045, raio=.03)
     Ncx = [p - (b.o["N"]["larg"] / 2, .5) for p in cam_N]
     base = b.base["N"]
+    mundo = b.raiz.matrix_basis
 
-    # ------------------------------------------------ túnel: 15 quadros de N que sanfonam
-    NT_ = 15
-    for i in range(NT_):
-        cor, pl = (VERM, plasma_v) if i % 2 == 0 else (AZUL, plasma_a)
-        o = tubos.neon(c, f"N{i:02d}", Ncx, pl, bulbo, raio=.034, seg=10, pai=b.raiz)
-        dist = -.62 * i
-        liga = .02 + i * .085
-        fecha = 1.12 + (NT_ - 1 - i) * .028              # os da frente recolhem primeiro
+    # ------------------------------------------------ o túnel e a rota da câmera pela janela do N
+    def janela(i, jan=(-.10, -.29)):
+        s, g = 1 + CRESCE * i, math.radians(GIRO) * i
+        x, z = s * (jan[0] * math.cos(g) + jan[1] * math.sin(g)), s * (-jan[0] * math.sin(g) + jan[1] * math.cos(g))
+        return mundo @ Vector((base.x + x, base.y - .18 - PASSO * i, base.z + z))
 
-        def loc(t, dist=dist, fecha=fecha):
-            x = A.sai(A.faixa(t, fecha, fecha + .55), 3)
-            return (base.x, base.y - .18 + dist * (1 - x), base.z)
-        A.anima(o, "location", loc, DUR)
-        A.anima(o, "scale", lambda t, i=i, fecha=fecha: (1 + .17 * i * (1 - A.sai(A.faixa(t, fecha, fecha + .55), 3)),) * 3, DUR)
-        A.anima(o, "rotation_euler", lambda t, i=i, fecha=fecha: (0, math.radians(7.5) * i * (1 - A.sai(A.faixa(t, fecha, fecha + .55), 3)), 0), DUR)
-        apaga = 0.0 if i == 0 else 1.0
-        A.anima(o, '["liga"]', lambda t, liga=liga, fecha=fecha, apaga=apaga, i=i:
-                .75 * pisca(t, liga, i) * (1 - apaga * A.suave(A.faixa(t, fecha + .16, fecha + .46)))
-                * (1.0 if i else (1 + .33 * A.suave(A.faixa(t, 1.2, 1.7)) + 1.6 * A.queda(t - 1.75, .22) * (t >= 1.75))), DUR)
-        A.anima(o, '["frente"]', lambda t, liga=liga: 1.2 * A.faixa(t, liga, liga + .30), DUR)
+    def indice(t):
+        """Em que quadro (contínuo) a câmera está."""
+        return 1.0 + (NQ + .4) * A.vai_vem(A.faixa(t, .06, T_RECUA + .10), 1.9)
+
+    passa = []
+    for i in range(NQ):
+        t = 0.0
+        while indice(t) < i + .15 and t < T_RECUA:
+            t += .004
+        passa.append(t)
+    for i in range(NQ):
+        o = tubos.neon(c, f"N{i:02d}", Ncx, plasma[(0, 1, 2, 3)[i % 4]], bulbo, raio=.034 if i == 0 else .026, seg=10, pai=b.raiz)
+        liga = .03 if i == 0 else passa[i] - .03
+        fecha = T_RECUA + .02 + (NQ - 1 - i) * .010              # os da frente recolhem primeiro
+        fim = lambda t, f=fecha: A.entra(A.faixa(t, f, f + .29), 2.2)
+        A.anima(o, "location", lambda t, i=i, fim=fim: (base.x, base.y - .18 - PASSO * i * (1 - fim(t)), base.z), DUR)
+        A.anima(o, "scale", lambda t, i=i, fim=fim: (1 + CRESCE * i * (1 - fim(t)),) * 3, DUR)
+        A.anima(o, "rotation_euler", lambda t, i=i, fim=fim: (0, math.radians(GIRO) * i * (1 - fim(t)), 0), DUR)
+        if i == 0:
+            A.anima(o, '["liga"]', lambda t: pisca(t, .03) * (.50 + .45 * A.suave(A.faixa(t, 1.2, 1.6)) + 2.2 * A.queda(t - T_ESTALO, .16) + .9 * A.queda(t - 5.50, .16)), DUR)
+        else:
+            A.anima(o, '["liga"]', lambda t, liga=liga, i=i: (.42 * pisca(t, liga, i) if t < liga + .2 else .42) * (1 - A.faixa(t, T_ESTALO - .03, T_ESTALO + .10)), DUR)
+        A.anima(o, '["frente"]', lambda t, liga=liga, i=i: 1.2 * A.faixa(t, liga, liga + (.24 if i == 0 else .16)), DUR)
         if i:
             for q in (o, *o.children):
-                A.visivel(q, [(0, True), (fecha + .66, False)])
+                A.visivel(q, [(0, False), (max(.01, liga - .01), True), (T_ESTALO + .12, False)])
 
     # ------------------------------------------------ E W S em neon, no tempo do teletipo
     for k, ch, t0 in (("e", "E", 2.88), ("w", "W", 3.45), ("s", "S", 3.82)):
         o = b.nome[k]
         o.hide_render = True
-        h = b.alt * 0 + next(q[4] for q in b.P["nome"] if q[0] == k)
-        cs = [(p - (0, 0)) * h for p in tubos.contorno_letra(ch, "Demi", recuo=.045, raio=.03)]
-        cs = [p - (o["larg"] / 2, h / 2) for p in cs]
-        n = tubos.neon(c, f"neon_{ch}", cs, plasma_v, bulbo, raio=.026, seg=10, pai=b.raiz)
+        h = next(q[4] for q in b.P["nome"] if q[0] == k)
+        cs = [p * h - (o["larg"] / 2, h / 2) for p in tubos.contorno_letra(ch, "Demi", recuo=.045, raio=.03)]
+        n = tubos.neon(c, f"neon_{ch}", cs, plasma[0], bulbo, raio=.026, seg=10, pai=b.raiz)
         n.location = b.base["n_" + k]
-        A.anima(n, '["liga"]', lambda t, t0=t0, k=k: pisca(t, t0, ord(k)) * (1 + .45 * sum(A.queda(t - q, .05) for q in TELETIPO if t >= q > t0)), DUR)
+        A.anima(n, '["liga"]', lambda t, t0=t0, k=k: pisca(t, t0, ord(k)) * (1 + .45 * sum(A.queda(t - q, .05) for q in TELETIPO if t >= q > t0) + .9 * A.queda(t - 5.50, .16)), DUR)
         A.anima(n, '["frente"]', lambda t, t0=t0: 1.2 * A.sai(A.faixa(t, t0, t0 + .38), 2), DUR)
 
-    # a luz que o neon joga no metal
-    Rm = b.raiz.matrix_basis
-    ln = c.area("Luz N", tuple(b.mundo("N") + __import__("mathutils").Vector((0, -.75, 0))), tuple(b.mundo("N") + __import__("mathutils").Vector((0, 5, 0))), (.9, .9), 60, VERM)
-    ln.visible_camera = False
-    A.anima(ln.data, "energy", lambda t: 60 * pisca(t, .02) * (.8 + 1.2 * A.queda(t - 1.75, .25) * (t >= 1.75)), DUR)
-    ls = c.area("Luz EWS", tuple(b.mundo("n_w") + __import__("mathutils").Vector((0, -.6, 0))), tuple(b.mundo("n_w") + __import__("mathutils").Vector((0, 5, 0))), (1.6, .6), 34, VERM)
-    A.anima(ls.data, "energy", lambda t: 34 * (pisca(t, 2.88) * .4 + pisca(t, 3.45) * .3 + pisca(t, 3.82) * .3), DUR)
-    la = c.area("Luz azul", (-3.2, -2.0, -1.2), (0, .5, 0), (1.2, 2.0), 130, AZUL)
-    A.anima(la.data, "energy", lambda t: 130 * (pisca(t, .1) * (1 - .55 * A.suave(A.faixa(t, 1.5, 2.6)))), DUR)
-    lt = c.area("Luz azul tras", (3.6, 3.2, -1.0), (0, 0, 0), (1.0, 3.0), 260, AZUL)
+    # ------------------------------------------------ ondas: o N se propaga para fora do quadro, como em 2004
+    kf = Vector((.10, -9.2, .08))
+    for j, t0 in enumerate((3.30, 3.45, 3.57, 3.71, 4.44, 4.58, 4.83, 4.95, 5.07)):
+        o = tubos.neon(c, f"Onda{j}", Ncx, plasma[(1, 2, 3, 0)[j % 4]], bulbo, raio=.013, seg=10)
+        ini = mundo @ Vector((base.x, base.y - .22, base.z))
 
-    # quadros que passam varrendo a tela como em 2004 (agora com foco raso)
-    for j, (t0, z, cor, pl) in enumerate(((3.30, -1, AZUL, plasma_a), (4.44, 1, VERM, plasma_v))):
-        o = tubos.neon(c, f"Passa{j}", [p * 3.6 for p in Ncx], pl, bulbo, raio=.05, seg=10)
-        A.anima(o, "location", lambda t, t0=t0, s=z: (A.mix(-9 * s, 9 * s, A.faixa(t, t0 - .15, t0 + 1.0)), -5.2, .3 * s), DUR)
-        o.rotation_euler = (0, math.radians(-17.5), 0)
-        o["liga"] = .5
+        def anda(t, t0=t0):
+            return A.faixa(t, t0, t0 + .80)
+        A.anima(o, "location", lambda t, a=anda, ini=ini: tuple(ini.lerp(Vector((kf.x, kf.y - .4, kf.z)), a(t) ** 1.55)), DUR)
+        A.anima(o, "scale", lambda t, a=anda: (1 + 2.4 * a(t) ** 1.15,) * 3, DUR)
+        A.anima(o, "rotation_euler", lambda t, a=anda, s=(1 if j < 4 else -1): (0, mundo.to_euler().y + s * math.radians(16) * a(t) ** 1.3, 0), DUR)
+        A.anima(o, '["liga"]', lambda t, a=anda: .60 * (1 - .45 * a(t)), DUR)
         for q in (o, *o.children):
-            A.visivel(q, [(0, False), (t0 - .15, True), (t0 + 1.0, False)])
+            A.visivel(q, [(0, False), (t0, True), (t0 + .80, False)])
 
-    # ------------------------------------------------ câmera: recua pelo túnel (saindo do N), inclina e assenta
-    c.camera(30, f=.16)
-    nw = b.mundo("N")
-    kp = [(0, (nw.x + .02, -.9, nw.z - .02)), (.75, (nw.x - .10, -6.2, nw.z - .10)), (1.35, (nw.x - .9, -11.4, nw.z - .8)),
-          (2.0, (-1.9, -10.2, -1.2)), (3.4, (-1.0, -9.4, -.5)), (6.7, (.25, -9.0, .15))]
-    ka = [(0, (nw.x, 3, nw.z)), (.75, (nw.x, 2, nw.z)), (1.35, (nw.x * .55, 0, nw.z * .55)), (2.0, (.1, 0, .25)), (3.4, (.05, 0, .05)), (6.7, (0, 0, 0))]
-    c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka),
-                   lambda t: A.trilha(t, [(0, 34), (1.45, -10), (2.3, -4), (6.7, 0)]),
-                   foco=lambda t: A.mix((nw.x, -1.2, nw.z), (0, -.1, 0), A.suave(A.faixa(t, 1.0, 1.8))),
-                   lente=lambda t: A.trilha(t, [(0, 22), (.8, 24), (2.2, 42), (6.7, 44)]),
-                   fstop=lambda t: A.trilha(t, [(0, .30), (1.6, .30), (2.6, .34)]), treme=.012)
+    # a luz que o neon joga no metal
+    def em(k, d):
+        return tuple(b.mundo(k) + Vector(d))
+    ln = c.area("Luz N", em("N", (0, -.75, 0)), em("N", (0, 5, 0)), (.9, .9), 60, VERM)
+    A.anima(ln.data, "energy", lambda t: 60 * pisca(t, .02) * (.8 + 2.4 * A.queda(t - T_ESTALO, .22) + .8 * A.queda(t - 5.5, .2)), DUR)
+    ls = c.area("Luz EWS", em("n_w", (0, -.6, 0)), em("n_w", (0, 5, 0)), (1.6, .6), 34, VERM)
+    A.anima(ls.data, "energy", lambda t: 34 * (pisca(t, 2.88) * .4 + pisca(t, 3.45) * .3 + pisca(t, 3.82) * .3), DUR)
+    la = c.area("Luz azul", (-3.2, -2.0, -1.2), (0, .5, 0), (1.2, 2.0), 150, AZUL)
+    A.anima(la.data, "energy", lambda t: 150 * A.suave(A.faixa(t, T_ESTALO - .02, T_ESTALO + .12)) * (1 - .55 * A.suave(A.faixa(t, 2.6, 3.6))), DUR)
+    c.area("Luz azul tras", (3.6, 3.2, -1.0), (0, 0, 0), (1.0, 3.0), 260, AZUL)
+
+    # ------------------------------------------------ câmera: parafuso, estalo elástico, macro no metal, assenta
+    c.camera(24, f=.9)
+    n0 = b.mundo("N")
+    p_fim = janela(indice(T_RECUA + .10))
+    kp = [(T_RECUA, tuple(p_fim)), (T_ESTALO + .01, (-2.75, -2.55, -1.35)), (2.30, (-1.15, -3.0, -1.05)), (2.95, (.75, -4.9, -.40)), (3.85, tuple(kf)), (DUR, (.10, -8.85, .05))]
+    ka = [(T_RECUA, tuple(n0)), (T_ESTALO + .01, (-.85, 0, .22)), (2.30, (-.10, 0, .42)), (2.95, (.45, 0, .30)), (3.85, (0, 0, .02)), (DUR, (0, 0, 0))]
+
+    def pos(t):
+        if t < T_RECUA:
+            return tuple(janela(indice(t)))
+        if t < T_ESTALO + .01:                                    # o elástico: solta devagar e bate
+            x = A.entra(A.faixa(t, T_RECUA, T_ESTALO + .01), 2.4)
+            return A.mix(tuple(janela(indice(t))), kp[1][1], x)
+        return A.spline(t, kp[1:])
+
+    def alvo(t):
+        if t < T_ESTALO + .01:
+            x = A.suave(A.faixa(t, T_RECUA, T_ESTALO + .01))
+            return A.mix(tuple(janela(0, (-.04, -.12))), ka[1][1], x)
+        return A.spline(t, ka[1:])
+    c.anima_camera(pos, alvo, lambda t: A.mix(-GIRO * indice(t) * .8, 0, A.suave(A.faixa(t, T_RECUA, T_ESTALO))) + A.trilha(t, [(T_RECUA, 0), (T_ESTALO, 9), (3.85, 0)]),
+                   foco=lambda t: A.mix(tuple(n0), alvo(t), A.suave(A.faixa(t, 1.0, 1.45))),
+                   lente=lambda t: A.trilha(t, [(0, 21), (T_RECUA, 21), (T_ESTALO, 30), (2.6, 35), (3.85, 44), (DUR, 44)]),
+                   fstop=lambda t: A.trilha(t, [(0, .8), (1.2, .8), (T_ESTALO, 1.1), (2.6, .8), (3.8, .36)]), treme=.010)
     return c
