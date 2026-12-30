@@ -416,6 +416,12 @@ def _cidade_em_chamas(c):
     c.cor_linha = LINHA
 
 
+def _rua_sem_fim(c):
+    """A mesma rua, para repetir uma do lado da outra: a padaria ganha a quina da esquerda, na frente da árvore."""
+    _cidade_em_chamas(c)
+    c.traco("2.2,266 2.2,652", 4.4, LINHA, afina=(1, 1))
+
+
 def coluna_de_fumaca(f, x, y, larg, alto, semente, c=(72, 40, 66), n=9, vento=0.8):
     """Fumaça de prédio pegando fogo, subindo sem parar."""
     t, m, g = f.t, None, np.random.default_rng(semente)
@@ -445,7 +451,7 @@ def cidade_em_chamas(f, dx=0.0, repete=False):
                 a = f._vista(x, 0, x + 1280, 720)
                 if a:
                     with t.em(x):
-                        f.fundo("cidade em chamas, repetida", _cidade_em_chamas, caixa=(0, -40, 1280, 760), preso=False, maximo=2.4)
+                        f.fundo("rua sem fim", _rua_sem_fim, caixa=(0, -40, 1280, 760), preso=False, maximo=2.4)
         else:
             coluna_de_fumaca(f, 196, 250, 46, 270, 3)
             coluna_de_fumaca(f, 930, 300, 54, 330, 5)

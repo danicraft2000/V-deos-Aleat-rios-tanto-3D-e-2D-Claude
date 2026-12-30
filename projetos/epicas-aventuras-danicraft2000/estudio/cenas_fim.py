@@ -620,8 +620,8 @@ def logo_volta(f):
             y = (g.uniform(0, 860) + v * f.s) % 860 - 70
             with f.t.em(x + 26 * math.sin(f.s * 2.2 + fase), y, rot=math.degrees(fase) + 160 * f.s, esc=(1, 0.25 + 0.75 * abs(math.cos(f.s * 5 + fase)))):
                 f.t.mancha("-6,-4* 6,-4* 6,4* -6,4*", c)
-    for s in tempos:
-        f.clareia(0.7 * math.exp(-s * 9) if s > 0 else 0)
+    for s, forca in zip(tempos, (0.20, 0.62, 0.20)):  # só um clarão forte, porque a cena anterior já acaba em outro
+        f.clareia(forca * math.exp(-s * 9) if s > 0 else 0)
 
 
 # ------------------------------------------------------- cena 14: o pôr do sol

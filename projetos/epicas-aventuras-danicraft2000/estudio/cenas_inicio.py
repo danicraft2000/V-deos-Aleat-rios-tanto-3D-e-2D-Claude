@@ -518,11 +518,12 @@ def vira_mutante(i, f):
     c, lado = ELENCO[nome].cor, JEITOS[i][2]
     s, sd = f.s, f.ds
     cresce = passa(sd / 0.24, 2.4)
-    f.camera(640 - lado * 26 * f.u, 360, 1290 - 150 * sai(f.u, 1.6), -JEITOS[i][1] * 0.7 * (1 - f.u), treme=1.2 + f.bate(30, s, 0.7) + f.bate(16, f.desde(0.52), 0.6))
+    f.camera(640 - lado * 26 * f.u, 360, 1300 - 112 * sai(f.u, 1.6), -JEITOS[i][1] * 0.7 * (1 - f.u), treme=1.2 + f.bate(30, s, 0.7) + f.bate(16, f.desde(0.52), 0.6))
     with f.plano(0.35):
         impacto(f, c, 90 + i, 1.9, 640, 380)
     f.luz(640, 380, 640, CIANO, 0.35 + 0.65 * math.exp(-s * 4))
     f.acende()
+    dx = 74 if nome == "leo" else 0  # o LÉO fica mais para o lado, senão o pé dele tampa o acento do nome
     pousa = suave(trecho(f.d, 0.34, 0.62))
     pose = entre(EXPLODE, POSES[nome], passa(pousa, 1.2) if pousa < 1 else 1.0)
     if pousa >= 1:
@@ -532,19 +533,19 @@ def vira_mutante(i, f):
         n = passa(trecho(f.b, 0.42, 0.66), 1.4)
         if n > 0:
             larg = largura_texto(ELENCO[nome].nome, 150) + 4 * len(ELENCO[nome].nome) + 40
-            f.peca(("nome", nome), _nome_grande(nome), (-larg / 2 - 10, -110, larg / 2 + 10, 130), 640 - lado * (1 - n) * 1200 - lado * 14 * f.u, 590, e=min(0.98, 1060 / larg), rot=-3.4 * lado, contorno=0)
+            f.peca(("nome", nome), _nome_grande(nome), (-larg / 2 - 10, -110, larg / 2 + 10, 130), 640 - dx - lado * (1 - n) * 1200 - lado * 14 * f.u, 590, e=min(0.98, 1060 / larg), rot=-3.4 * lado, contorno=0)
         for a in range(9):
             ang = a * 0.698 + 0.3
-            f.relampago(0.02 * a, 640, 360, 640 + 760 * math.cos(ang), 360 + 520 * math.sin(ang), 9, dura=0.42, clarao=0.0, semente=90 + a + 10 * i, galhos=3, tremor=0.15)
+            f.relampago(0.02 * a, 640 + dx, 360, 640 + dx + 760 * math.cos(ang), 360 + 520 * math.sin(ang), 9, dura=0.42, clarao=0.0, semente=90 + a + 10 * i, galhos=3, tremor=0.15)
         luz_ = round(1 - trecho(sd, 0.13, 0.36), 1)
         quem = nome if sd < 0.066 else nome + "_mutante"
         if quem == nome:
-            f.ator(nome, 640, 640, 1.10, PARADO, "determinado", tinta=(GELO, 1.0), aura=(CIANO, 1.0), amassa=1.25, contorno=False)
+            f.ator(nome, 640 + dx, 640, 1.10, PARADO, "determinado", tinta=(GELO, 1.0), aura=(CIANO, 1.0), amassa=1.25, contorno=False)
         else:
-            f.ator(quem, 640, 556 - 40 * math.sin(math.pi * trecho(f.d, 0.0, 0.5)) - 20 * n, TAMANHO[nome] * (0.55 + 0.45 * cresce), pose, "grito" if pousa < 0.5 else "determinado", tinta=(GELO, luz_) if luz_ else None,
+            f.ator(quem, 640 + dx, 556 - 40 * math.sin(math.pi * trecho(f.d, 0.0, 0.5)) - 20 * n, TAMANHO[nome] * (0.55 + 0.45 * cresce), pose, "grito" if pousa < 0.5 else "determinado", tinta=(GELO, luz_) if luz_ else None,
                    aura=(CIANO, 1.0), amassa=1 + 0.16 * math.exp(-sd * 9) * math.cos(sd * 34), pisca_=0, abre=1.1 if pousa < 0.5 else 1.0)
-        f.anel(640, 372, 80 + 1700 * s, 30 * math.exp(-s * 2.6), forca=max(0, 1 - s * 1.7))
-        f.faiscas(640, 380, 60, 30 + i, s, 1500, tam=8)
+        f.anel(640 + dx, 372, 80 + 1700 * s, 30 * math.exp(-s * 2.6), forca=max(0, 1 - s * 1.7))
+        f.faiscas(640 + dx, 380, 60, 30 + i, s, 1500, tam=8)
         f.poeira(26, i, clarear(c, 0.3), vy=-260, tam=4, opac=0.8)
     f.clareia(0.7 * math.exp(-s * 8))
 
