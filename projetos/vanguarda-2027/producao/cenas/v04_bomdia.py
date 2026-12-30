@@ -31,8 +31,8 @@ def monta():
     c.pos.update(bloom=.40, limiar=1.15, tam=.6, vinheta=.30, dispersao=.010)
 
     # ------------------------------------------------ amanhecer (só existe nos reflexos)
-    c.mundo("spruit_sunrise", .5, rot=math.radians(48 - 13), fundo=(.002, .004, .010), tinta=(1, 1, 1))
-    c.anima_mundo(forca=lambda t: .05 + .27 * A.suave(A.faixa(t, .8, 7.4)),
+    c.mundo("spruit_sunrise", .5, rot=math.radians(48 - 13), tinta=(1, 1, 1))
+    c.anima_mundo(forca=lambda t: (.05 + .24 * A.suave(A.faixa(t, .8, 4.2))) * (1 - A.suave(A.faixa(t, 4.3, 5.9))),
                   tinta=lambda t: A.mix((.22, .38, 1.0), (1, .96, .90), A.suave(A.faixa(t, 2.0, 7.0))))
 
     # ------------------------------------------------ letreiro de luz atrás da câmera (espelhado)
@@ -96,7 +96,7 @@ def monta():
     pts = geo.nuvem_pontos(c, "Heliostatos", pos, at)
     esp = M.metal("espelho", "prata", rug=.012, marcas=.012, escala=1.5)
     mold = M.metal("moldura", "aluminio", rug=.22, marcas=.05)
-    corpo = M.fosco("atras", (.03, .035, .045), .5)
+    corpo = M.fosco("atras", (.004, .004, .005), .5)
     w = .484
     vs = [(-w, 0, -w), (w, 0, -w), (w, 0, w), (-w, 0, w), (-w, .07, -w), (w, .07, -w), (w, .07, w), (-w, .07, w)]
     pc = geo.peca(c, "Espelho", vs, [(0, 1, 2, 3), (1, 0, 4, 5), (2, 1, 5, 6), (3, 2, 6, 7), (0, 3, 7, 4), (5, 4, 7, 6)],
@@ -162,6 +162,24 @@ def monta():
             (Matrix.Rotation(3.4 * gx * (1 - A.sai(A.faixa(t, t0 - .55, t0 + .1), 3)), 3, "Z")
              @ Matrix.Rotation(-2.6 * (1 - A.sai(A.faixa(t, t0 - .55, t0 + .1), 3)), 3, "X") @ R).to_quaternion()), DUR)
         A.visivel(o, [(0, False), (t0 - .55, True)])
+    # o sol nasce DENTRO do espelho preto: um disco de fogo atrás da câmera, sobe por trás do letreiro refletido
+    sm, snt, sout = M.novo("sol_no_espelho")
+    uv = snt.vet("SUBTRACT", snt.no("ShaderNodeTexCoord").outputs["UV"], (.5, .5, 0))
+    r_ = snt.conta("MULTIPLY", snt.vet("LENGTH", uv), 2.0)
+    disco, aura = snt.faixa(r_, .30, .315, 1, 0), snt.conta("POWER", snt.faixa(r_, .30, 1.0, 1, 0), 3.2)
+    se = snt.no("ShaderNodeEmission", {"Color": snt.mistura(disco, (1, .20, .02, 1), (1, .52, .13, 1)), "Strength": snt.conta("ADD", snt.conta("MULTIPLY", disco, 9.0), snt.conta("MULTIPLY", aura, .42))})
+    sa = snt.no("ShaderNodeAddShader")
+    snt.t.links.new(se.outputs[0], sa.inputs[0]); snt.t.links.new(snt.no("ShaderNodeBsdfTransparent").outputs[0], sa.inputs[1]); snt.t.links.new(sa.outputs[0], sout.inputs[0])
+    sm.cycles.emission_sampling = "NONE"
+    sol = c.plano("Sol", (15, 15), (0, -46, 0), (math.radians(-90), 0, 0), sm)
+    sol.visible_camera = sol.visible_shadow = False
+    A.anima(sol, "location", lambda t: (11.6, -46, -26 + 33.4 * A.sai(A.faixa(t, 4.4, 7.4), 2.4)), DUR)
+    A.visivel(sol, [(0, False), (4.4, True)])
+    # estúdio das peças de metal (não aparece nos espelhos)
+    PN = [c.painel("Rebatedor", (-4, -15, 3), (0, 0, 0), (13, 11), .42, (1, .93, .84), borda=.5), c.painel("Topo", (0, -4, 8), (0, 0, 0), (11, 2), 5, (1, .92, .80)),
+          c.painel("Recorte D", (8, .6, 0), (0, 0, 0), (1.2, 8), 9, (1, .62, .30)), c.painel("Recorte E", (-8, .6, 0), (0, 0, 0), (1.2, 8), 7, (.62, .78, 1))]
+    c.so_ilumina(PN, [p[0] for p in peças], "Pecas")
+    luz.acende(c, PN, lambda t: A.suave(A.faixa(t, 5.6, 6.6)))
     L = luz.degrade(c, 1.15, cores=((1, .84, .66), (.74, .84, 1), (1, .95, .9)), centro=(-1.0, -1.4, .8), esc=1.2)
     luz.acende(c, L, lambda t: A.suave(A.faixa(t, 5.6, 6.8)))
     c.so_ilumina(L, [p[0] for p in peças])               # não aparecem dentro dos espelhos

@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Gera as texturas próprias da coleção (só é preciso rodar de novo se quiser mudar o desenho).
+
+geada_tempo.png   0..255 = instante em que cada ponto congela (frentes dendríticas, simetria de 60°)
+geada_altura.png  relevo das nervuras de gelo
+Precisa de numpy + opencv (pip install opencv-python-headless). As imagens prontas já estão em texturas/.
+"""
+import math
+import os
+
+import cv2
+import numpy as np
+
+AQUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "texturas")
+N = 2048
+
+
+def geada(semente=11, sementes=15):
+    r = np.random.default_rng(semente)
+    seg = []                       # (tempo, x0, y0, x1, y1, largura, altura)
+
+    def pena(p, ang, comp, t0, vel, nivel, larg, curva):
+        """Uma pena de gelo: haste levemente curva, ramos a 60° que nascem quando a haste passa por eles."""
+        passo = 5.0 if nivel == 0 else 4.0 if nivel == 1 else 5.0
+        n = max(2, int(comp / passo))
+        x, y, a = p[0], p[1], ang
+        lado = 1
+        ramo = [18, 9, 0][nivel]
+        prox = r.uniform(.3, 1) * ramo
+        for i in range(n):
+            f = i / n
+            a += curva * passo + (r.normal(0, .010) if nivel == 0 else 0)
+            x1, y1 = x + math.cos(a) * passo, y + math.sin(a) * passo
+            t = t0 + i * passo / vel
+            w = larg * (1 - .75 * f)
+            seg.append((t, x, y, x1, y1, w, (1.0, .74, .52)[nivel] * (1 - .35 * f)))
+            if ramo and i * passo > prox and f < .97:
+                prox += ramo * r.uniform(.7, 1.3) * (1.0 if nivel == 0 else 1.1)
+                envelope = math.sin(math.pi * min(1, .16 + f * .92)) ** .8
+                L = comp * (.40 if nivel == 0 else .34) * envelope * r.uniform(.65, 1.15)
+                if L > 8:
+                    for s in ((-1, 1) if nivel == 0 else (lado,)):
+                        pena((x1, y1), a + s * math.radians(60 + r.normal(0, 3)), L * r.uniform(.8, 1.1), t, vel * .62, nivel + 1,
+                             larg * .55, -s * curva * .5)
+                    lado = -lado
+            x, y = x1, y1
+
+    cent = []
+    while len(cent) < sementes:                    # Poisson: núcleos bem espalhados
+        q = r.uniform(0, N, 2)
+        if all(np.hypot(*(((q - c + N / 2) % N) - N / 2)) > N * .17 for c in cent):
+            cent.append(q)
+    for c in cent:
+        t0 = r.uniform(0, .30) * 900
+        a0 = r.uniform(0, math.pi / 3)
+        for j in range(6):
+            if r.random() < .84:
+                pena(c, a0 + j * math.pi / 3 + r.normal(0, .06), r.uniform(330, 760), t0, 1.0, 0, 7.0, r.normal(0, .0006))
+    seg.sort(key=lambda s: -s[0])                  # quem congela primeiro é desenhado por cima
+    tempo = np.full((N, N), 1.0, np.float32)
+    altura = np.zeros((N, N), np.float32)
+    tmax = 1250.0
+    for t, x0, y0, x1, y1, w, h in seg:
+        for ox in (-N, 0, N):
+            for oy in (-N, 0, N):
+                a, b = (x0 + ox, y0 + oy), (x1 + ox, y1 + oy)
+                if max(a[0], b[0]) < -12 or min(a[0], b[0]) > N + 12 or max(a[1], b[1]) < -12 or min(a[1], b[1]) > N + 12:
+                    continue
+                pa, pb = (int(a[0] * 16), int(a[1] * 16)), (int(b[0] * 16), int(b[1] * 16))
+                v = min(.86, t / tmax * .86)
+                cv2.line(tempo, pa, pb, v, max(1, int(round(w + 2))), cv2.LINE_AA, 4)
+                cv2.line(altura, pa, pb, h * .55, max(1, int(round(w))), cv2.LINE_AA, 4)
+                cv2.line(altura, pa, pb, h, max(1, int(round(w * .4))), cv2.LINE_AA, 4)
+    # véu fino que fecha os vazios por último
+    g = np.random.default_rng(3).normal(0, 1, (N, N)).astype(np.float32)
+    def borra(im, s):
+        im = cv2.copyMakeBorder(im, 64, 64, 64, 64, cv2.BORDER_WRAP)
+        return cv2.GaussianBlur(im, (0, 0), s)[64:-64, 64:-64]
+    v = borra(g, 9); v = (v - v.min()) / np.ptp(v)
+    vazio = tempo > .985
+    tempo[vazio] = (.88 + .12 * v)[vazio]
+    fino = borra(g, 1.2); fino = (fino - fino.min()) / np.ptp(fino)
+    altura = np.maximum(borra(altura, .8), .22 * fino * vazio)
+    print(len(seg), "segmentos; cobertura das nervuras %.0f%%" % (100 * (1 - vazio.mean())))
+    return tempo, altura
+
+
+if __name__ == "__main__":
+    os.makedirs(AQUI, exist_ok=True)
+    t, h = geada()
+    cv2.imwrite(os.path.join(AQUI, "geada_tempo.png"), (np.clip(t, 0, 1) * 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    cv2.imwrite(os.path.join(AQUI, "geada_altura.png"), (np.clip(h, 0, 1) * 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])

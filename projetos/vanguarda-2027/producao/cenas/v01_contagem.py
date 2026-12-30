@@ -1,9 +1,9 @@
 """01 · CONTAGEM REGRESSIVA — "Parede de titânio"
 
 2004: mosaico de pirâmides coloridas onde o número só trocava de cor.
-2027: 880 pistões de titânio anodizado. O número SOBE em relevo, torcendo 90°, e a cor não é
-tinta: é a espessura da camada de óxido (110–320 nm) mudando com o movimento. Atrás da parede
-existe luz; ela vaza pelas frestas e, no zero, os pistões disparam e ela toma a tela.
+2027: 2.304 pistões de laca preta que respiram no escuro. O número SOBE em relevo, torcendo 90°, e
+só os seus pistões viram titânio: a cor não é tinta, é a espessura da camada de óxido (190–330 nm)
+mudando com o movimento. No zero, a parede inteira dispara contra a câmera e sobra o preto.
 Câmera: um só braço de motion control, um ângulo novo por número, sempre no tempo do bipe.
 """
 import math
@@ -44,9 +44,6 @@ def monta():
     c.painel("Esq", (-24, -12, 0), (0, 0, 0), (9, 26), 7, (.80, .90, 1))
     c.painel("Dir", (24, -14, 2), (0, 0, 0), (7, 24), 3.2, (1, .86, .92))
     c.painel("Baixo", (3, -14, -16), (0, 0, 0), (30, 6), 1.6, (.75, .8, 1))
-    tras = c.plano("Luz atras", (160, 100), (0, 9.5, 0), (math.radians(90), 0, 0), M.emissor("luz_atras", (.92, .96, 1), 5.5))
-    A.anima(tras.data.materials[0].node_tree, 'nodes["%s"].inputs[1].default_value' % tras.data.materials[0]["bsdf"],
-            lambda t: 60 * A.faixa(t, SAIDA + .05, DUR) ** 1.5, DUR)
     corre = c.area("Corre", (-20, -9, 4), (0, 0, 0), (3, 14), 2600, (1, 1, 1))
     A.anima(corre, "location", lambda t: (-24 + 48 * ((t * .5) % 1), -9, 5 * math.cos(t * 2)), DUR)
 
@@ -70,6 +67,8 @@ def monta():
         return nt.atrib("filme", "INSTANCER").outputs["Fac"]
     ti = M.metal("titanio_anodizado", "cromo", rug=.17, escova=None, marcas=.10, escala=.8, filme=filme, filme_ior=2.36)
     lado = M.metal("titanio_lateral", "titanio", rug=.28, marcas=.06, filme=filme, filme_ior=2.36)
+    M.apaga(ti, "aceso", rug=.36, spec=.13)
+    M.apaga(lado, "aceso", rug=.40, spec=.10)
     w, p, f = .485, .56, 7.0
     pist = geo.peca(c, "Pistao", [(-w, 0, -w), (w, 0, -w), (w, 0, w), (-w, 0, w), (0, -p, 0),
                                   (-w, f, -w), (w, f, -w), (w, f, w), (-w, f, w)],
@@ -84,7 +83,7 @@ def monta():
     P = g.posicao()
     n1, _ = g.ruido(P, .085, 1.5, w=g.conta("MULTIPLY", t, .42))
     alt = g.conta("MULTIPLY", g.conta("SUBTRACT", n1, .5), 1.5)
-    fil, giro = None, None
+    fil, giro, aceso = None, None, None
     for k, d in enumerate("54321"):
         on = -.35 if k == 0 else k * 1.0 - .06
         tl = g.conta("SUBTRACT", g.conta("SUBTRACT", t, on), atraso)
@@ -103,6 +102,8 @@ def monta():
         ec = g.conta("MAXIMUM", g.conta("MINIMUM", env, 1.0), 0.0)
         cor = g.mistura(g.atr("d" + d), bg, alvo, tipo="FLOAT")
         fil = cor if fil is None else g.mistura(ec if k else 1.0, fil, cor, tipo="FLOAT")
+        ac = g.conta("MULTIPLY", g.faixa(env, .12, .80, 0, 1, "SMOOTHSTEP"), g.atr("d" + d))
+        aceso = ac if aceso is None else g.conta("MAXIMUM", aceso, ac)
         gg = g.conta("MULTIPLY", e, math.pi / 2)
         giro = gg if giro is None else g.conta("ADD", giro, gg)
     # zero: disparo na direção da câmera, do centro para as bordas
@@ -111,7 +112,7 @@ def monta():
     tiro = g.conta("MULTIPLY", g.conta("MULTIPLY", td, td), vel)
     alt = g.conta("ADD", alt, tiro)
     giro = g.conta("ADD", giro, g.conta("MULTIPLY", td, g.conta("MULTIPLY", g.conta("SUBTRACT", rnd, .5), 22)))
-    geo_ = g.guarda(g.ent, "filme", fil)
+    geo_ = g.guarda(g.guarda(g.ent, "filme", fil), "aceso", aceso)
     geo_ = g.move(geo_, desl=g.xyz(0, g.conta("MULTIPLY", alt, -1.0), 0))
     inst = g.instancia(geo_, g.objeto(pist), rot=g.rotor(g.xyz(0, giro, 0)))
     g.fim(inst, pts)

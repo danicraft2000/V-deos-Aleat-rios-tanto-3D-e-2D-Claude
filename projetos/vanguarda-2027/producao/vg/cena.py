@@ -173,7 +173,7 @@ class Cena:
 
     def mundo(self, hdri="studio_small_09", forca=.5, rot=0.0, fundo=(0, 0, 0), visivel=False, tinta=None,
               inclina=0.0):
-        """HDRI só para reflexos/iluminação; a câmera vê `fundo` (a menos que visivel=True)."""
+        """HDRI só para reflexos/iluminação; a câmera sempre vê preto absoluto (direção de arte: fundo preto em tudo)."""
         w = bpy.data.worlds.new("Mundo")
         self.sc.world = w
         try:
@@ -246,8 +246,9 @@ class Cena:
         return o
 
     def anima_camera(self, pos, alvo, rolagem=None, foco=None, lente=None, fstop=None, treme=0.0, semente=3,
-                     cima=None):
-        """pos(t), alvo(t) -> vetores; rolagem em graus; foco(t) -> ponto 3D ou distância; cima(t) -> vetor "para cima"."""
+                     cima=None, cortes=()):
+        """pos(t), alvo(t) -> vetores; rolagem em graus; foco(t) -> ponto 3D ou distância; cima(t) -> vetor
+        "para cima"; cortes = instantes de corte seco."""
         n = int(round(self.dur * self.fps)) + 1
         T = [i / self.fps for i in range(n)]
         ru = anim.Ruido(semente)
@@ -270,7 +271,7 @@ class Cena:
             if rolagem:
                 r = rolagem(t) if callable(rolagem) else rolagem
                 q = q @ Matrix.Rotation(math.radians(r), 3, "Z").to_quaternion()
-            if qa is not None and qa.dot(q) < 0:
+            if qa is not None and qa.dot(q) < 0:       # mesmo hemisfério: evita giro longo
                 q.negate()
             qa = q.copy()
             L.append(tuple(p)); Q.append(tuple(q))
@@ -281,14 +282,15 @@ class Cena:
                     eixo = q @ Vector((0, 0, -1))
                     fo = max(.02, (Vector(fo) - p).dot(eixo))
                 F.append(fo)
-        anim.grava(self.cam, "location", T, L, self.fps)
-        anim.grava(self.cam, "rotation_quaternion", T, Q, self.fps)
+        k = dict(fps=self.fps, cortes=cortes)
+        anim.grava(self.cam, "location", T, L, **k)
+        anim.grava(self.cam, "rotation_quaternion", T, Q, **k)
         if foco:
-            anim.grava(self.cam.data, "dof.focus_distance", T, F, self.fps)
+            anim.grava(self.cam.data, "dof.focus_distance", T, F, **k)
         if lente:
-            anim.grava(self.cam.data, "lens", T, [lente(t) for t in T], self.fps)
+            anim.grava(self.cam.data, "lens", T, [lente(t) for t in T], **k)
         if fstop:
-            anim.grava(self.cam.data, "dof.aperture_fstop", T, [fstop(t) for t in T], self.fps)
+            anim.grava(self.cam.data, "dof.aperture_fstop", T, [fstop(t) for t in T], **k)
 
     def raios_de(self, ponto, forca=None):
         """Feixes de sol do compositor saem sempre da posição real da fonte na tela. Chamar depois da câmera."""
@@ -351,6 +353,7 @@ class Cena:
         s.render.resolution_percentage = 100
         s.render.use_motion_blur = mb
         s.render.motion_blur_shutter = obt
+        s.render.motion_blur_position = "START"            # obturador abre no quadro: cortes secos ficam limpos
         s.render.use_persistent_data = True
         s.render.film_transparent = False
         c.samples = p["spp"]

@@ -1,9 +1,10 @@
 """10 · VANGUARDA VERÃO — "Maré alta"
 
-Oceano simulado (espectro de Phillips, FFT) e céu por espalhamento atmosférico: o sol sobe de
-verdade, da hora azul ao dourado e volta a cair no crepúsculo roxo de 2004, em onze segundos. A câmera voa rente à água como uma lancha;
-letras-monólito de aço espelhado emergem do mar escorrendo o céu. O Ã é aquecido pelo sol que
-passa atrás dele e fica incandescente; no golpe final o til mergulha e assenta em cima do A.
+Mar preto, céu preto. O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém
+vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O
+oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único
+astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente;
+no golpe final o til mergulha e assenta em cima dele.
 """
 import math
 
@@ -26,35 +27,46 @@ def monta():
     c = Cena("10_verao", "Vanguarda Verão", DUR, exposicao=-.2)
     c.pos.update(bloom=.38, limiar=1.4, tam=.66, vinheta=.24, dispersao=.008, raios=dict(limiar=3.5, forca=.12, tam=.26))
 
-    # ------------------------------------------------ céu físico: elevação e azimute do sol animados
-    w = bpy.data.worlds.new("Ceu")
-    c.sc.world = w
-    try:
-        w.use_nodes = True
-    except Exception:
-        pass
-    nt = c.nt_mundo = M.NT(w.node_tree, limpa=True)
-    ceu = nt.no("ShaderNodeTexSky")
-    for tipo in ("MULTIPLE_SCATTERING", "NISHITA"):
-        try:
-            ceu.sky_type = tipo
-            break
-        except TypeError:
-            continue
-    ceu.sun_disc = True
-    ceu.sun_size = math.radians(1.6)
-    ceu.sun_intensity = .12
-    for k, v in (("air_density", 1.15), ("dust_density", 2.2), ("aerosol_density", 2.2), ("ozone_density", 2.6)):
-        if hasattr(ceu, k):
-            setattr(ceu, k, v)
-    bg = c.no_mundo = nt.no("ShaderNodeBackground", {"Color": ceu.outputs[0], "Strength": .12})
-    nt.t.links.new(bg.outputs[0], nt.no("ShaderNodeOutputWorld").inputs[0])
-    el = lambda t: A.trilha(t, [(0, math.radians(-2.2)), (3.2, math.radians(.5)), (6.2, math.radians(2.5)), (8.6, math.radians(1.5)), (10.3, math.radians(-.5)), (11.65, math.radians(-1.1))])
+    # ------------------------------------------------ céu que ninguém vê: cúpula ligada só às letras
+    c.mundo(None, 0.0)
+    m, nt, out = M.novo("ceu_invisivel")
+    D = nt.no("ShaderNodeSeparateXYZ", {0: nt.vet("NORMALIZE", nt.no("ShaderNodeTexCoord").outputs["Object"])})
+    alt = D.outputs[2]
+    tempo = nt.no("ShaderNodeValue")
+    tempo.outputs[0].default_value = 0
+    # nuvens: ruído esticado na horizontal, mais denso perto do horizonte
+    pr = nt.vet("DIVIDE", nt.vet("MULTIPLY", nt.no("ShaderNodeTexCoord").outputs["Object"], (.01, .01, 0)), nt.no("ShaderNodeCombineXYZ", {0: nt.conta("ADD", nt.conta("ABSOLUTE", alt), .16), 1: nt.conta("ADD", nt.conta("ABSOLUTE", alt), .16), 2: 1.0}).outputs[0])
+    nv = nt.no("ShaderNodeTexNoise", {"Vector": nt.vet("ADD", nt.vet("MULTIPLY", pr, (1.0, 1.9, 1)), nt.no("ShaderNodeCombineXYZ", {0: nt.conta("MULTIPLY", tempo.outputs[0], .06)}).outputs[0]), "Scale": 1.15, "Detail": 9, "Roughness": .58, "Distortion": .5}).outputs[0]
+    nuvem = nt.faixa(nv, .47, .72, 0, 1, "SMOOTHSTEP")
+    h = nt.faixa(alt, -.10, .75, 0, 1)
+    fases = [([(0, (.004, .010, .10)), (.4, (.008, .030, .34)), (1, (.002, .006, .10))], (.03, .10, .75)),                       # hora azul
+             ([(0, (.95, .10, .16)), (.22, (.80, .05, .36)), (.5, (.22, .03, .46)), (1, (.02, .02, .22))], (1.5, .34, .55)),       # magenta
+             ([(0, (1.5, .46, .06)), (.18, (1.35, .20, .03)), (.45, (.55, .05, .20)), (1, (.07, .03, .30))], (2.4, .95, .28)),    # laranja
+             ([(0, (1.0, .58, .36)), (.25, (.55, .40, .40)), (.6, (.22, .25, .40)), (1, (.09, .11, .22))], (1.05, .86, .74))]       # assinatura
+    est = nt.no("ShaderNodeValue")
+    cor = None
+    for k_, (r_, nc) in enumerate(fases):
+        q = nt.mistura(nuvem, nt.rampa(h, r_), (*nc, 1))
+        cor = q if cor is None else nt.mistura(nt.faixa(est.outputs[0], k_ - 1, k_, 0, 1), cor, q)
+    ganho = nt.no("ShaderNodeValue")
+    em = nt.no("ShaderNodeEmission", {"Color": cor, "Strength": ganho.outputs[0]})
+    nt.t.links.new(em.outputs[0], out.inputs[0])
+    m.cycles.emission_sampling = "NONE"
+    A.anima(nt.t, tempo.outputs[0].path_from_id("default_value"), lambda t: t, DUR)
+    A.anima(nt.t, est.outputs[0].path_from_id("default_value"), lambda t: A.trilha(t, [(0, 0.0), (3.9, 0.0), (5.3, 1.0), (6.9, 2.0), (8.7, 2.0), (9.8, 3.0)]), DUR)
+    A.anima(nt.t, ganho.outputs[0].path_from_id("default_value"), lambda t: A.trilha(t, [(0, .5), (1.8, 1.5), (4.2, 1.9), (5.3, 1.35), (7.2, 1.25), (8.7, 1.2), (9.9, 1.0)]) + 1.0 * A.queda(t - 8.6, .35) * (t >= 8.6), DUR)
+    import bmesh
+    me = bpy.data.meshes.new("Cupula")
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=600)
+    bm.to_mesh(me); bm.free()
+    me.materials.append(m)
+    cup = c.add(bpy.data.objects.new("Cupula", me), "Luzes")
+    cup.visible_camera = cup.visible_shadow = False
+
+    el = lambda t: A.trilha(t, [(0, math.radians(-3.0)), (3.6, math.radians(-2.2)), (5.6, math.radians(1.2)), (7.4, math.radians(3.4)), (8.6, math.radians(1.9)), (10.2, math.radians(-2.6)), (11.65, math.radians(-3.2))])
     # azimute medido a partir de +Y (horizonte à frente da câmera)
     az = lambda t: A.trilha(t, [(0, math.radians(24)), (8.6, math.radians(1.5)), (11.65, math.radians(1.0))])
-    A.anima(nt.t, ceu.path_from_id("sun_elevation"), el, DUR)
-    A.anima(nt.t, ceu.path_from_id("sun_rotation"), lambda t: az(t), DUR)
-    A.anima(nt.t, bg.inputs["Strength"].path_from_id("default_value"), lambda t: A.trilha(t, [(0, .85), (3.2, .34), (6.4, .18), (8.6, .15), (10.3, .30), (11.65, .34)]), DUR)
 
     # ------------------------------------------------ mar
     o = c.plano("Mar", (2, 2), (-60, -24, MAR), mat=None)
@@ -76,7 +88,7 @@ def monta():
     n.noise_dimensions = "4D"
     A.anima(nt2.t, n.inputs["W"].path_from_id("default_value"), lambda t: t * .8, DUR)
     bp = nt2.no("ShaderNodeBump", {"Strength": .16, "Distance": .05, "Height": n.outputs[0]})
-    p = nt2.no("ShaderNodeBsdfPrincipled", {"Base Color": (.002, .014, .020), "Roughness": .045, "IOR": 1.333, "Normal": bp.outputs[0]})
+    p = nt2.no("ShaderNodeBsdfPrincipled", {"Base Color": (.0005, .0008, .0012), "Roughness": .05, "IOR": 1.333, "Normal": bp.outputs[0]})
     nt2.t.links.new(p.outputs[0], out.inputs[0])
     o.data.materials.append(m)
     # luz de pôr do sol verdadeira para o brilho no mar e no metal
@@ -88,17 +100,29 @@ def monta():
         e, a = el(t), az(t)
         return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
     A.anima(so, "rotation_euler", lambda t: tuple((-dir_sol(t)).to_track_quat("-Z", "Y").to_euler()), DUR)
-    A.anima(s, "energy", lambda t: 2.4 * A.suave(A.faixa(el(t), math.radians(-.5), math.radians(2))), DUR)
-    s.color = (1, .62, .32)
+    A.anima(s, "energy", lambda t: 2.0 * A.suave(A.faixa(el(t), math.radians(-1.0), math.radians(1.6))), DUR)
+    s.color = (1, .50, .16)
+    # o disco: brasa com limbo escurecido; é ele que risca a água
+    ds, dn, do = M.novo("disco_do_sol")
+    r_ = dn.conta("MULTIPLY", dn.vet("LENGTH", dn.vet("SUBTRACT", dn.no("ShaderNodeTexCoord").outputs["UV"], (.5, .5, 0))), 2.0)
+    mu = dn.conta("SQRT", dn.conta("MAXIMUM", dn.conta("SUBTRACT", 1.0, dn.conta("MULTIPLY", r_, r_)), 0.0))
+    liga = dn.no("ShaderNodeValue")
+    ec = dn.no("ShaderNodeEmission", {"Color": dn.mistura(mu, (1, .13, .008, 1), (1, .46, .09, 1)), "Strength": dn.conta("MULTIPLY", dn.conta("MULTIPLY", dn.conta("ADD", .35, mu), dn.faixa(r_, .985, 1.0, 1, 0)), liga.outputs[0])})
+    ad = dn.no("ShaderNodeAddShader")
+    dn.t.links.new(ec.outputs[0], ad.inputs[0]); dn.t.links.new(dn.no("ShaderNodeBsdfTransparent").outputs[0], ad.inputs[1]); dn.t.links.new(ad.outputs[0], do.inputs[0])
+    ds.cycles.emission_sampling = "NONE"
+    A.anima(dn.t, liga.outputs[0].path_from_id("default_value"), lambda t: 13.0 * A.suave(A.faixa(el(t), math.radians(-2.2), math.radians(.6))) * (1 - A.suave(A.faixa(t, 9.0, 10.0))), DUR)
+    disco = c.plano("Disco do sol", (27, 27), (0, 500, 0), (math.radians(90), 0, 0), ds)
+    disco.visible_shadow = False
 
     # ------------------------------------------------ letras-monólito
     aco = M.metal("aco_espelhado", "cromo", rug=.10, escova="z", riscos=.10, marcas=.06)
-    mats = [M.aluminio("face", rug=.20, aniso=.5, escova="z", riscos=.2), M.cromo("bisel", rug=.05), aco]
+    mats = [M.metal("face", "aluminio", rug=.085, aniso=.35, escova="z", riscos=.10, marcas=.05), M.cromo("bisel", rug=.05), aco]
     quente, ntq, outq = M.novo("aquecido")
     calor = ntq.no("ShaderNodeValue")
     calor.outputs[0].default_value = 1.0
     pr = ntq.no("ShaderNodeBsdfPrincipled", {"Base Color": (.95, .52, .02), "Metallic": .9, "Roughness": .28,
-                                             "Emission Color": (1, .36, .004), "Emission Strength": ntq.conta("MULTIPLY", calor.outputs[0], .95)})
+                                             "Emission Color": (1, .36, .004), "Emission Strength": ntq.conta("MULTIPLY", calor.outputs[0], .90)})
     ntq.t.links.new(pr.outputs[0], outq.inputs[0])
     quente.cycles.emission_sampling = "NONE"
     lado_q = M.anodizado("lado_quente", (.95, .22, .01), rug=.25, escova="z")
@@ -155,8 +179,8 @@ def monta():
             return tuple(Vector((esp[0], esp[1], z)).lerp(base, x))
         A.anima(ob, "location", loc, DUR)
         A.anima(ob, "scale", lambda t: (A.mix(1.9, 1.0, A.suave(A.faixa(t, 6.5, 8.55))),) * 3, DUR)
-        rx, rz = (b.o[k_]["dx"], b.o[k_]["dz"])
-        A.anima(ob, "rotation_euler", lambda t, rx=rx, rz=rz, esp=esp: (rx, 0, rz + A.mix(.5 * math.sin(esp[1]), 0, A.suave(A.faixa(t, 6.3, 8.5)))), DUR)
+        rx, rz = (b.o[k_]["dx"] - (.10 if k_ in ("D", "A3") else 0), b.o[k_]["dz"])       # a linha de baixo deita um pouco: reflete céu, não mar
+        A.anima(ob, "rotation_euler", lambda t, rx=rx, rz=rz, esp=esp: (rx - .20 * A.suave(A.faixa(t, 4.3, 5.4)) * (1 - A.suave(A.faixa(t, 7.4, 8.4))), 0, rz + A.mix(.5 * math.sin(esp[1]), 0, A.suave(A.faixa(t, 6.3, 8.5)))), DUR)
     A.anima(a_q, "location", lambda t: (base_a.x, base_a.y + .60 - .72 * A.mola(t - 8.62, 2.2, .5), base_a.z), DUR)
     A.visivel(a_q, [(0, False), (8.60, True)])
     A.visivel(a_comum, [(0, True), (8.95, False)])
@@ -168,7 +192,7 @@ def monta():
         A.anima(ob, "scale", lambda t, t0=t0: (max(.001, A.lim(A.mola(t - t0, 2.4, .6), 0, 1.5)),) * 3, DUR)
         A.visivel(ob, [(0, False), (t0, True)])
     # recorte frontal suave para a leitura contra o sol
-    L = luz.degrade(c, .85, cores=((1, .84, .66), (.70, .80, 1), (1, .9, .8)))
+    L = luz.degrade(c, 1.15, cores=((1, .84, .66), (.70, .80, 1), (1, .9, .8)))
     luz.acende(c, L, lambda t: A.suave(A.faixa(t, 7.8, 9.4)))
     c.so_ilumina(L, [*b.todas().values(), a_comum, a_q, til], "Letras")
     br = c.area("Brasa", (.1, -.12, -.2), (.1, 5, -.2), (3.4, .9), 34, (1, .30, .04))
@@ -177,9 +201,22 @@ def monta():
 
     # ------------------------------------------------ câmera: lancha -> grua
     c.camera(24, f=.9)
-    kp = [(0, (0, -30, -1.30)), (2.0, (-.6, -14, -1.25)), (3.6, (1.3, -1.5, -1.05)), (5.2, (-.8, 9.5, -.55)), (6.4, (-1.2, 7.0, 1.6)), (7.6, (-.8, -5.5, 1.3)), (8.6, (0, -11.6, -.35)), (11.65, (0, -10.9, -.15))]
+    kp = [(0, (0, -30, -1.30)), (2.0, (-.6, -14, -1.25)), (3.6, (1.3, -1.5, -1.05)), (5.2, (-.8, 9.5, -.55)), (6.4, (-1.2, 7.0, 1.6)), (7.6, (-.8, -5.5, 1.3)), (8.6, (0, -11.6, -.25)), (11.65, (0, -10.9, -.05))]
     ka = [(0, (.5, 0, -.9)), (2.0, (.6, 10, -.4)), (3.6, (.4, 24, -.3)), (5.2, (.8, 34, -.5)), (6.4, (.2, 26, -.4)), (7.6, (0, 6, .1)), (8.6, (0, 0, .05)), (11.65, (0, 0, .05))]
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka), lambda t: A.trilha(t, [(0, -4), (2.0, 6), (3.6, -7), (5.2, 5), (7.8, 0)]),
                    foco=lambda t: A.mix(9.0, 11.0, A.faixa(t, 6, 8.6)), lente=lambda t: A.trilha(t, [(0, 22), (5.2, 24), (8.6, 46), (11.65, 47)]), treme=.03)
+    A.anima(disco, "location", lambda t: tuple(Vector(A.spline(t, kp)) + dir_sol(t) * 480), DUR)
+    metal_ = [o_ for k_, o_ in b.todas().items()] + [a_comum, a_q, til]
+    c.so_ilumina([cup], metal_, "Ceu so nas letras")
+    # fio de luz no horizonte que só a água vê: dá o brilho das ondas sem clarear o fundo
+    fio = c.painel("Horizonte", (0, 470, 9), (0, 0, 0), (900, 9), 1.0, (1, 1, 1), borda=.6, modo="caixa")
+    fio.visible_camera = False
+    fm = fio.data.materials[0]
+    tinta = lambda t: A.trilha(t, [(0, (.02, .10, .55)), (4.2, (.05, .10, .60)), (5.4, (.55, .06, .42)), (7.0, (1.0, .30, .05)), (8.7, (1.0, .36, .08)), (10.0, (.10, .05, .24))])
+    ln_ = next(n_ for n_ in fm.node_tree.nodes if n_.type == "EMISSION")
+    if not ln_.inputs["Color"].is_linked:
+        A.anima(fm.node_tree, ln_.inputs["Color"].path_from_id("default_value"), lambda t: (*tinta(t), 1), DUR)
+    c.forca_painel(fio, lambda t: 1.6 * A.suave(A.faixa(t, .05, 1.0)) * (1 - .55 * A.suave(A.faixa(t, 8.9, 10.2))))
+    c.so_ilumina([fio], [o], "Mar")
     c.raios_de(lambda t: Vector(A.spline(t, kp)) + dir_sol(t) * 500, lambda t: .10 * A.suave(A.faixa(t, 4, 8.6)) + .16 * A.queda(t - 8.6, .5) * (t >= 8.6))
     return c

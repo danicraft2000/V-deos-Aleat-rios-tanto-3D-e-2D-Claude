@@ -145,6 +145,43 @@ def cone_luz(c, nome, topo, base, r0=.05, r1=1.0, cor=(1, 1, 1), forca=.6, seg=4
     return o
 
 
+def fogo(c, nome, loc, tam, energia, semente=0.0, escala=1.0, vel=2.2, alt=.62, larg=1.9, forca=2.6, centro=(0, 0), dur=None, frente=True):
+    """Lâmina de chama aditiva: turbulência advectada para cima, temperatura -> cor. Várias lâminas em
+    profundidades diferentes dão paralaxe de volume. energia(t) = 0..1+ (0 apaga)."""
+    m, nt, out = M.novo("mat_" + nome)
+    uv = nt.vet("SUBTRACT", nt.no("ShaderNodeTexCoord").outputs["UV"], (.5, .5, 0))
+    P = nt.vet("ADD", nt.vet("MULTIPLY", uv, (tam[0], tam[1], 0)), (-centro[0], -centro[1], 0))
+    x, z, _ = (nt.no("ShaderNodeSeparateXYZ", {0: P}).outputs[i] for i in range(3))
+    t, en = nt.no("ShaderNodeValue"), nt.no("ShaderNodeValue")
+    t.name, en.name = "tempo", "energia"
+    sobe = lambda k: nt.no("ShaderNodeCombineXYZ", {0: semente * 3.1, 1: nt.conta("MULTIPLY", t.outputs[0], -k)}).outputs[0]
+    P2 = nt.vet("SCALE", P, esc=escala)
+    dob = nt.no("ShaderNodeTexNoise", {"Vector": nt.vet("ADD", nt.vet("SCALE", P2, esc=.9), sobe(vel * .55)), "W": nt.conta("ADD", semente, nt.conta("MULTIPLY", t.outputs[0], .5)), "Scale": 1.0, "Detail": 3}, noise_dimensions="4D").outputs[1]
+    Q = nt.vet("ADD", P2, nt.vet("SCALE", nt.vet("SUBTRACT", dob, (.5, .5, .5)), esc=1.25))
+    n = nt.no("ShaderNodeTexNoise", {"Vector": nt.vet("ADD", nt.vet("MULTIPLY", Q, (1.7, .95, 1)), sobe(vel)), "W": nt.conta("ADD", semente * 2, nt.conta("MULTIPLY", t.outputs[0], .8)), "Scale": 1.0, "Detail": 7, "Roughness": .56}, noise_dimensions="4D").outputs[0]
+    ex = nt.conta("POWER", nt.conta("ABSOLUTE", nt.conta("DIVIDE", x, larg)), 2.6)
+    # queda rápida embaixo, longa em cima (a chama sobe)
+    zz = nt.conta("DIVIDE", z, nt.mistura(nt.faixa(z, -.05, .05), alt * .62, alt * 1.75, tipo="FLOAT"))
+    ez = nt.conta("MULTIPLY", zz, zz)
+    env = nt.conta("EXPONENT", nt.conta("MULTIPLY", nt.conta("ADD", ex, ez), -1.0))
+    f = nt.conta("SUBTRACT", nt.conta("ADD", nt.conta("MULTIPLY", n, 1.9), nt.conta("MULTIPLY", env, 1.25)), nt.conta("SUBTRACT", 2.02, nt.conta("MULTIPLY", en.outputs[0], .55)))
+    f = nt.conta("MULTIPLY", nt.faixa(f, 0, .85, 0, 1), nt.faixa(env, .02, .22, 0, 1, "SMOOTHSTEP"))
+    cor = nt.rampa(f, [(0, (0, 0, 0)), (.14, (.30, .012, .0)), (.38, (1, .12, .004)), (.66, (1, .36, .02)), (1, (1, .74, .26))])
+    e = nt.no("ShaderNodeEmission", {"Color": cor, "Strength": nt.conta("MULTIPLY", nt.conta("MULTIPLY", nt.conta("ADD", .25, f), forca), nt.conta("MINIMUM", en.outputs[0], 1.0))})
+    ad = nt.no("ShaderNodeAddShader")
+    # a chama também cobre um pouco o que está atrás (fuligem/plasma opticamente denso)
+    tr = nt.no("ShaderNodeBsdfTransparent", {"Color": nt.rampa(nt.conta("MULTIPLY", f, nt.conta("MINIMUM", en.outputs[0], 1.0)), [(0, (1, 1, 1)), (.8, (.35, .30, .28))])})
+    nt.t.links.new(e.outputs[0], ad.inputs[0])
+    nt.t.links.new(tr.outputs[0], ad.inputs[1])
+    nt.t.links.new(ad.outputs[0], out.inputs[0])
+    m.cycles.emission_sampling = "NONE"
+    A.anima(nt.t, t.outputs[0].path_from_id("default_value"), lambda q: q, c.dur, c.fps)
+    A.anima(nt.t, en.outputs[0].path_from_id("default_value"), energia, c.dur, c.fps)
+    o = c.plano(nome, tam, loc, (math.radians(90), 0, 0), m)
+    o.visible_shadow = o.visible_diffuse = False
+    return o
+
+
 def forca_mat(c, o, func, t0=0.0):
     """Anima o multiplicador de emissão de cartões, cones e painéis."""
     c.forca_painel(o, func, t0)

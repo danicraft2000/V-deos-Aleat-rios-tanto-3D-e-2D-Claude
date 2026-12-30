@@ -1,7 +1,7 @@
 """08 · VANGUARDA COMUNIDADE — "Revoada"
 
 Uma comunidade é muita gente voando junta. 2.600 letrinhas de metal se comportam como um bando
-de estorninhos ao entardecer; a câmera voa no meio delas. O bando pousa grão por grão e forma as
+de estorninhos no preto, riscados pela luz do entardecer; a câmera voa no meio delas. O bando pousa grão por grão e forma as
 letras grandes; na batida final o mosaico se funde em metal maciço. As douradas viram o D e o nome.
 """
 import math
@@ -41,13 +41,12 @@ def graos(ch, peso, h, passo, camadas, prof):
 def monta():
     c = Cena("08_comunidade", "Vanguarda Comunidade", DUR, exposicao=.1)
     c.pos.update(bloom=.38, limiar=1.3, tam=.62, vinheta=.32)
-    # céu de fim de tarde que se apaga
-    c.mundo("venice_sunset", .35, rot=math.radians(-110), fundo=(0, 0, 0))
-    nt = c.nt_mundo
-    d = nt.no("ShaderNodeSeparateXYZ", {0: nt.no("ShaderNodeTexCoord").outputs["Generated"]}).outputs[2]
-    cor = nt.rampa(nt.faixa(d, -.35, .55), [(0, (.012, .006, .010)), (.36, (.55, .16, .035)), (.48, (.30, .085, .055)), (.70, (.035, .030, .075)), (1, (.006, .009, .030))])
-    nt.poe(c.no_fundo, "Color", cor)
-    A.anima(nt.t, c.no_fundo.inputs["Strength"].path_from_id("default_value"), lambda t: 1.0 * (1 - A.suave(A.faixa(t, 4.2, 6.6))) + .02, DUR)
+    c.mundo("venice_sunset", .35, rot=math.radians(-110))
+    c.anima_mundo(forca=lambda t: .34 - .16 * (1 - A.suave(A.faixa(t, 4.2, 6.4))))
+    # o entardecer existe só como luz: brasa por baixo, azul por cima, preto atrás
+    for nome, loc, alvo_, f, cor_ in (("Brasa", (3, 4.5, -7.5), (0, -1, 0), 4600, (1, .27, .03)), ("Hora azul", (-5, 3.5, 7.5), (0, -1, 0), 3000, (.13, .28, 1))):
+        q = c.area(nome, loc, alvo_, (9, 3), f, cor_)
+        A.anima(q.data, "energy", lambda t, f=f: f * (1 - A.suave(A.faixa(t, 4.6, 6.9))), DUR)
     for nome, loc, tam, f, cor_ in (("Recorte E", (-7, 2.2, .6), (1, 8), 9, (1, .80, .60)), ("Recorte D", (7, 1.8, 0), (1, 8), 8, (.6, .75, 1)),
                                     ("Topo", (0, -2.5, 7), (10, 1.7), 5, (1, .95, .9)), ("Rebatedor", (-4, -14, 2.5), (13, 11), .30, (.9, .95, 1))):
         c.painel(nome, loc, (0, 0, 0), tam, f, cor_)
@@ -58,6 +57,7 @@ def monta():
     b = Bloco(c, "comunidade", mats, prof=.34, mats_semente=ouro, mats_nome=ouro, prof_nome=.22, avanco=.24)
     luz.desalinha(b, 1.5, 6)
     L = luz.degrade(c, 1.1)
+    L[1].data.energy *= .55
     luz.acende(c, L, lambda t: .25 + .75 * A.suave(A.faixa(t, 5.6, 7.0)))
 
     # ------------------------------------------------ bando

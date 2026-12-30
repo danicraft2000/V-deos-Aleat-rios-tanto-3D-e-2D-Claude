@@ -129,6 +129,8 @@ def monta():
         frente = i % 5 in (1, 3) and t0 > 2.6
         y = (-.62 - .22 * (i % 3)) if frente else (.85 + .30 * (i % 4))
         fx = (faixas_u[(i * 5 + 1) % 6] if hor else faixas_w[(i * 3 + 2) % 7])
+        if frente:                                      # na frente só pela borda do quadro: o nome fica livre
+            fx = (-2.75, 2.75)[(i // 2) % 2] if hor else (-4.3, 4.4)[(i // 2) % 2]
         s = seta(c, f"Trafego {i:02d}", r.uniform(3.0, 7.5), r.uniform(.22, .40), .13, ciano if i % 3 else azul, fibra, b.raiz)
         ang = (0 if sg > 0 else math.pi) if hor else (math.pi / 2 if sg > 0 else -math.pi / 2)
         s.rotation_euler = (0, -ang, 0)
@@ -146,6 +148,7 @@ def monta():
     # luz vermelha que acompanha o V chegando
     lv = c.area("Entrega especial", (0, -2.4, 1.4), tuple(b.mundo("V")), (.6, .6), 80, (1, .3, .12))
     A.anima(lv.data, "energy", lambda t: 80 * (A.queda(t - 3.07, .5) if t >= 3.07 else 0) + 30 * A.suave(A.faixa(t, 3.0, 3.3)), DUR)
+    L[1].data.energy *= .45
     c.so_ilumina(L, list(b.todas().values()), "Letras")
     c.so_ilumina([lv], [b.o["V"]], "SoV")
 

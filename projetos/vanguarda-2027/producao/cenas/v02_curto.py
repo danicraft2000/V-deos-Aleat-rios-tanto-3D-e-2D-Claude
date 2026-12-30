@@ -2,7 +2,7 @@
 
 Três golpes de forja: VAN, GUAR e DA chegam do escuro como barras de metal infinitas,
 batem num batente invisível e a cauda da barra recolhe como fita métrica. Cada golpe acende,
-por trás, uma fatia do espectro da marca; o braço da câmera dá um tranco a cada impacto
+nas laterais do metal, uma fatia do espectro da marca; o braço da câmera dá um tranco a cada impacto
 e termina de frente. 1,7 s de ação + 0,3 s de respiro.
 """
 import math
@@ -65,8 +65,6 @@ def monta():
         for s, cor in ((-1, ca), (1, cb)):
             a = c.area(f"Contra {lin}{s}", (s * 4.6, 2.6, z[lin] * 1.9), (s * .4, .3, z[lin]), (.5, 2.2), 900, cor)
             A.anima(a.data, "energy", lambda t, t0=t0: 900 * (.0 + (2.4 * A.queda(t - t0, .16) + .55 * A.suave(A.faixa(t, t0, t0 + .2)) if t >= t0 else 0)), DUR)
-        h = E.cartao(c, f"Halo {lin}", (0, 7, z[lin] * 1.6), (0, -10, 0), (20, 7), A.mix(ca, cb, .5), 1.0, 3.4)
-        E.forca_mat(c, h, lambda t, t0=t0: (.60 * A.queda(t - t0, .13) + .045 if t >= t0 else 0))
         E.faiscas(c, f"Faiscas {lin}", t0, (0, -.05, z[lin] - .45), n=130, vel=8, abre=1.1, direcao=(0, -1, .5), vida=.5,
                   area=(2.0, .05, .05), semente=len(lin) * 7 + int(t0 * 100), forca=45)
 

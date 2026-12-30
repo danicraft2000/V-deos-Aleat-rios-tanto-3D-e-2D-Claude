@@ -68,12 +68,12 @@ def monta():
     sol = [(0, (-3.4, 7, -.9)), (1.9, (-2.3, 7, -.3)), (3.0, (-.2, 7, .25)), (4.0, (.9, 7, -.2)), (4.55, (olho.x * 1.55, 7, olho.z * 1.42)), (5.6, (.4, 7, .7)),
            (6.56, (-.4, 7, 1.9)), (7.5, (-.2, 6.6, 2.6)), (8.25, (0, 6.4, 2.35)), (11.95, (0, 6.4, 2.1))]
     ps = lambda t: Vector(A.spline(t, sol))
-    disco = c.painel("Sol", (0, 7, 0), (0, 0, 0), (1.15, 1.15), 34, (1, .93, .82), modo="disco", borda=.25, camera=True)
+    disco = c.painel("Sol", (0, 7, 0), (0, 0, 0), (1.15, 1.15), 34, (1, .80, .58), modo="disco", borda=.25, camera=True)
     disco.rotation_euler = (math.radians(90), 0, 0)
     brilho = lambda t: (.05 + .55 * A.suave(A.faixa(t, .2, 2.8)) + .55 * A.queda(t - 3.01, .5) * (t >= 3.01) + 1.5 * A.queda(t - 4.5, .45) * (t >= 4.5)
                         + .35 * A.suave(A.faixa(t, 6.2, 7.5)) + .8 * A.queda(t - 8.25, .5) * (t >= 8.25)) * (1 - .72 * A.suave(A.faixa(t, 8.5, 10.4)))
     c.forca_painel(disco, brilho)
-    cor = coroa(c, "Coroa", .60, 17.0, (1, .92, .80), (.05, .04, .22), 2.3)
+    cor = coroa(c, "Coroa", .60, 17.0, (1, .84, .64), (.05, .04, .22), 2.3)
     c.forca_painel(cor, lambda t: .10 + .9 * brilho(t))
     for o, dy in ((disco, 0), (cor, .15)):
         A.anima(o, "location", lambda t, dy=dy: tuple(ps(t) + Vector((0, dy, 0))), DUR)

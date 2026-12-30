@@ -132,16 +132,18 @@ def _fcurve(db, caminho, indice, grupo=None):
     return fc
 
 
-def grava(db, caminho, tempos, valores, fps=30, interp="BEZIER", limpa_tol=1e-6):
+def grava(db, caminho, tempos, valores, fps=30, interp="BEZIER", limpa_tol=1e-6, cortes=()):
     """Grava uma curva amostrada. valores: (N,) escalar ou (N,k) vetor.
 
-    Remove chaves redundantes para o .blend continuar editável.
+    Remove chaves redundantes para o .blend continuar editável. cortes = instantes de corte seco
+    (a chave anterior fica constante, para o desfoque de movimento não borrar a troca de plano).
     """
     V = np.asarray(valores, float)
     T = np.asarray(tempos, float) * fps + 1
     esc = V.ndim == 1
     if esc:
         V = V[:, None]
+    antes = {int(np.searchsorted(np.asarray(tempos), tc - 1e-6)) - 1 for tc in cortes}
     for k in range(V.shape[1]):
         v = V[:, k]
         if np.ptp(v) < 1e-9:
@@ -149,7 +151,7 @@ def grava(db, caminho, tempos, valores, fps=30, interp="BEZIER", limpa_tol=1e-6)
         else:
             keep = [0]
             for i in range(1, len(v) - 1):
-                if abs(v[i] - v[i - 1]) > limpa_tol or abs(v[i + 1] - v[i]) > limpa_tol:
+                if abs(v[i] - v[i - 1]) > limpa_tol or abs(v[i + 1] - v[i]) > limpa_tol or i in antes or i - 1 in antes:
                     keep.append(i)
             keep.append(len(v) - 1)
             idx = keep
@@ -161,8 +163,8 @@ def grava(db, caminho, tempos, valores, fps=30, interp="BEZIER", limpa_tol=1e-6)
         co[n0 * 2::2] = T[idx]
         co[n0 * 2 + 1::2] = v[idx]
         fc.keyframe_points.foreach_set("co", co)
-        for kp in list(fc.keyframe_points)[n0:]:
-            kp.interpolation = interp
+        for i, kp in zip(idx, list(fc.keyframe_points)[n0:]):
+            kp.interpolation = "CONSTANT" if i in antes else interp
             if interp == "BEZIER":
                 kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
         fc.update()

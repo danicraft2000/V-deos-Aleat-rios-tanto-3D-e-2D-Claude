@@ -270,6 +270,19 @@ def fosco(nome, cor=(.5, .5, .5), rug=.6, spec=.5, sss=0.0):
     return m
 
 
+def apaga(m, atributo, tipo="INSTANCER", cor=(.0035, .0035, .004), rug=.30, spec=.35):
+    """Mistura o material com laca preta: atributo 0 = peça apagada (some no fundo preto), 1 = material pleno."""
+    nt = NT(m.node_tree)
+    out = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+    orig = out.inputs[0].links[0].from_socket
+    pr = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": cor, "Roughness": rug, "Specular IOR Level": spec})
+    mx = nt.no("ShaderNodeMixShader", {0: nt.atrib(atributo, tipo).outputs["Fac"]})
+    nt.t.links.new(pr.outputs[0], mx.inputs[1])
+    nt.t.links.new(orig, mx.inputs[2])
+    nt.t.links.new(mx.outputs[0], out.inputs[0])
+    return m
+
+
 def bsdf(m):
     return m.node_tree.nodes[m["bsdf"]]
 

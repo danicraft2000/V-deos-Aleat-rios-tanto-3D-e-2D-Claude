@@ -166,6 +166,27 @@ def _desloca(P, d):
     return P - m * d, na, nb
 
 
+def distancia(ch, pts, h=1.0, peso="Bold", especial=True, centro=True, passo=5.0):
+    """Distância com sinal (positiva dentro) de cada ponto (N,2) ao contorno da letra de altura h, centrada na origem."""
+    cs = contornos(ESPECIAIS.get(ch, ch) if especial else ch, peso, passo)
+    tudo = np.vstack([c["p"] for c in cs])
+    c0 = (tudo.min(0) + tudo.max(0)) / 2 if centro else np.array((tudo[:, 0].min(), 0.0))
+    Q = np.asarray(pts, float) / h + c0
+    d2, dentro = np.full(len(Q), 1e9), np.zeros(len(Q), bool)
+    for c in cs:
+        A_, B_ = c["p"], np.roll(c["p"], -1, axis=0)
+        for a, b in zip(A_, B_):
+            ab = b - a
+            t = np.clip(((Q - a) @ ab) / max(1e-12, ab @ ab), 0, 1)
+            d2 = np.minimum(d2, ((Q - a - t[:, None] * ab) ** 2).sum(1))
+            cruza = (a[1] > Q[:, 1]) != (b[1] > Q[:, 1])
+            if cruza.any():
+                x = a[0] + (Q[:, 1] - a[1]) * ab[0] / (ab[1] if abs(ab[1]) > 1e-12 else 1e-12)
+                dentro ^= cruza & (Q[:, 0] < x)
+    d = np.sqrt(d2) * h
+    return np.where(dentro, d, -d)
+
+
 # ---------------------------------------------------------------- perfis de borda
 def _arredonda(pts, raios, passo=15.0):
     """Polilinha (recuo, y) com filetes. Devolve pontos + normais (n_fora, n_y)."""
@@ -224,6 +245,13 @@ def perfil(nome="classico", prof=0.32, b=0.022):
     elif nome == "macio":         # filete redondo, bom para vidro/resina
         pts = [(b * 1.5, 0), (0, 0), (0, prof), (b * 1.5, prof)]
         r = [0, b * 1.2, b * 1.2, 0]
+    elif nome == "pistao":        # saia de pistão: três canaletas de anel correndo pelo contorno da letra
+        pts, r = [(b * 1.4, 0), (b, 0), (0, b)], [0, b * .5, b * .5]
+        for y in (.11, .20, .29):
+            pts += [(0, y), (.034, y), (.034, y + .046), (0, y + .046)]
+            r += [0, 0, 0, 0]
+        pts += [(0, prof - b), (b, prof), (b * 1.4, prof)]
+        r += [b * .5, b * .5, 0]
     elif nome == "faca":          # quina viva com microfilete
         pts = [(b * .5, 0), (0, 0), (0, prof), (b * .5, prof)]
         r = [0, b * .22, b * .22, 0]
@@ -385,6 +413,42 @@ def letra(ch, nome=None, mats=None, col=None, escala=1.0, **kw):
     o.scale = (escala,) * 3
     o["larg"] = me["x1"] - x0
     return o
+
+
+def silhueta(ch, nome=None, h=1.0, peso="Bold", especial=True, grade=.07, passo=8.0):
+    """Lâmina plana da letra (x, 0, z), centrada, com o atributo 'dentro' = distância à borda (0 no contorno)."""
+    cs = contornos(ESPECIAIS.get(ch, ch) if especial else ch, peso, passo)
+    P = [c["p"] for c in cs]
+    tudo = np.vstack(P)
+    c0 = (tudo.min(0) + tudo.max(0)) / 2
+    P = [p - c0 for p in P]
+    pts, ar, s = [], [], 0
+    for p in P:
+        pts += [Vector(q) for q in p]
+        ar += [(s + i, s + (i + 1) % len(p)) for i in range(len(p))]
+        s += len(p)
+    a, b = np.vstack(P).min(0), np.vstack(P).max(0)
+    for gx in np.arange(a[0] + grade / 2, b[0], grade):
+        for gz in np.arange(a[1] + grade / 2, b[1], grade):
+            if sum(_dentro((gx, gz), p) for p in P) % 2 and min(np.linalg.norm(p - (gx, gz), axis=1).min() for p in P) > grade * .3:
+                pts.append(Vector((gx, gz)))
+    v2, _, f2, _, _, _ = delaunay_2d_cdt(pts, ar, [], 0, 1e-7)
+    fs = []
+    for f in f2:
+        m = sum((v2[q] for q in f), Vector((0, 0))) / len(f)
+        if sum(_dentro((m.x, m.y), p) for p in P) % 2:
+            fs.append(tuple(f))
+    me = bpy.data.meshes.new(nome or f"silhueta_{ch}")
+    me.from_pydata([(v.x * h, 0, v.y * h) for v in v2], [], fs)
+    A_, B_ = np.vstack(P), np.vstack([np.roll(p, -1, 0) for p in P])
+    V = np.array([v[:] for v in v2])
+    d = B_ - A_
+    t = np.clip((((V[:, None] - A_[None]) * d).sum(2)) / np.maximum((d * d).sum(1), 1e-12), 0, 1)
+    dist = np.linalg.norm(V[:, None] - (A_ + t[..., None] * d), axis=2).min(1) * h
+    at = me.attributes.new("dentro", "FLOAT", "POINT")
+    at.data.foreach_set("value", dist.astype(np.float32))
+    me.update()
+    return me
 
 
 def centraliza(o, eixo="xz"):

@@ -60,3 +60,8 @@ def imagem(caminho, cor=False):
     im = bpy.data.images.load(caminho, check_existing=True)
     im.colorspace_settings.name = "sRGB" if cor else "Non-Color"
     return im
+
+
+def textura(nome, cor=False):
+    """Imagem própria da coleção (producao/texturas, criada por gera_texturas.py)."""
+    return imagem(os.path.normpath(os.path.join(AQUI, "..", "texturas", nome)), cor)

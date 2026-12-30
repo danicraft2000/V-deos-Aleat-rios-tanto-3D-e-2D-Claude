@@ -42,7 +42,7 @@ def monta():
     d3 = nt.conta("ABSOLUTE", nt.conta("SUBTRACT", lin.outputs[0], 3.3))
     fx = nt.faixa(nt.conta("MINIMUM", d1, nt.conta("MINIMUM", d2, d3)), .045, .05, 1, 0)
     mad = nt.no("ShaderNodeTexNoise", {"Vector": nt.no("ShaderNodeMapping", {"Vector": tc, "Scale": (.6, 14, 1)}).outputs[0], "Scale": 2, "Detail": 6, "Distortion": .6})
-    base = nt.rampa(mad.outputs[0], [(.3, (.006, .012, .030)), (.7, (.012, .022, .055))])
+    base = nt.rampa(mad.outputs[0], [(.3, (.0012, .0012, .0014)), (.7, (.0030, .0030, .0034))])
     liga = nt.conta("MULTIPLY", 1.0, 1.0)
     pr = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": nt.mistura(nt.conta("MULTIPLY", fx, liga), nt.mistura(liga, (0, 0, 0, 1), base), (.62, .64, .66, 1)),
                                             "Roughness": .16, "Coat Weight": nt.conta("MULTIPLY", liga, .6), "Coat Roughness": .05,
@@ -155,10 +155,10 @@ def monta():
     v = lambda k, h, dx=0, dz=0: (b.mundo(k).x + dx, -h, b.mundo(k).z + dz)
     kp = [(0, v("A3", .75, 1.9, -1.5)), (.55, v("A3", .62, 1.5, -1.6)), (1.79, v("A2", .85, 1.2, -1.55)), (2.75, v("U", 1.15, 1.1, -1.4)),
           (3.5, v("N", .85, 1.7, .95)), (4.47, v("A", .65, .7, 1.0)), (5.31, v("V", 1.0, -1.5, 1.2)), (6.4, v("U", 4.4, -.9, .3)), (7.3, v("D", 2.1, -1.7, -1.3)),
-          (8.40, tuple(Vector(fb.pos(8.52)) + Vector((.66, .16, -.66)))), (9.0, v("A2", 1.05, -.15, -1.55)), (9.45, v("A2", 4.6, .4, -1.6)), (10.0, (-.15, -9.5, -.25)), (12.15, (.05, -8.3, 0))]
+          (8.15, v("R", .95, 1.15, -1.25)), (9.05, v("R", .80, 1.0, -1.35)), (9.45, v("A2", 4.6, .4, -1.6)), (10.0, (-.15, -10.2, -.10)), (12.15, (.05, -9.3, .14))]
     bola = lambda t: (Vector(bq.pos(t)) if t < 3.0 else Vector(tn.pos(t)) if t < 4.95 else Vector(vl.pos(t)) if t < 7.8 else Vector(fb.pos(min(t, 9.2))))
     ref = [(0, v("D", .1)), (1.79, v("G", .1, .6, .2)), (2.9, v("G", .1, -.2, .5)), (3.6, v("A", .1)), (4.6, v("V", .1, -.8, -.5)), (5.6, v("G", .1, .4)),
-           (6.4, v("U", .1, .2, 0)), (7.3, v("A3", .1, .2, .1)), (8.35, v("R", .1, -.2)), (9.2, v("R", .1)), (10.0, (0, 0, 0)), (12.15, (0, 0, 0))]
+           (6.4, v("U", .1, .2, 0)), (7.3, v("A3", .1, .2, .1)), (8.35, v("R", .1, -.2)), (9.2, v("R", .1)), (10.0, (0, 0, .14)), (12.15, (0, 0, .14))]
 
     def alvo_c(t):
         a = Vector(A.spline(t, ref))
