@@ -5,8 +5,9 @@ cada toque acende um anel de plâncton luminoso (a ardentia das noites de verão
 O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém
 vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O
 oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único
-astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente;
-no golpe final o til volta e assenta em cima dele.
+astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente.
+No golpe mais forte da trilha ele toca o horizonte e solta o raio verde, o último lampejo de um pôr
+do sol no mar. No golpe final o til volta e assenta em cima do A.
 """
 import math
 
@@ -21,11 +22,21 @@ from vg.cena import Cena
 
 DUR = 11.65
 AUDIO = (74.90, 11.65)
-STORY = [.6, 2.4, 4.0, 5.6, 6.4, 7.2, 8.7, 9.9, 11.0]
+STORY = [.6, 2.4, 4.0, 5.6, 7.2, 8.7, 9.13, 9.9, 11.0]
 MAR = -1.98
 QUICA = [(.16, .5, -25.4), (.49, -.5, -18.6), (.83, -1.6, -11.4), (1.16, -2.7, -4.6), (1.50, -3.9, 2.4), (1.84, -5.0, 8.6)]      # toques do til na água: (t, x, y)
+VERDE = 9.10            # o golpe mais forte da trilha: o sol toca o horizonte e solta o raio verde
 SOBE = {"V": 1.84, "A": 2.34, "N": 2.84, "G": 3.17, "U": 3.50, "A2": 3.84, "R": 4.0, "D": 4.5, "A3": 5.0}
 ESPALHA = {"V": (-5.0, 9, 1.0), "A": (-1.2, 15, .3), "N": (4.6, 11, .5), "G": (-7.0, 22, .0), "U": (2.4, 24, .3), "A2": (7.6, 20, .3), "R": (-3.2, 31, .0), "D": (5.2, 33, .3), "A3": (0.4, 40, .0)}
+
+
+def raio_verde(t, tau):
+    return A.queda(t - VERDE, tau) if t >= VERDE else 0.0
+
+
+def esverdeia(cor, t, alvo=(.03, 1.0, .24)):
+    v = min(1.0, 1.25 * raio_verde(t, .30))
+    return tuple(a * (1 - v) + b * v for a, b in zip(cor, alvo))
 
 
 def monta():
@@ -127,18 +138,19 @@ def monta():
         e, a = el(t), az(t)
         return Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e)))
     A.anima(so, "rotation_euler", lambda t: tuple((-dir_sol(t)).to_track_quat("-Z", "Y").to_euler()), DUR)
-    A.anima(s, "energy", lambda t: 2.0 * A.suave(A.faixa(el(t), math.radians(-1.0), math.radians(1.6))), DUR)
-    s.color = (1, .50, .16)
+    A.anima(s, "energy", lambda t: 2.0 * A.suave(A.faixa(el(t), math.radians(-1.0), math.radians(1.6))) + 3.5 * raio_verde(t, .18), DUR)
+    A.anima(s, "color", lambda t: esverdeia((1, .50, .16), t), DUR)
     # o disco: brasa com limbo escurecido; é ele que risca a água
     ds, dn, do = M.novo("disco_do_sol")
     r_ = dn.conta("MULTIPLY", dn.vet("LENGTH", dn.vet("SUBTRACT", dn.no("ShaderNodeTexCoord").outputs["UV"], (.5, .5, 0))), 2.0)
     mu = dn.conta("SQRT", dn.conta("MAXIMUM", dn.conta("SUBTRACT", 1.0, dn.conta("MULTIPLY", r_, r_)), 0.0))
-    liga = dn.no("ShaderNodeValue")
-    ec = dn.no("ShaderNodeEmission", {"Color": dn.mistura(mu, (1, .13, .008, 1), (1, .46, .09, 1)), "Strength": dn.conta("MULTIPLY", dn.conta("MULTIPLY", dn.conta("ADD", .35, mu), dn.faixa(r_, .985, 1.0, 1, 0)), liga.outputs[0])})
+    liga, verde = dn.no("ShaderNodeValue"), dn.no("ShaderNodeValue")
+    ec = dn.no("ShaderNodeEmission", {"Color": dn.mistura(verde.outputs[0], dn.mistura(mu, (1, .13, .008, 1), (1, .46, .09, 1)), (.03, 1.0, .24, 1)), "Strength": dn.conta("MULTIPLY", dn.conta("MULTIPLY", dn.conta("ADD", .35, mu), dn.faixa(r_, .985, 1.0, 1, 0)), liga.outputs[0])})
     ad = dn.no("ShaderNodeAddShader")
     dn.t.links.new(ec.outputs[0], ad.inputs[0]); dn.t.links.new(dn.no("ShaderNodeBsdfTransparent").outputs[0], ad.inputs[1]); dn.t.links.new(ad.outputs[0], do.inputs[0])
     ds.cycles.emission_sampling = "NONE"
-    A.anima(dn.t, liga.outputs[0].path_from_id("default_value"), lambda t: 13.0 * A.suave(A.faixa(el(t), math.radians(-2.2), math.radians(.6))) * (1 - A.suave(A.faixa(t, 9.0, 10.0))), DUR)
+    A.anima(dn.t, liga.outputs[0].path_from_id("default_value"), lambda t: 13.0 * A.suave(A.faixa(el(t), math.radians(-2.2), math.radians(.6))) * (1 - A.suave(A.faixa(t, VERDE, 9.8))) + 7.0 * raio_verde(t, .15), DUR)
+    A.anima(dn.t, verde.outputs[0].path_from_id("default_value"), lambda t: min(1.0, 1.25 * raio_verde(t, .30)), DUR)
     disco = c.plano("Disco do sol", (27, 27), (0, 500, 0), (math.radians(90), 0, 0), ds)
     disco.visible_shadow = False
 
@@ -268,13 +280,13 @@ def monta():
     fio = c.painel("Horizonte", (0, 470, 9), (0, 0, 0), (900, 9), 1.0, (1, 1, 1), borda=.6, modo="caixa")
     fio.visible_camera = False
     fm = fio.data.materials[0]
-    tinta = lambda t: A.trilha(t, [(0, (.02, .10, .55)), (4.2, (.05, .10, .60)), (5.4, (.55, .06, .42)), (7.0, (1.0, .30, .05)), (8.7, (1.0, .36, .08)), (10.0, (.10, .05, .24))])
+    tinta = lambda t: esverdeia(A.trilha(t, [(0, (.02, .10, .55)), (4.2, (.05, .10, .60)), (5.4, (.55, .06, .42)), (7.0, (1.0, .30, .05)), (8.7, (1.0, .36, .08)), (10.0, (.10, .05, .24))]), t)
     ln_ = next(n_ for n_ in fm.node_tree.nodes if n_.type == "EMISSION")
     if not ln_.inputs["Color"].is_linked:
         A.anima(fm.node_tree, ln_.inputs["Color"].path_from_id("default_value"), lambda t: (*tinta(t), 1), DUR)
-    c.forca_painel(fio, lambda t: (1.6 + 5.4 * (1 - A.suave(A.faixa(t, 3.6, 5.3)))) * A.suave(A.faixa(t, .02, .6)) * (1 - .55 * A.suave(A.faixa(t, 8.9, 10.2))))
+    c.forca_painel(fio, lambda t: (1.6 + 5.4 * (1 - A.suave(A.faixa(t, 3.6, 5.3)))) * A.suave(A.faixa(t, .02, .6)) * (1 - .55 * A.suave(A.faixa(t, 8.9, 10.2))) + 1.5 * raio_verde(t, .20))
     c.so_ilumina([fio], [o], "Mar")
     # raios do sol; no último toque (10,34) o til pousa e os raios saem do próprio Ã
     c.raios_de(lambda t: Vector(A.spline(t, kp)) + dir_sol(t) * 500 if t < 9.9 else b.mundo("A2"),
-               lambda t: (.10 * A.suave(A.faixa(t, 4, 8.6)) + .16 * A.queda(t - 8.6, .5) * (t >= 8.6)) * (1 - A.suave(A.faixa(t, 9.1, 9.8))) + .15 * A.queda(t - 10.34, .30) * (t >= 10.34))
+               lambda t: (.10 * A.suave(A.faixa(t, 4, 8.6)) + .16 * A.queda(t - 8.6, .5) * (t >= 8.6)) * (1 - A.suave(A.faixa(t, 9.1, 9.8))) + .15 * A.queda(t - 10.34, .30) * (t >= 10.34) + .07 * raio_verde(t, .24))
     return c

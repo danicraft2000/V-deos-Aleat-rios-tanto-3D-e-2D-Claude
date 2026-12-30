@@ -19,9 +19,10 @@ from vg.cena import Cena
 
 DUR = 9.15
 AUDIO = (133.20, 9.14)
-STORY = [.6, 1.5, 2.6, 3.6, 4.5, 5.2, 5.7, 6.4, 8.6]
+STORY = [.6, 1.5, 2.6, 3.6, 4.5, 5.1, 5.7, 6.4, 8.6]
 PLATA = (.72, .84, 1.0)
 CHAO = .21                         # o chão fica logo atrás das letras deitadas
+GOLPES = ((1.24, 1.6), (5.10, 2.6))  # as duas pancadas mais fortes da trilha: a luz de todo mundo pulsa junta
 CORES = [(.95, .13, .008), (.93, .018, .10), (.90, .02, .015), (.98, .40, .012), (.78, .012, .30), (.99, .62, .03)]
 
 
@@ -53,6 +54,10 @@ def gel(nome, cor, brilho=.0, ior=1.49):
     return m
 
 
+def pancada(t):
+    return 1 + sum(f * A.queda(t - h, .17) for h, f in GOLPES if t >= h)
+
+
 def monta():
     c = Cena("16_gente", "Vanguarda Gente", DUR, exposicao=-.15)
     c.pos.update(bloom=.24, limiar=1.5, tam=.60, vinheta=.34, dispersao=.006)
@@ -80,7 +85,7 @@ def monta():
         e, d = math.radians(elev(t)), math.radians(desvio(t))
         return Vector((math.sin(d) * math.cos(e), math.sin(e), math.cos(d) * math.cos(e)))
     A.anima(sol, "rotation_euler", lambda t: tuple(dir_sol(t).to_track_quat("-Z", "Y").to_euler()), DUR)
-    A.anima(s, "energy", lambda t: 4.6 * (1 - .965 * noite(t)), DUR)
+    A.anima(s, "energy", lambda t: 4.6 * (1 - .965 * noite(t)) * (.6 + .4 * pancada(t)), DUR)
 
     # ------------------------------------------------ a luz de cada um: a letra projetada no chão, ao longo do raio de sol
     projs, laminas, tintas = [], {}, {}
@@ -120,7 +125,7 @@ def monta():
         A.anima(g.t, kx.node.outputs[0].path_from_id("default_value"), lambda t: dir_sol(t).x / dir_sol(t).y, DUR)
         A.anima(g.t, kz.node.outputs[0].path_from_id("default_value"), lambda t: dir_sol(t).z / dir_sol(t).y, DUR)
         q["forca"] = 1.0
-        A.anima(q, '["forca"]', forca, DUR)
+        A.anima(q, '["forca"]', lambda t: forca(t) * pancada(t), DUR)
         q.visible_shadow = q.visible_diffuse = False
         projs.append(q)
         return q

@@ -91,7 +91,7 @@ Um eclipse. O bloco VAN GUAR DA é o astro que cobre o sol: primeiro contato (um
 
 ![Storyboard da vinheta 10](storyboards/10_verao.jpg)
 
-Mar preto, céu preto. O til abre a vinheta quicando na água como pedra chata, um quique por batida; cada toque acende um anel de plâncton luminoso (a ardentia das noites de verão) e no último nasce o V. O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente; no golpe final o til volta e assenta em cima dele.
+Mar preto, céu preto. O til abre a vinheta quicando na água como pedra chata, um quique por batida; cada toque acende um anel de plâncton luminoso (a ardentia das noites de verão) e no último nasce o V. O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente. No golpe mais forte da trilha ele toca o horizonte e solta o raio verde, o último lampejo de um pôr do sol no mar. No golpe final o til volta e assenta em cima do A.
 
 ## 11 Vanguarda Inverno: Geada
 
