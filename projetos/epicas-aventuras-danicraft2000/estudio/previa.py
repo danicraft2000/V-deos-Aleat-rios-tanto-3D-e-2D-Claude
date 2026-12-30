@@ -1,4 +1,4 @@
-"""A prévia do plano em vídeo: os 12 quadros parados, com movimento de câmera e cortes na batida da música.
+"""A prévia do plano em vídeo: os 15 quadros parados, com movimento de câmera e cortes na batida da música.
 
 Serve para aprovar o ritmo antes de animar. Os tempos estão em batidas (84,02 por minuto).
 """
@@ -32,27 +32,32 @@ class Tomada:
 
 
 def _amigo(i):
+    """Três batidas para cada um: a cara normal, o relógio e o mutante."""
     x, b = i * 256 + 128, 39 + i * 3
-    return (Tomada(b, 4, (x + 24, 170, 500), (x + 24, 170, 450)), Tomada(b + 1.5, 4, (x - 28, 528, 520), (x - 28, 528, 450), True, 0.7))
+    n, m = x + 28 + (6 if i == 0 else 0), x - 26 + (20 if i == 0 else 0)
+    return (Tomada(b, 5, (n, 142, 330), (n, 142, 296)), Tomada(b + 1, 5, (x, 354, 300), (x, 354, 214), True, 0.5), Tomada(b + 1.75, 5, (m, 548, 420), (m, 548, 350), True, 0.9))
 
 
 TOMADAS = (
     Tomada(0, 0, (462, 190, 330), (462, 190, 290)), Tomada(3, 0, (1060, 380, 480), (1060, 380, 430)), Tomada(5, 0, (568, 420, 640), TUDO),
     Tomada(10, 1, (190, 190, 380), (190, 190, 330), True), Tomada(13, 1, (1080, 350, 400), (1080, 350, 350)), Tomada(15, 1, TUDO, (540, 330, 760), False, 0.5),
     Tomada(20, 2, (702, 520, 560), (702, 280, 880), True, 0.6), Tomada(24, 2, TUDO, (640, 360, 1180), True, 0.6), Tomada(27, 2, (250, 530, 620), (250, 520, 500)),
-    Tomada(30, 3, (270, 540, 540), (1010, 540, 540), True, 0.4), Tomada(35, 3, (640, 360, 1160), TUDO, True, 0.8),
-    *(t for i in range(5) for t in _amigo(i)), Tomada(54, 4, (640, 360, 1100), TUDO, True, 0.4),
-    Tomada(58, 5, (640, 215, 760), TUDO, True, 0.8), Tomada(62, 5, TUDO, (640, 360, 1210)),
-    Tomada(67, 6, (640, 300, 520), (640, 340, 900), True, 0.4), Tomada(72, 6, (1070, 490, 520), (1070, 480, 450)), Tomada(76, 6, (290, 560, 560), (800, 560, 560), False, 0.3),
-    Tomada(81, 6, (640, 360, 1160), TUDO, False, 0.5),
-    Tomada(85, 7, (770, 240, 480), (770, 270, 720), True, 0.6), Tomada(90, 7, (230, 540, 500), (230, 540, 440)), Tomada(94, 7, (1000, 400, 560), (1000, 380, 480), False, 0.4),
-    Tomada(98, 7, (430, 560, 560), (430, 580, 480), True, 0.9), Tomada(102, 7, (640, 360, 1000), TUDO, False, 0.4),
-    Tomada(112, 8, (640, 200, 720), (640, 520, 720), True), Tomada(118.41, 8, TUDO, TUDO),
-    Tomada(120, 9, (470, 400, 680), (490, 380, 560), True, 1.0), Tomada(123, 9, (850, 500, 640), (840, 490, 540), False, 0.6), Tomada(126, 9, (240, 540, 560), (250, 530, 500), False, 0.5),
-    Tomada(128, 9, (1090, 520, 560), (1080, 520, 500), False, 0.5), Tomada(130, 9, (290, 220, 560), (300, 220, 500), False, 0.5), Tomada(132, 9, (1000, 230, 560), (990, 230, 500), False, 0.5),
-    Tomada(134, 9, (640, 350, 440), (640, 350, 900), True, 1.0), Tomada(138, 9, TUDO, (640, 360, 1120), True, 0.7),
-    Tomada(144, 5, (640, 215, 620), TUDO, True, 1.0),
-    Tomada(153, 10, (640, 500, 780), TUDO), Tomada(169, 11, TUDO, (640, 360, 1200)),
+    Tomada(30, 3, (640, 360, 1160), TUDO, True, 0.8), Tomada(33, 3, (430, 540, 460), (446, 574, 260), True, 0.5),
+    Tomada(35, 4, (550, 420, 640), TUDO, True, 1.0),
+    *(t for i in range(5) for t in _amigo(i)), Tomada(54, 5, (640, 360, 1100), TUDO, True, 0.4),
+    Tomada(58, 6, (640, 215, 760), TUDO, True, 0.8), Tomada(62, 6, TUDO, (640, 360, 1210)),
+    Tomada(67, 7, (640, 300, 520), (640, 340, 900), True, 0.4), Tomada(72, 7, (1070, 490, 520), (1070, 480, 450)), Tomada(76, 7, (290, 560, 560), (800, 560, 560), False, 0.3),
+    Tomada(81, 7, (640, 360, 1160), TUDO, False, 0.5),
+    Tomada(85, 8, (770, 240, 480), (770, 270, 720), True, 0.6), Tomada(89, 8, (230, 540, 500), (230, 540, 440)), Tomada(92, 8, (1000, 400, 560), (1000, 380, 480), False, 0.4),
+    Tomada(95, 8, (430, 560, 520), TUDO, True, 0.8),
+    Tomada(100, 9, (640, 590, 460), (640, 580, 400), True, 0.4), Tomada(101.5, 9, (386, 424, 460), (386, 424, 400), True, 0.4), Tomada(103, 9, (484, 172, 460), (484, 172, 400), True, 0.4),
+    Tomada(104.5, 9, (796, 172, 460), (796, 172, 400), True, 0.4), Tomada(106, 9, (896, 424, 460), (896, 424, 400), True, 0.4), Tomada(107.5, 9, (640, 356, 640), TUDO, True, 1.0),
+    Tomada(112, 10, (640, 200, 720), (640, 520, 720), True), Tomada(118.41, 10, TUDO, TUDO),
+    Tomada(120, 11, (470, 400, 680), (490, 380, 560), True, 1.0), Tomada(123, 11, (850, 500, 640), (840, 490, 540), False, 0.6), Tomada(126, 11, (240, 540, 560), (250, 530, 500), False, 0.5),
+    Tomada(128, 11, (1090, 520, 560), (1080, 520, 500), False, 0.5), Tomada(130, 11, (290, 220, 560), (300, 220, 500), False, 0.5), Tomada(132, 11, (640, 350, 440), TUDO, True, 1.0),
+    Tomada(136, 12, (260, 480, 640), (300, 470, 560), True, 0.7), Tomada(139, 12, (560, 380, 600), (1000, 270, 600), True, 1.0), Tomada(142, 12, (900, 330, 760), TUDO, True, 1.0),
+    Tomada(147, 6, (640, 215, 620), TUDO, True, 1.0),
+    Tomada(153, 13, (640, 500, 780), TUDO), Tomada(169, 14, TUDO, (640, 360, 1200)),
 )
 
 
@@ -71,7 +76,7 @@ def _folha(q):
 
 def pintar_folha(q):
     GUARDA.mkdir(parents=True, exist_ok=True)
-    quadro(q, 2560, 1 if q == 11 else 2).save(GUARDA / f"q{q:02d}.png", compress_level=1)
+    quadro(q, 3840 if q == 5 else 2560, 1 if q in (5, 14) else 2).save(GUARDA / f"q{q:02d}.png", compress_level=1)
     return q
 
 
@@ -98,7 +103,7 @@ def _etiqueta(q, s):
 
 
 # os três cortes do efeito de escurecer: o laboratório, os vilões e os olhos
-CORTES = ((2, 640, 360, 1240), (9, 965, 400, 620), (8, 640, 360, 1280))
+CORTES = ((2, 640, 360, 1240), (11, 965, 400, 620), (10, 640, 360, 1280))
 CLARAO = (0.92, 0.62, 0.36, 0.18, 0.08)
 
 
@@ -119,7 +124,7 @@ def fazer_quadro(n):
             img = Image.new("RGB", (LARG, ALT))
     else:
         u = j / max(1, total - 1)
-        u = u * u * (3 - 2 * u) if t.q not in (10, 11) else u
+        u = u * u * (3 - 2 * u) if t.q not in (13, 14) else u
         x, y, w = (a + (b - a) * u for a, b in zip(t.de, t.ate))
         if t.treme:
             forca = t.treme * w / 1280 * (3 + 15 * math.exp(-j / 6))
@@ -141,7 +146,7 @@ def gravar_pedaco(trabalho):
     """Grava os quadros de a até b num arquivo só dele."""
     a, b, destino = trabalho
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{LARG}x{ALT}", "-r", str(FPS), "-i", "-",
-           "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-threads", "1", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-threads", "1", "-preset", "fast", "-crf", "22", "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(destino)]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as p:
         for n in range(a, b):

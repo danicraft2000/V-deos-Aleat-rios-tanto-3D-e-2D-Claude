@@ -1,4 +1,4 @@
-"""Os 12 quadros do plano da abertura e do encerramento, montados com os bonecos de verdade.
+"""Os 15 quadros do plano da abertura e do encerramento, montados com os bonecos de verdade.
 
 Os tempos são os da trilha: cada parte começa numa virada da música.
 """
@@ -16,11 +16,12 @@ from .comum import *  # noqa: F401,F403
 from .curvas import Cam
 from .efeitos import CIANO, TUDO, feixe, luz, noite, raio, riscos, tempestade
 from .elenco import ELENCO
-from .escurecer import ROSTOS, _olhos
+from .escurecer import _olhos
 from .fichas import largura_texto
 from .logo import logo
 from .modelos import AUMENTO, MODELOS
 from .motor import Tela
+from .relogio import PULSO, braco_de_perto, giro_do_braco, relogio, usando
 
 FOLGA = 40
 AZUL, VERMELHO = (30, 110, 240), (226, 34, 56)
@@ -29,10 +30,12 @@ VERMELHO_LUZ = (255, 70, 60)
 
 
 # ----------------------------------------------------------------- ajudantes
-def cola(t, nome, cx, chao, e, vista="frente", cara="normal", rot=0.0, espelha=False, sombra=1.0, tom=None, aura=None, desenho=None):
+def cola(t, nome, cx, chao, e, vista="frente", cara="normal", rot=0.0, espelha=False, sombra=1.0, tom=None, aura=None, desenho=None, pulso=False):
     """Põe alguém na cena, na escala da série: meio do corpo em cx e pés em chao.
-    tom=(cor, força): luz do lugar. aura=cor: brilho em volta."""
+    tom=(cor, força): luz do lugar. aura=cor: brilho em volta.
+    pulso=True: com o Relógio de Poder. Devolve onde ele ficou na cena."""
     p = ELENCO[nome]
+    desenho = usando(nome) if pulso else desenho or p.desenho
     f = e * AUMENTO.get(nome, 1.0)
     x0, y0, x1, y1 = p.caixa
     larg, alt = x1 - x0, y1 - y0
@@ -40,7 +43,7 @@ def cola(t, nome, cx, chao, e, vista="frente", cara="normal", rot=0.0, espelha=F
     folha = Tela(-r, -r, r, r, escala=t.k * f)
     with folha.em(rot=rot, espelha=espelha):
         with folha.em(-(x0 + x1) / 2, -(y0 + y1) / 2):
-            (desenho or p.desenho)(folha, vista, cara)
+            desenho(folha, vista, cara)
     folha.contorno_geral(p.contorno)
     if tom:
         folha.pintar(folha.silhueta(), tom[0], tom[1], "mult")
@@ -56,6 +59,10 @@ def cola(t, nome, cx, chao, e, vista="frente", cara="normal", rot=0.0, espelha=F
         brilho.pintar(m.engorda(3.4 / f * folha.k).desfoca(1.6 / f * folha.k), (240, 253, 255), 0.95)
         t.carimbar(brilho, px, py)
     t.carimbar(folha, px, py)
+    if pulso:
+        qx, qy = PULSO[nome][vista][0] - (x0 + x1) / 2, PULSO[nome][vista][1] - (y0 + y1) / 2
+        c, s, qx = math.cos(math.radians(rot)), math.sin(math.radians(rot)), -qx if espelha else qx
+        return cx + f * (c * qx - s * qy), my + f * (s * qx + c * qy)
 
 
 def lugar(t, nome, ceu, dx=0.0, dy=0.0, esc=1.0, centro=(640, 360), tom=((74, 92, 190), 0.86)):
@@ -150,12 +157,37 @@ def tempestade_na_cidade(t):
     luz(t, 640, 20, 520, CIANO, 0.45)
     onde = (("samu_gamer", 172), ("danicraft2000", 408), ("leo", 652), ("rafa_pro_rei", 868), ("lcjunior2", 1094))
     for i, (nome, x) in enumerate(onde):
-        topo = 684 - ELENCO[nome].alt * 0.60
-        raio(t, 640 + (x - 640) * 0.55, -40, x, topo + 10, 9, semente=31 + i, galhos=3, tremor=0.15)
-    for nome, x in onde:
-        cola(t, nome, x, 684, 0.60, cara="assustado", tom=((150, 176, 246), 0.55), aura=CIANO)
-    for nome, x in onde:
-        luz(t, x, 684 - ELENCO[nome].alt * 0.60, 84, (220, 250, 255), 0.95)
+        px, py = cola(t, nome, x, 684, 0.60, cara="assustado", tom=((150, 176, 246), 0.55), aura=CIANO, pulso=True)
+        raio(t, px + 176 + 14 * i, -40, px, py, 9, semente=31 + i, galhos=3, tremor=0.09)
+        luz(t, px, py, 92, (220, 250, 255), 0.95)
+
+
+def _braco(t, nome, x, y, rot, esc, aura=CIANO, **kw):
+    """O braço de perto, com brilho em volta."""
+    c = Tela(*t.caixa, escala=t.esc)
+    with c.em(x, y, rot=rot, esc=esc):
+        braco_de_perto(c, nome, giro=giro_do_braco(rot), **kw)
+    c.contorno_geral(2 * esc)
+    m = c.silhueta()
+    t.pintar(m.engorda(12 * t.k).desfoca(18 * t.k), aura, 0.95)
+    t.pintar(m.engorda(4 * t.k).desfoca(2 * t.k), (240, 253, 255), 0.95)
+    t.carimbar(c, 0, 0)
+
+
+def nasce_o_relogio(t):
+    """O raio azul entra no relógio digital do DANICRAFT2000."""
+    tempestade(t, 700, 20, semente=12)
+    riscos_ = Tela(*t.caixa, escala=t.esc)
+    riscos(riscos_, (40, 130, 246), 9, 1.7, 560, 420)
+    t.carimbar(riscos_, 0, 0, 0.55)
+    luz(t, 560, 420, 620, CIANO, 0.75)
+    raio(t, 1010, -60, 640, 330, 13, semente=44, galhos=4, tremor=0.12)
+    _braco(t, "danicraft2000", 560, 436, 86, 1.56, aberta=True)
+    luz(t, 560, 430, 330, CIANO, 0.42)
+    raio(t, 470, -60, 540, 214, 24, semente=17, galhos=6, tremor=0.13)
+    luz(t, 540, 214, 170, (236, 252, 255), 0.95)
+    for i, (x0, y0, x1, y1) in enumerate(((400, 330, 150, 190), (392, 540, 190, 690), (720, 300, 930, 130), (716, 560, 850, 700), (560, 610, 520, 730))):
+        raio(t, x0, y0, x1, y1, 7, semente=60 + i, galhos=3, tremor=0.18)
 
 
 # ------------------------------------------------- parte 3: os 5 amigos formados
@@ -189,8 +221,15 @@ def transformacao(t):
     raio(t, -50, 360, 1330, 336, 20, semente=12, galhos=10, tremor=0.045)
     for i, nome in enumerate(AMIGOS):
         x = i * 256 + 128
-        _cabeca(t, nome, x + 24 + (12 if i == 0 else 0), 166, 236, 262, "assustado")
-        _cabeca(t, nome + "_mutante", x - 28 + (22 if i == 0 else 0), 528, 252, 284, "determinado")
+        _cabeca(t, nome, x + 28 + (6 if i == 0 else 0), 142, 208, 232, "determinado")
+        _cabeca(t, nome + "_mutante", x - 26 + (20 if i == 0 else 0), 552, 226, 250, "determinado")
+        luz(t, x, 354, 130, (236, 252, 255), 0.9)
+        with t.em(x, 354, esc=0.47):
+            c = Tela(-170, -170, 190, 170, escala=t.k)
+            relogio(c, nome, aberta=True, tampa=False, pulseira=(0, 0))
+            c.contorno_geral(3)
+            c.contorno_geral(9, (255, 255, 255))
+        t.carimbar(c, *t._pt(x - 170 * 0.47, 354 - 170 * 0.47))
     for i, nome in enumerate(AMIGOS):
         placa(t, ELENCO[nome].nome, i * 256 + 78 + (28 if i == 0 else 0), 688, escurecer(ELENCO[nome].cor, 0.30), 22)
 
@@ -209,7 +248,7 @@ def equipe(t):
     t.mancha(morro, (16, 26, 76), grad=("reto", 0, 606, 0, 720, [(0, (30, 60, 150)), (1, (10, 14, 50))]))
     t.traco("-60,660 200,628 640,606 1080,628 1340,660", 4, CIANO, afina=(1, 1))
     for nome, x, y, e in (("rafa_pro_rei", 156, 690, 0.66), ("samu_gamer", 392, 694, 0.70), ("lcjunior2", 890, 694, 0.70), ("leo", 1120, 690, 0.66), ("danicraft2000", 640, 712, 0.77)):
-        cola(t, nome + "_mutante", x, y, e, cara="determinado", aura=CIANO)
+        cola(t, nome + "_mutante", x, y, e, cara="determinado", aura=CIANO, pulso=True)
     with t.em(0, -14, esc=0.86, centro=(640, 20)):
         logo(t)
 
@@ -291,6 +330,24 @@ def robos_na_cidade(t):
     cola(t, "chalao", 176, 702, 0.56, cara="assustado")
 
 
+def cinco_relogios(t):
+    """Os 5 punhos juntos, vistos de cima, com os relógios ligados."""
+    riscos(t, AZUL, 33, 1.6, 640, 356)
+    luz(t, 640, 356, 560, CIANO, 0.7)
+    lista = [(72 * i, nome) for i, nome in enumerate(("danicraft2000", "samu_gamer", "lcjunior2", "leo", "rafa_pro_rei"))]
+    onde = {}
+    for rot, nome in sorted(lista, key=lambda a: -abs(180 - a[0]) if a[0] else 1):
+        a = math.radians(rot)
+        onde[rot] = 640 - 268 * math.sin(a), 356 + 226 * math.cos(a)
+    for rot, nome in sorted(lista, key=lambda a: abs(a[0] - 180), reverse=False):
+        _braco(t, nome, *onde[rot], rot, 0.62, comp=1200)
+    explosao(t, 640, 356, 74, 5, ((255, 255, 255), (170, 240, 255), (60, 170, 255)))
+    for i, (x, y) in enumerate(onde.values()):
+        raio(t, 640, 356, x, y, 6.5, semente=70 + i, galhos=2, tremor=0.16)
+        luz(t, x, y, 100, CIANO, 0.55)
+    luz(t, 640, 356, 200, (255, 255, 255), 0.9)
+
+
 # ----------------------------------------------- parte 5: os vilões e a batalha
 def olhos_dos_viloes(t):
     """O efeito de escurecer: os olhos dos 7 vilões, com a luz caindo de cima para baixo."""
@@ -330,7 +387,7 @@ def batalha(t):
     luz(t, 640, 330, 560, (255, 255, 255), 0.55)
     # quem está mais longe entra primeiro
     for nome, x, y, e, rot in (("leo", 470, 268, 0.54, 14), ("rafa_pro_rei", 250, 330, 0.62, 12), ("lcjunior2", 92, 520, 0.66, 8)):
-        cola(t, nome + "_mutante", x, y, e, cara="grito", rot=rot, sombra=0, aura=CIANO)
+        cola(t, nome + "_mutante", x, y, e, cara="grito", rot=rot, sombra=0, aura=CIANO, pulso=True)
     for nome, x, y, e, rot, m, cara in (("dona_iguilda_robo", 1010, 318, 0.46, -6, False, "gargalhada"), ("saulo", 806, 262, 0.36, -14, True, "bravo"), ("saule", 1210, 470, 0.42, -8, False, "mal"),
                                         ("prefeito_fake", 1130, 690, 0.52, -6, False, "bravo"), ("xerife_mal", 962, 560, 0.42, -10, False, "bravo")):
         cola(t, nome, x, y, e, cara=cara, rot=rot, espelha=m, sombra=0, aura=VERMELHO_LUZ)
@@ -338,9 +395,51 @@ def batalha(t):
     for s in range(7):
         a = s * 0.9 + 0.3
         raio(t, 640, 352, 640 + 330 * math.cos(a), 352 + 250 * math.sin(a), 5.5, CIANO if math.cos(a) < 0 else (255, 120, 110), semente=50 + s, galhos=2)
-    cola(t, "samu_gamer_mutante", 236, 716, 0.92, cara="grito", rot=9, sombra=0, aura=CIANO)
-    cola(t, "danicraft2000_mutante", 462, 668, 1.06, cara="grito", rot=15, sombra=0, aura=CIANO)
+    cola(t, "samu_gamer_mutante", 236, 716, 0.92, cara="grito", rot=9, sombra=0, aura=CIANO, pulso=True)
+    cola(t, "danicraft2000_mutante", 462, 668, 1.06, cara="grito", rot=15, sombra=0, aura=CIANO, pulso=True)
     cola(t, "amongo", 838, 700, 1.06, cara="bravo", rot=-12, espelha=True, sombra=0, aura=VERMELHO_LUZ)
+
+
+def _jato(t, x0, y0, x1, y1, w0, w1, c):
+    """Raio grosso de energia, abrindo de w0 até w1."""
+    def m(k):
+        return t.m_traco(f"{x0},{y0} {x1},{y1}", 1, None, perfil=(w0 * k, w1 * k))
+    g = (w0 + w1) / 2 * t.k
+    t.pintar(m(1).engorda(0.25 * g).desfoca(0.35 * g), c, 0.75, "tela")
+    t.pintar(m(1).desfoca(0.05 * g), c, 0.95)
+    t.pintar(m(0.62).desfoca(0.05 * g), clarear(c, 0.62), 0.95)
+    t.pintar(m(0.34).desfoca(0.04 * g), (255, 255, 255))
+
+
+def golpe_final(t):
+    """A energia dos 5 relógios vira um raio só."""
+    encontro, alvo = (630, 356), (1000, 262)
+    riscos(t, AZUL, 41, 1.5, *alvo)
+    with t.recorte("900,-60* 1340,-60* 1340,780* 1050,780*"):
+        riscos(t, VERMELHO, 42, 1.4, *alvo)
+    luz(t, *alvo, 560, (255, 255, 255), 0.7)
+    c = Tela(*t.caixa, escala=t.esc)
+    with c.em(1146, 480, esc=0.80, rot=20):
+        robo(c)
+    c.contorno_geral(1.4)
+    t.carimbar(c, 0, 0)
+    explosao(t, *alvo, 220, 11, ((255, 255, 255), (170, 240, 255), (255, 214, 70)))
+    for nome, x, y, e, rot in (("saulo", 790, 186, 0.36, -48), ("dona_iguilda_robo", 1128, 196, 0.42, 22), ("saule", 880, 690, 0.40, -64), ("xerife_mal", 742, 600, 0.42, -30), ("prefeito_fake", 1100, 724, 0.50, 40)):
+        cola(t, nome, x, y, e, cara="derrotado", rot=rot, sombra=0, aura=VERMELHO_LUZ)
+    g, cores = np.random.default_rng(3), list(CORES_MINI.values())
+    for i, (x, y) in enumerate(((880, 60), (1010, 52), (1240, 96), (1246, 640), (986, 580))):
+        with t.em(x, y, rot=g.uniform(-160, 160), esc=0.46):
+            mini(t, cores[i])
+    _jato(t, *encontro, *alvo, 84, 170, CIANO)
+    cola(t, "amongo", 1014, 416, 0.88, cara="derrotado", rot=24, sombra=0, aura=(255, 255, 255))
+    for i in range(4):
+        raio(t, *encontro, alvo[0] - 60 + 50 * i, alvo[1] - 130 + 80 * i, 6, semente=80 + i, galhos=3, tremor=0.2)
+    # cada herói entra com o raio do seu relógio: os de trás primeiro
+    for nome, x, y, e in (("lcjunior2", 74, 500, 0.62), ("leo", 246, 456, 0.62), ("rafa_pro_rei", 420, 474, 0.62), ("samu_gamer", 146, 722, 0.84), ("danicraft2000", 396, 730, 0.94)):
+        x, y = cola(t, nome + "_mutante", x, y, e, cara="grito", rot=6, sombra=0, aura=CIANO, pulso=True)
+        _jato(t, x, y, *encontro, 9, 26, clarear(ELENCO[nome].cor, 0.25))
+        luz(t, x, y, 64, (236, 252, 255), 0.95)
+    luz(t, *encontro, 200, (236, 252, 255), 0.95)
 
 
 # ------------------------------------------------------- parte 6: o encerramento
@@ -382,7 +481,7 @@ def por_do_sol(t):
         x, y = g.uniform(-40, 1320), g.uniform(560, 720)
         t.traco(f"{x},{y} {x + g.uniform(-5, 5)},{y - g.uniform(10, 24)}", 3, (150, 84, 130), afina=(1, 0.1), opac=0.7)
     for nome, x, y in (("rafa_pro_rei", 196, 678), ("samu_gamer", 412, 686), ("danicraft2000", 640, 690), ("lcjunior2", 866, 686), ("leo", 1084, 678)):
-        cola(t, nome + "_mutante", x, y, 0.74, "costas", tom=((206, 140, 170), 0.62), sombra=1.6, aura=(255, 206, 130))
+        cola(t, nome + "_mutante", x, y, 0.74, "costas", tom=((206, 140, 170), 0.62), sombra=1.6, aura=(255, 206, 130), pulso=True)
 
 
 PAPEIS = (("CRIADO POR", "DANICRAFT2000"), ("HISTÓRIA E PERSONAGENS", "(NOME AQUI)"), ("NARRAÇÃO E VOZES", "(NOMES AQUI)"), ("MÚSICA", "(NOME AQUI)"), ("AGRADECIMENTOS", "(NOMES AQUI)"))
@@ -435,20 +534,23 @@ QUADROS = (
     Quadro(familia_1995, 0.0, 1, "A FAMÍLIA EM 1995", ("Cara de fita de vídeo antiga. A narração começa.", "O laboratório já aparece bem longe, na janela.")),
     Quadro(ceu_estranho, 7.1, 1, "O CÉU FICA ESTRANHO", ("A TV sai do ar e a janela fica azul.", "A família se assusta.")),
     Quadro(laboratorio_ligado, 14.3, 2, "O LABORATÓRIO LIGA A MÁQUINA", ("O feixe sobe e abre um buraco no céu.", "O Amongo dá a gargalhada do mal.")),
-    Quadro(tempestade_na_cidade, 21.4, 2, "A TEMPESTADE AZUL", ("Os raios caem na Cidade", "e acertam os 5 amigos.")),
-    Quadro(transformacao, 27.8, 3, "A TRANSFORMAÇÃO", ("Um corte rápido para cada amigo, na batida:", "primeiro o normal, depois o mutante.")),
+    Quadro(tempestade_na_cidade, 21.4, 2, "A TEMPESTADE AZUL", ("Os raios caem na Cidade e acertam", "o relógio digital de cada amigo.")),
+    Quadro(nasce_o_relogio, 25.0, 2, "NASCE O RELÓGIO DE PODER", ("O raio azul entra no relógio e ele muda.", "A tampa abre e mostra o bicho do herói.")),
+    Quadro(transformacao, 27.8, 3, "A TRANSFORMAÇÃO", ("Um de cada vez, na batida: aperta o relógio,", "o raio brilha e ele vira o mutante.")),
     Quadro(equipe, 41.4, 3, "OS 5 AMIGOS + O LOGO", ("Pose de equipe com tudo.", "O logo entra com um estouro de luz.")),
     Quadro(invasao_dos_minis, 47.8, 4, "INVASÃO DOS MINIS", ("O portão abre e os minis saem correndo.", "O Amongo dá as ordens.")),
     Quadro(robos_na_cidade, 60.7, 4, "ROBÔS DO MAL NA CIDADE", ("Os robôs atacam com laser.", "O Chalão corre para salvar o hotel.")),
+    Quadro(cinco_relogios, 71.5, 4, "OS 5 RELÓGIOS JUNTOS", ("Os amigos juntam os punhos", "e ligam os 5 relógios ao mesmo tempo.")),
     Quadro(olhos_dos_viloes, 80.0, 5, "OS VILÕES + ESCURECER", ("Os 7 vilões aparecem. Em 1:24 entra o efeito", "de escurecer (1:31 na sua gravação).")),
-    Quadro(batalha, 85.7, 5, "A BATALHA", ("Heróis contra vilões, com raios e explosões.", "Termina no golpe final e no logo.")),
+    Quadro(batalha, 85.7, 5, "A BATALHA", ("Heróis contra vilões,", "com raios e explosões.")),
+    Quadro(golpe_final, 97.2, 5, "O GOLPE FINAL", ("A energia dos 5 relógios vira um raio só", "e os vilões voam longe. O logo volta.")),
     Quadro(por_do_sol, 109.2, 6, "O CÉU ABRE", ("A música acalma. Os 5 amigos olham", "a Cidade salva, no pôr do sol.")),
     Quadro(creditos, 120.6, 6, "CRÉDITOS FINAIS", ("Os amigos caminham e os nomes sobem,", "até a música acabar.")),
 )
 
 
 def quadro(i, largura=1920, reforco=2):
-    """Pinta o quadro i (de 0 a 11), já cortado em 16:9."""
+    """Pinta o quadro i (de 0 a 14), já cortado em 16:9."""
     esc = largura / 1280
     t = Tela(-FOLGA, -FOLGA, 1280 + FOLGA, 720 + FOLGA, escala=esc * reforco)
     QUADROS[i].pinta(t)
