@@ -1,6 +1,8 @@
 """Materiais físicos. Nenhuma cor de metal é "pintada": alumínio, cromo, ouro, cobre e titânio usam
 índices de refração/extinção medidos; o arco-íris vem de película fina (interferência) e de
 dispersão espectral (número de Abbe)."""
+import math
+
 import bpy
 
 from . import recursos
@@ -280,6 +282,22 @@ def apaga(m, atributo, tipo="INSTANCER", cor=(.0035, .0035, .004), rug=.30, spec
     nt.t.links.new(pr.outputs[0], mx.inputs[1])
     nt.t.links.new(orig, mx.inputs[2])
     nt.t.links.new(mx.outputs[0], out.inputs[0])
+    return m
+
+
+def empena(m, graus=2.5):
+    """Inclina de leve a normal de cada objeto: cada letra espelha um pedaço diferente do estúdio, sem sair do lugar."""
+    nt = NT(m.node_tree)
+    r = nt.no("ShaderNodeObjectInfo").outputs["Random"]
+    k = math.radians(graus)
+    s = nt.conta("MULTIPLY", nt.conta("SINE", nt.conta("MULTIPLY", r, 77.7)), k)
+    q = nt.conta("MULTIPLY", nt.conta("COSINE", nt.conta("MULTIPLY", r, 131.3)), k)
+    n = nt.vet("NORMALIZE", nt.vet("ADD", nt.no("ShaderNodeNewGeometry").outputs["Normal"], nt.no("ShaderNodeCombineXYZ", {0: s, 1: q, 2: q})))
+    bumps = [b for b in m.node_tree.nodes if b.type == "BUMP" and not b.inputs["Normal"].is_linked]
+    for b in bumps:
+        nt.poe(b, "Normal", n)
+    if not bumps:
+        nt.poe(bsdf(m), "Normal", n)
     return m
 
 
