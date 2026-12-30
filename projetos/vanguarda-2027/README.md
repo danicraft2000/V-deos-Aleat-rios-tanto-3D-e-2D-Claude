@@ -4,6 +4,8 @@ Remake de fã, em 3D, das 20 vinhetas que a Rede Vanguarda usou em 2004. Cada pr
 
 Tudo é código. O Python monta as cenas no Blender e o Cycles calcula a luz por path tracing. Nenhum gerador de vídeo por IA entra no processo.
 
+![As 20 vinhetas](storyboards/00_colecao.jpg)
+
 - [As 20 ideias, com os storyboards](CONCEITOS.md)
 - [Prévias em movimento](previas/) (sem som no repositório)
 - [Arquivos .blend editáveis](blend/)
@@ -13,11 +15,12 @@ Tudo é código. O Python monta as cenas no Blender e o Cycles calcula a luz por
 Para Windows com placa NVIDIA. Os scripts procuram OptiX, depois CUDA e, se não houver placa, usam o processador.
 
 1. Instale o [Blender 5.3](https://www.blender.org/download/), que é gratuito.
-2. Baixe o projeto em ZIP nesta mesma página e extraia.
-3. Copie `ITCAvantGardeStd-Bold.ttf` e `ITCAvantGardeStd-Demi.ttf` para `material/fontes/`. Elas são comerciais, por isso não estão aqui.
-4. Dê dois cliques em `RENDERIZAR.bat`, escolha a qualidade e o número da vinheta.
+2. Baixe o projeto em ZIP nesta mesma página (botão **Code**, depois **Download ZIP**) e extraia a pasta inteira.
+3. Dê dois cliques em `RENDERIZAR.bat`. Se o Windows avisar que o arquivo é desconhecido, clique em **Mais informações** e em **Executar assim mesmo**.
+4. Na primeira vez ele abre a pasta das fontes. Copie para lá a ITC Avant Garde Gothic Bold e a Demi (`.ttf`). Elas são comerciais, por isso não estão aqui.
+5. Escolha a qualidade e o número da vinheta.
 
-Pode fechar no meio: ao abrir de novo, ele continua de onde parou. A tela mostra a porcentagem da vinheta e da coleção inteira. Os vídeos saem em `build/videos/`.
+Pode fechar no meio: ao abrir de novo, ele continua de onde parou. A tela mostra a porcentagem da vinheta e da coleção inteira, e o PC não entra em repouso enquanto renderiza. Os vídeos saem em `build/videos/`.
 
 Comece por uma vinheta curta, como a 02, em prévia. Ela mostra quanto tempo a sua placa leva antes de você deixar as 20 rodando.
 
@@ -25,7 +28,7 @@ No Linux e no macOS: `./renderizar.sh 05 final`.
 
 ### Colocar as trilhas novas
 
-1. Crie a pasta `material/trilhas/` e coloque os arquivos com o número na frente: `05 News.wav`, `06 Esporte.mp3`.
+1. Coloque os arquivos em `material/trilhas/`, com o número na frente: `05 News.wav`, `06 Esporte.mp3`.
 2. Abra `RENDERIZAR.bat` e escolha a opção 5. Ela remonta os vídeos com o som novo, sem renderizar nada de novo.
 
 A animação segue as batidas da trilha de 2004 (anotadas em `producao/batidas_2004.json`). Se a trilha nova tiver outro andamento, os tempos da cena precisam ser ajustados.
@@ -60,7 +63,7 @@ Para testar um quadro só: `python producao/render.py --cena 05 --perfil quadro 
 
 - Storyboards e prévias foram renderizados em Cycles num servidor sem placa de vídeo, em resolução menor e com poucas amostras. O final em Full HD ou 4K ainda não foi renderizado: ele depende do seu PC.
 - Os arquivos `.blend` foram abertos e conferidos num Blender limpo, versão 5.3.1.
-- `RENDERIZAR.bat` ainda não foi testado num Windows de verdade. Se der erro, a mensagem na tela diz onde parou.
+- `RENDERIZAR.bat` foi testado num Windows simulado (Wine), com um Blender de mentira no lugar do verdadeiro. Num Windows real, com placa NVIDIA, ainda não. Se der erro, a mensagem na tela diz onde parou.
 
 ## Créditos
 

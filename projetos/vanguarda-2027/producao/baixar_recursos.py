@@ -33,6 +33,11 @@ PBR = {
 }
 
 
+for _s in (sys.stdout, sys.stderr):          # console do Windows sem UTF-8: troca o acento em vez de parar o render
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(errors="replace")
+
+
 def pega(url, limite=400 * 2**20):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
         d = r.read(limite + 1)

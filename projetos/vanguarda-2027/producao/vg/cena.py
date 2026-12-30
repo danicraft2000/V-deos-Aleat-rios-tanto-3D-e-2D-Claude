@@ -479,11 +479,12 @@ def configura_dispositivo(s, disp="CPU"):
             for d in pref.devices:
                 d.use = d.type == tipo
             s.cycles.device = "GPU"
-            if tipo == "OPTIX":
-                s.cycles.denoiser = "OPTIX" if s.cycles.samples < 64 else "OPENIMAGEDENOISE"
-                try:
-                    s.cycles.denoising_use_gpu = True
-                except Exception:
-                    pass
+            try:
+                s.cycles.denoising_use_gpu = True          # mesmo denoiser das prévias, só que na placa
+            except Exception:
+                pass
+            print(f"Placa: {', '.join(d.name for d in gpus)} ({tipo})", flush=True)
             return tipo
+    print("ATENÇÃO: nenhuma placa de vídeo compatível respondeu; o render vai no processador e demora muito mais. "
+          "Se você tem uma NVIDIA, atualize o driver e tente de novo.", flush=True)
     return "CPU"

@@ -31,16 +31,22 @@ _cache_contorno = {}
 _cache_malha = {}
 
 
+def acha_fonte(peso):
+    """Primeiro o nome oficial; depois qualquer arquivo com o peso no nome ("...-Bold-1.ttf", "Avant Garde Bold.otf")."""
+    nomes = sorted(os.listdir(DIR_FONTES)) if os.path.isdir(DIR_FONTES) else []
+    fora = ("obl", "ital", "cond", "bdcn", "demicn")
+    bons = [n for n in nomes if n.lower().endswith((".ttf", ".otf")) and peso.lower() in n.lower() and not any(k in n.lower() for k in fora)]
+    bons.sort(key=lambda n: (not n.lower().startswith(f"itcavantgardestd-{peso.lower()}"), len(n)))
+    return os.path.join(DIR_FONTES, bons[0]) if bons else None
+
+
 def fonte(peso="Bold"):
     if peso not in _fontes or _fontes[peso].name not in bpy.data.fonts:
-        for nome in (f"ITCAvantGardeStd-{peso}.ttf", f"ITCAvantGardeStd-{peso}-1.ttf"):
-            p = os.path.join(DIR_FONTES, nome)
-            if os.path.exists(p):
-                _fontes[peso] = bpy.data.fonts.load(p, check_existing=True)
-                break
-        else:
+        p = acha_fonte(peso)
+        if not p:
             raise FileNotFoundError(
                 f"Coloque ITCAvantGardeStd-{peso}.ttf em {DIR_FONTES} (ou defina VG_FONTES)")
+        _fontes[peso] = bpy.data.fonts.load(p, check_existing=True)
     return _fontes[peso]
 
 

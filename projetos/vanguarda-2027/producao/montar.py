@@ -26,6 +26,11 @@ PAUSA = 12                                 # quadros pretos entre uma vinheta e 
 EXT_SOM = (".wav", ".flac", ".aif", ".aiff", ".mp3", ".m4a", ".aac", ".ogg")
 
 
+for _s in (sys.stdout, sys.stderr):          # console do Windows sem UTF-8: troca o acento em vez de parar o render
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(errors="replace")
+
+
 def constantes(nome):
     """Lê DUR e AUDIO da cena sem importá-la (não precisa do Blender)."""
     with open(os.path.join(AQUI, "cenas", nome + ".py"), encoding="utf-8") as f:

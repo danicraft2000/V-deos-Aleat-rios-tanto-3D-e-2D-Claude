@@ -25,6 +25,11 @@ sys.path.insert(0, AQUI)
 RAIZ = os.path.dirname(AQUI)
 
 
+for _s in (sys.stdout, sys.stderr):          # console do Windows sem UTF-8: troca o acento em vez de parar o render
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(errors="replace")
+
+
 def lista_cenas():
     return sorted(f[:-3] for f in os.listdir(os.path.join(AQUI, "cenas")) if f[0] == "v" and f.endswith(".py"))
 
@@ -62,6 +67,19 @@ def conta_colecao(raiz, ext):
     return pr, tot
 
 
+def acordado():
+    """Windows: não deixa o computador dormir enquanto este processo estiver renderizando (nada muda nas opções de energia)."""
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+
+
+def titulo_janela(txt):
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.SetConsoleTitleW(txt)
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -83,6 +101,9 @@ def main():
     a.add_argument("--threads", type=int, default=0)
     g = a.parse_args(argv)
     import bpy
+    if bpy.app.version < (5, 3, 0):
+        raise SystemExit(f"Este projeto precisa do Blender 5.3 ou mais novo; o que abriu é o {bpy.app.version_string}. https://www.blender.org/download/")
+    acordado()
     for nome in acha(g.cena):
         t0 = time.time()
         mod = importlib.import_module("cenas." + nome)
@@ -142,6 +163,7 @@ def main():
             print(f"[{nome}] {100 * (i + 1) / len(fr):5.1f}% quadro {f} ({i + 1}/{len(fr)}) · {m:.1f}s/quadro · faltam "
                   f"{m * (len(fr) - i - 1) / 60:.1f} min" + (f" · COLEÇÃO {100 * (geral[0] + feitos) / geral[1]:.1f}% pronta "
                   f"({geral[0] + feitos} de {geral[1]} quadros)" if geral else ""), flush=True)
+            titulo_janela(f"{100 * (i + 1) / len(fr):.0f}% pronto - {nome[1:]}" + (f" - coleção {100 * (geral[0] + feitos) / geral[1]:.0f}%" if geral else ""))
 
 
 if __name__ == "__main__":
