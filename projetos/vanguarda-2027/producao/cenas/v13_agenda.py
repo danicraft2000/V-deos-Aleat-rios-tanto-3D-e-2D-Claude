@@ -2,7 +2,7 @@
 
 Uma folhinha de parede feita de 77 cubos pretos com números de prata (domingos em vermelho, como manda a tradição).
 Na grade de 0,25 s da trilha, linhas e colunas inteiras saem do plano, giram um quarto de volta e
-revelam as cores de 2004. Onde uma semana cruza com um dia da semana nasce um compromisso: a letra.
+revelam as cores de 2004 num friso em volta de cada dia, sobre o preto. Onde uma semana cruza com um dia da semana nasce um compromisso: a letra.
 No fim o mês inteiro some no preto, e A·GEN·DA se encaixa sobre o metal.
 """
 import math
@@ -42,6 +42,20 @@ def cubo(c, nome):
     return o
 
 
+def marcado(nome, cor):
+    """Dia marcado na agenda: o cubo continua preto, só um friso anodizado da cor contorna a face."""
+    m, nt, out = M.novo("dia_" + nome)
+    uv = nt.no("ShaderNodeSeparateXYZ", {0: nt.no("ShaderNodeUVMap", uv_map="UV").outputs[0]}).outputs
+    d = nt.conta("MAXIMUM", nt.conta("ABSOLUTE", uv[0]), nt.conta("ABSOLUTE", uv[1]))
+    k = nt.faixa(d, LADO / 2 - .112, LADO / 2 - .104, 0, 1)
+    viva = tuple(min(1, .08 + 1.15 * q) for q in cor)
+    p = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": nt.mistura(k, (.010, .011, .013, 1), (*viva, 1)), "Metallic": .90, "Roughness": nt.faixa(k, 0, 1, .30, .17),
+                                           "Emission Color": (*cor, 1), "Emission Strength": nt.conta("MULTIPLY", k, .34)})
+    nt.t.links.new(p.outputs[0], out.inputs[0])
+    m.cycles.emission_sampling = "NONE"
+    return m
+
+
 EIXO = {"X": Vector((1, 0, 0)), "Z": Vector((0, 0, 1))}
 
 
@@ -76,6 +90,7 @@ def monta():
     esmalte = {k: M.anodizado("anod_" + k, v, rug=.26, escova="x", filme_metal=.55) for k, v in COR.items()}
     lateral = {k: M.anodizado("lado_" + k, tuple(.42 * q for q in v), rug=.2, escova="z") for k, v in COR.items()}
     quina = {k: M.anodizado("quina_" + k, tuple(min(1, .25 + 1.1 * q) for q in v), rug=.12, escova="x") for k, v in COR.items()}
+    friso = {k: marcado(k, v) for k, v in COR.items()}
     placa = M.anodizado("dia", (.010, .011, .013), rug=.30, aniso=.45, escova="x", filme_metal=.8)
     grafite = M.anodizado("grafite", (.006, .006, .008), rug=.40, aniso=.4, escova="x", filme_metal=.75)
     preto = M.laca("preto_fosco", (.010, .011, .013), rug=.38, coat=.35, coat_rug=.22)
@@ -126,7 +141,7 @@ def monta():
             q = Quaternion(eixo[ax], sg * math.pi / 2) @ q
             f = frente(q)
             if f not in usado:
-                faces[f] = preto if cor is None else (grafite if cor == "noite" else esmalte[cor])
+                faces[f] = preto if cor is None else (grafite if cor == "noite" else friso[cor])
                 usado.add(f)
         for m in faces:
             o.data.materials.append(m)

@@ -32,7 +32,7 @@ def monta():
 
     # ------------------------------------------------ amanhecer (só existe nos reflexos)
     c.mundo("spruit_sunrise", .5, rot=math.radians(48 - 13), tinta=(1, 1, 1), corte=2.2)
-    c.anima_mundo(forca=lambda t: (.05 + .24 * A.suave(A.faixa(t, .8, 4.2))) * (1 - A.suave(A.faixa(t, 4.3, 5.9))),
+    c.anima_mundo(forca=lambda t: (.03 + .12 * A.suave(A.faixa(t, .8, 4.2))) * (1 - A.suave(A.faixa(t, 4.3, 5.9))),
                   tinta=lambda t: A.mix((.22, .38, 1.0), (1, .96, .90), A.suave(A.faixa(t, 2.0, 7.0))))
 
     # ------------------------------------------------ letreiro de luz atrás da câmera (espelhado)
@@ -64,6 +64,12 @@ def monta():
     e2 = next(n for n in m2.node_tree.nodes if n.type == "EMISSION")
     A.anima(m2.node_tree, e2.inputs["Strength"].path_from_id("default_value"),
             lambda t: 1.3 * (1 - A.suave(A.faixa(t, 3.7, 5.2))), DUR)
+    # cada letreiro extra carrega o arco-íris inteiro (pela altura dele mesmo): em todo espelho há várias cores e preto entre elas
+    nt2 = M.NT(m2.node_tree)
+    fx = next(n for n in m2.node_tree.nodes if n.type == "MAP_RANGE")
+    z2 = nt2.no("ShaderNodeSeparateXYZ", {0: nt2.no("ShaderNodeTexCoord").outputs["Object"]}).outputs[2]
+    m2.node_tree.links.new(nt2.conta("ADD", z2, nt2.atrib("bz", "OBJECT").outputs["Fac"]), fx.inputs["Value"])
+    fx.inputs["From Min"].default_value, fx.inputs["From Max"].default_value = 1.62, -1.62
     malhas = {}
     for i, (az, el, d, es) in enumerate(((-58, 6, 13, 3.6), (52, -8, 12, 3.4), (-22, 48, 14, 4.0), (28, -46, 13, 3.8), (74, 34, 13, 3.6), (-78, -28, 13, 3.6), (8, 78, 12, 3.4))):
         v = Vector((math.sin(math.radians(az)) * math.cos(math.radians(el)), -math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el))))
@@ -78,6 +84,7 @@ def monta():
             import bpy
             q = c.add(bpy.data.objects.new(f"x{i}_{k}", malhas[k]), "Letreiros")
             q.location, q.parent = b.base[k], rz
+            q["bz"] = b.base[k].z
             q.visible_camera = q.visible_shadow = False
             A.visivel(q, [(0, True), (5.25, False)])
 
@@ -200,6 +207,6 @@ def monta():
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka),
                    lambda t: A.trilha(t, [(0, 24), (1.6, 14), (3.9, -9), (6.0, 0)]),
                    foco=lambda t: A.mix((-3.4, 0, -1.0), (0, -.3, 0), A.suave(A.faixa(t, .4, 2.4))),
-                   fstop=lambda t: A.trilha(t, [(0, .20), (2.0, .26), (4.5, 1.2)]))
+                   fstop=lambda t: A.trilha(t, [(0, .55), (2.0, .60), (4.5, 1.2)]))
     c.recentra(5.2, 6.7, dx=-.10, dy=-.05)
     return c

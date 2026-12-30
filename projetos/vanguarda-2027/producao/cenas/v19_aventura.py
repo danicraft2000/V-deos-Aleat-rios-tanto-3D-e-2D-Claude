@@ -26,6 +26,8 @@ FUNDO = 15.0                                             # comprimento das torre
 S0 = 1.80                                                # as ruas do cânion: o logotipo aberto
 SAI, AVEN, TURA, FIM = 3.40, 4.55, 5.33, 6.31
 ARRANCOS = [.06, .73, 1.03, 2.01, 2.65]
+ECO = [7.67, 7.84, 8.00]                                 # os três últimos toques: VAN, GUAR, DA
+LINHA = dict(V=0, A=0, N=0, G=1, U=1, A2=1, R=1, D=2, A3=2)
 GIRO = 17
 # da esquerda para a direita, como em 2004
 ARCO = [(0.0, (.03, .10, .80)), (.17, (.01, .30, .90)), (.33, (.00, .55, .50)), (.47, (.05, .55, .06)), (.60, (.62, .62, .01)), (.74, (.95, .30, .005)), (.88, (.90, .04, .03)), (1.0, (.78, .015, .16))]
@@ -99,8 +101,10 @@ def monta():
                 if t >= h:
                     y += q_ * A.pulso(t - h, 2.1, .30)
             y += .16 * A.pulso(t - FIM - .02 * ba.x, 2.6, .30) if t > FIM + .02 * ba.x else 0
+            y -= .24 * A.pulso(t - ECO[LINHA[k]], 2.6, .24) if t > ECO[LINHA[k]] else 0
             return (ba.x * s_, ba.y + y, ba.z * s_)
         A.anima(o, "location", loc, DUR)
+        A.anima(o, '["aceso"]', lambda t, h=ECO[LINHA[k]]: 1.0 + (14 * A.queda(t - h, .40) if t >= h else 0), DUR)
 
     # ------------------------------------------------ AVEN / TURA: escaladoras
     def perola(nome, cor_, rug, met, luz_):
@@ -185,7 +189,7 @@ def monta():
                 w = 2.6 * t + fase
                 return Vector((x + lado * math.cos(w), -(sobe(min(t, SAI)) + frente_ * (1 - .55 * A.faixa(t, 2.6, SAI)) + 5.5 * max(0, t - SAI)), z + lado * .8 * math.sin(w * 1.1)))
 
-            def loc(t, base_=base_, tq=tq, t0=t0, alvo_l=alvo_l, ap=ap, leva=leva, centro=centro, voo=voo):
+            def loc(t, base_=base_, tq=tq, t0=t0, eco=ECO[0 if objs is av else 1], alvo_l=alvo_l, ap=ap, leva=leva, centro=centro, voo=voo):
                 if t <= t0:
                     v = voo(t)
                 else:
@@ -196,6 +200,7 @@ def monta():
                     v.y = A.mix(a_.y, alvo_l.y, u) - ap * 4 * u * (1 - u)      # parábola: salto e queda livres
                     if t > tq:
                         v.y += .30 * A.pulso(t - tq, 2.1, .30) + (.16 * A.pulso(t - FIM, 2.6, .30) if t > FIM else 0)
+                        v.y -= .24 * A.pulso(t - eco, 2.6, .24) if t > eco else 0
                 return tuple(v - Vector(centro))
 
             def rot(t, eixo=eixo, volta=volta, tq=tq):
