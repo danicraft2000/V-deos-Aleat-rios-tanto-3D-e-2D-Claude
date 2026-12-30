@@ -1,10 +1,12 @@
 """10 · VANGUARDA VERÃO — "Maré alta"
 
-Mar preto, céu preto. O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém
+Mar preto, céu preto. O til abre a vinheta quicando na água como pedra chata, um quique por batida;
+cada toque acende um anel de plâncton luminoso (a ardentia das noites de verão) e no último nasce o V.
+O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém
 vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O
 oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único
 astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente;
-no golpe final o til mergulha e assenta em cima dele.
+no golpe final o til volta e assenta em cima dele.
 """
 import math
 
@@ -21,6 +23,9 @@ DUR = 11.65
 AUDIO = (74.90, 11.65)
 STORY = [.6, 2.4, 4.0, 5.6, 6.4, 7.2, 8.7, 9.9, 11.0]
 MAR = -1.98
+QUICA = [(.16, .5, -25.4), (.49, -.5, -18.6), (.83, -1.6, -11.4), (1.16, -2.7, -4.6), (1.50, -3.9, 2.4), (1.84, -5.0, 8.6)]      # toques do til na água: (t, x, y)
+SOBE = {"V": 1.84, "A": 2.34, "N": 2.84, "G": 3.17, "U": 3.50, "A2": 3.84, "R": 4.0, "D": 4.5, "A3": 5.0}
+ESPALHA = {"V": (-5.0, 9, 1.0), "A": (-1.2, 15, .3), "N": (4.6, 11, .5), "G": (-7.0, 22, .0), "U": (2.4, 24, .3), "A2": (7.6, 20, .3), "R": (-3.2, 31, .0), "D": (5.2, 33, .3), "A3": (0.4, 40, .0)}
 
 
 def monta():
@@ -89,6 +94,22 @@ def monta():
     A.anima(nt2.t, n.inputs["W"].path_from_id("default_value"), lambda t: t * .8, DUR)
     bp = nt2.no("ShaderNodeBump", {"Strength": .16, "Distance": .05, "Height": n.outputs[0]})
     p = nt2.no("ShaderNodeBsdfPrincipled", {"Base Color": (.0005, .0008, .0012), "Roughness": .05, "IOR": 1.333, "Normal": bp.outputs[0]})
+    # ardentia: o plâncton acende onde alguma coisa toca a água, e o anel corre com a onda
+    xy = nt2.vet("MULTIPLY", nt2.no("ShaderNodeNewGeometry").outputs["Position"], (1, 1, 0))
+    brilho = 0.0
+    for ti, x_, y_, k_, cai in [(*q, 1.0, .42) for q in QUICA] + [(SOBE[k] + .10, *ESPALHA[k][:2], 1.9, .75) for k in SOBE if k != "V"]:
+        raio, forca_ = nt2.no("ShaderNodeValue"), nt2.no("ShaderNodeValue")
+        dist = nt2.vet("DISTANCE", xy, (x_, y_, 0))
+        A.anima(nt2.t, raio.outputs[0].path_from_id("default_value"), lambda t, ti=ti, k_=k_: .05 + 2.9 * k_ * max(0.0, t - ti) ** .72, DUR)
+        A.anima(nt2.t, forca_.outputs[0].path_from_id("default_value"), lambda t, ti=ti, cai=cai: A.queda(t - ti, cai) if t >= ti else 0.0, DUR)
+        anel = nt2.faixa(nt2.conta("ABSOLUTE", nt2.conta("SUBTRACT", dist, raio.outputs[0])), 0, .34 * k_, 1, 0, "SMOOTHSTEP")
+        miolo = nt2.conta("MULTIPLY", nt2.faixa(dist, 0, raio.outputs[0], .0, .30, "SMOOTHSTEP"), nt2.conta("LESS_THAN", dist, raio.outputs[0]))      # rastro aceso dentro do anel
+        brilho = nt2.conta("ADD", brilho, nt2.conta("MULTIPLY", nt2.conta("ADD", anel, miolo), forca_.outputs[0]))
+    graos_ = nt2.no("ShaderNodeTexNoise", {"Vector": xy, "Scale": 7.5, "Detail": 8, "Roughness": .74}).outputs[0]
+    brilho = nt2.conta("MULTIPLY", brilho, nt2.faixa(graos_, .44, .64, .05, 1.0, "SMOOTHSTEP"))
+    nt2.poe(p, "Emission Color", nt2.rampa(brilho, [(0, (0, 0, 0)), (.18, (.0, .035, .40)), (.55, (.01, .30, 1.0)), (1, (.45, .92, 1.0))]))
+    nt2.poe(p, "Emission Strength", 2.2)
+    m.cycles.emission_sampling = "NONE"
     nt2.t.links.new(p.outputs[0], out.inputs[0])
     o.data.materials.append(m)
     # luz de pôr do sol verdadeira para o brilho no mar e no metal
@@ -161,20 +182,36 @@ def monta():
     bv.material = 1
     til.parent = b.raiz
     rep = Vector((base_a.x - larg / 2 + (ct[0] - x0), base_a.y - .05, base_a.z - .5 + ct[1]))
-    A.anima(til, "location", lambda t: (rep.x + 3.2 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 1.6)), rep.y - 1.2 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 2)),
-                                         rep.z + 3.4 * (1 - A.entra(A.faixa(t, 9.70, 10.34), 1.7)) + (.10 * abs(A.pulso(t - 10.34, 2.6, .22)) if t > 10.34 else 0)), DUR, sub=2)
-    A.anima(til, "rotation_euler", lambda t: (0, -2 * math.pi * 1.5 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 1.4)), 0), DUR)
-    A.visivel(til, [(0, False), (9.70, True)])
+    def pedra(t):
+        """O til quica no mar: arcos cada vez mais curtos, sempre tocando a água na batida."""
+        ks = [(-.16, 1.4, -32.2), *QUICA]
+        for i, ((ta, xa, ya), (tb, xb, yb)) in enumerate(zip(ks, ks[1:])):
+            if t <= tb or i == len(ks) - 2:
+                u = A.faixa(t, ta, tb)
+                return Vector((A.mix(xa, xb, u), A.mix(ya, yb, u), MAR + .16 + (1.0, .85, .72, .60, .50, .42)[i] * 4 * u * (1 - u))) - b.raiz.location
+
+    def pousa(t):
+        return (rep.x + 3.2 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 1.6)), rep.y - 1.2 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 2)),
+                                         rep.z + 3.4 * (1 - A.entra(A.faixa(t, 9.70, 10.34), 1.7)) + (.10 * abs(A.pulso(t - 10.34, 2.6, .22)) if t > 10.34 else 0))
+    A.anima(til, "location", lambda t: tuple(pedra(t)) if t < 3 else pousa(t), DUR, sub=2)
+    A.anima(til, "rotation_euler", lambda t: (math.radians(-46 + 7 * math.sin(t * 11)), 2 * math.pi * 1.9 * t, 0) if t < 3 else (0, -2 * math.pi * 1.5 * (1 - A.sai(A.faixa(t, 9.70, 10.34), 1.4)), 0), DUR)
+    til.rotation_mode = "YXZ"                                   # gira no próprio eixo e só depois inclina a face para a câmera
+    A.anima(til, "scale", lambda t: (A.mix(1.9, 4.4, A.faixa(t, .1, 1.6)), .42, A.mix(1.9, 4.4, A.faixa(t, .1, 1.6))) if t < 3 else (1, 1, 1), DUR)
+    A.visivel(til, [(0, True), (1.85, False), (9.70, True)])
+    for n_, d_, tam_, f_, cor_ in (("Til de frente", Vector((-1.5, -2.0, 2.4)), (2.4, .8), 300, (1, .80, .52)), ("Til de recorte", Vector((1.6, 2.2, 1.3)), (1.8, 1.1), 420, (.30, .58, 1))):
+        q = c.area(n_, tuple(d_), (0, 0, 0), tam_, f_, cor_)                      # duas luzes voam junto com o til: chave quente e recorte de lua
+        A.anima(q, "location", lambda t, d_=d_: tuple(pedra(min(t, 1.84)) + b.raiz.location + d_), DUR)
+        A.visivel(q, [(0, True), (1.86, False)])
+        c.so_ilumina([q], [til], n_)
 
     # emergem do mar, uma a uma, no tempo da trilha
-    sobe = {"V": 1.84, "A": 2.34, "N": 2.84, "G": 3.17, "U": 3.50, "A2": 3.84, "R": 4.0, "D": 4.5, "A3": 5.0}
-    for k_, t0 in sobe.items():
+    for k_, t0 in SOBE.items():
         ob = a_comum if k_ == "A2" else b.o[k_]
         base = base_a if k_ == "A2" else b.base[k_].copy()
         if k_ == "A2":
             b.base["A2"] = base_a
         # enquanto a câmera passa, as letras estão espalhadas em profundidade como monólitos na água
-        esp = {"V": (-5.0, 9, 1.0), "A": (-1.2, 15, .3), "N": (4.6, 11, .5), "G": (-7.0, 22, .0), "U": (2.4, 24, .3), "A2": (7.6, 20, .3), "R": (-3.2, 31, .0), "D": (5.2, 33, .3), "A3": (0.4, 40, .0)}[k_]
+        esp = ESPALHA[k_]
 
         def loc(t, base=base, esp=esp, t0=t0):
             e = A.sai(A.faixa(t, t0, t0 + 1.3), 2.6)
@@ -188,7 +225,7 @@ def monta():
     A.anima(a_q, "location", lambda t: (base_a.x, base_a.y + .60 - .72 * A.mola(t - 8.62, 2.2, .5), base_a.z), DUR)
     A.visivel(a_q, [(0, False), (8.60, True)])
     A.visivel(a_comum, [(0, True), (8.95, False)])
-    A.anima(quente.node_tree, pq.inputs["Emission Strength"].path_from_id("default_value"), lambda t: .55 - .47 * A.suave(A.faixa(t, 9.0, 10.0)) + 1.4 * A.queda(t - 8.6, .5) * (t >= 8.6) + 1.3 * A.queda(t - 10.34, .35) * (t >= 10.34), DUR)
+    A.anima(quente.node_tree, pq.inputs["Emission Strength"].path_from_id("default_value"), lambda t: .55 - .27 * (t < 3) - .47 * A.suave(A.faixa(t, 9.0, 10.0)) + 1.4 * A.queda(t - 8.6, .5) * (t >= 8.6) + 1.3 * A.queda(t - 10.34, .35) * (t >= 10.34), DUR)
     for i, k_ in enumerate(("v", "e", "r", "o")):
         ob, base = b.nome[k_], b.base["n_" + k_].copy()
         t0 = 9.84 + i * .07
@@ -214,8 +251,8 @@ def monta():
 
     # ------------------------------------------------ câmera: lancha -> grua
     c.camera(24, f=.9)
-    kp = [(0, (0, -30, -1.30)), (2.0, (-.6, -14, -1.25)), (3.6, (1.3, -1.5, -1.05)), (5.2, (-.8, 9.5, -.55)), (6.4, (-1.2, 7.0, 1.6)), (7.6, (-.8, -5.5, 1.3)), (8.6, (0, -11.6, -.25)), (11.65, (0, -10.9, -.05))]
-    ka = [(0, (.5, 0, -.9)), (2.0, (.6, 10, -.4)), (3.6, (.4, 24, -.3)), (5.2, (.8, 34, -.5)), (6.4, (.2, 26, -.4)), (7.6, (0, 6, .1)), (8.6, (0, 0, .05)), (11.65, (0, 0, .05))]
+    kp = [(0, (0, -30, -.70)), (2.0, (-.6, -14, -1.25)), (3.6, (1.3, -1.5, -1.05)), (5.2, (-.8, 9.5, -.55)), (6.4, (-1.2, 7.0, 1.6)), (7.6, (-.8, -5.5, 1.3)), (8.6, (0, -11.6, -.25)), (11.65, (0, -10.9, -.05))]
+    ka = [(0, (.2, -12, -1.35)), (2.0, (.6, 10, -.4)), (3.6, (.4, 24, -.3)), (5.2, (.8, 34, -.5)), (6.4, (.2, 26, -.4)), (7.6, (0, 6, .1)), (8.6, (0, 0, .05)), (11.65, (0, 0, .05))]
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka), lambda t: A.trilha(t, [(0, -4), (2.0, 6), (3.6, -7), (5.2, 5), (7.8, 0)]),
                    foco=lambda t: A.mix(9.0, 11.0, A.faixa(t, 6, 8.6)), lente=lambda t: A.trilha(t, [(0, 22), (5.2, 24), (8.6, 46), (11.65, 47)]), treme=.03)
     A.anima(disco, "location", lambda t: tuple(Vector(A.spline(t, kp)) + dir_sol(t) * 480), DUR)
