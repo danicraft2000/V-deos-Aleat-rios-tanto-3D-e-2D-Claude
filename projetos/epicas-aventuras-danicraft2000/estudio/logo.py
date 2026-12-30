@@ -62,34 +62,50 @@ def raio_desenhado(t, x, y, esc=1.0, rot=0.0, c=CIANO, linha=5.0):
             pass
 
 
-def logo(t, clarao=True):
-    k = t.k
-    if clarao:
-        t.pintar(t.m_forma(elipse(640, 262, 470, 170)).desfoca(60 * k), CIANO, 0.55, "tela")
-    # raios atrás
+def _arco(meio, alt):
+    return lambda u: meio - alt * math.sin(math.pi * u)
+
+
+# os pedaços do logo, um por um: no filme cada um chega na sua hora
+def raios_do_logo(t):
     raio_desenhado(t, 1128, 206, 1.75, 10)
     raio_desenhado(t, 186, 392, 1.25, 20)
-    # letras de cima
-    def arco_(meio, alt):
-        return lambda u: meio - alt * math.sin(math.pi * u)
-    topo1, base1 = arco_(142, 60), arco_(258, 34)
-    epicas = texto_curvo(t, "EPICAS AVENTURAS", 172, 1108, topo1, base1, espaco=10)
-    # o acento do É é um raio
+
+
+def epicas_aventuras(t):
+    """As letras de cima. O acento do É é um raio."""
+    epicas = texto_curvo(t, "EPICAS AVENTURAS", 172, 1108, _arco(142, 60), _arco(258, 34), espaco=10)
     with t.em(222, 98, rot=26, esc=0.34):
         acento = t.m_forma("22,-96* -40,16* -4,10* -26,92* 50,-22* 12,-14* 50,-84*")
     m = epicas.ou(acento)
     _letras(t, m, [(255, 250, 170), (255, 214, 40), (255, 126, 20)], 78, 258)
     t.pintar(acento, CIANO, grad=("reto", 200, 60, 236, 132, [(0, (240, 254, 255)), (0.5, CIANO), (1, (40, 140, 250))]))
-    # letras de baixo
-    topo2, base2 = arco_(300, 22), (lambda u: 432 + 14 * math.sin(math.pi * u))
-    nome = texto_curvo(t, "DANICRAFT2000", 236, 1044, topo2, base2, espaco=8)
+    return m
+
+
+def nome_da_serie(t):
+    """As letras de baixo: DANICRAFT2000."""
+    nome = texto_curvo(t, "DANICRAFT2000", 236, 1044, _arco(300, 22), _arco(432, -14), espaco=8)
     _letras(t, nome, [(255, 255, 255), (150, 232, 255), (30, 128, 246)], 278, 446, borda=10, fundura=16)
-    # DE, numa plaquinha
+    return nome
+
+
+def plaquinha_de(t):
     with t.em(166, 306, rot=-9):
         t.forma(ret(-47, -27, 47, 27, 13), TINTA, linha=0, sombra=0)
         t.forma(ret(-41, -21, 41, 21, 10), (236, 40, 64), linha=0, sombra=5)
         t.pintar(t.m_texto("DE", 0, 1, 37), (255, 255, 255))
-    # o chapéu do DANICRAFT2000 pendurado na última letra
+
+
+def chapeu_do_logo(t):
+    """O chapéu do DANICRAFT2000 pendurado na última letra."""
     with t.em(1026, 303, rot=16, esc=0.56):
         with t.em(-357, -262):
             _dani_chapeu(t)
+
+
+def logo(t, clarao=True):
+    if clarao:
+        t.pintar(t.m_forma(elipse(640, 262, 470, 170)).desfoca(60 * t.k), CIANO, 0.55, "tela")
+    for pedaco in (raios_do_logo, epicas_aventuras, nome_da_serie, plaquinha_de, chapeu_do_logo):
+        pedaco(t)

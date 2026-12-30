@@ -77,6 +77,7 @@ class Filmagem:
         self.ds = max(0.0, self.s - (j % 2) / FPS)
         self.d = self.ds * BPM / 60
         self.dn = n - j % 2
+        self.B = (n / FPS - FASE) * BPM / 60  # a batida contada desde o começo da música
         self.dura = total / FPS * BPM / 60  # quantas batidas a tomada tem
         self.base = t.M.copy()
         self.cam = (640.0, 360.0, 1280.0, 0.0)
@@ -96,6 +97,19 @@ class Filmagem:
         """Leva a câmera de um enquadramento até outro."""
         x, y, w = (a + (b - a) * u for a, b in zip(de, ate))
         self.camera(x, y, w, giro[0] + (giro[1] - giro[0]) * u, treme)
+
+    def desde(self, b0):
+        """Segundos desde a batida b0 desta tomada (negativo: ainda não chegou)."""
+        return (self.b - b0) * 60 / BPM
+
+    @contextmanager
+    def vidro(self):
+        """Desenha direto na imagem, sem a câmera (letreiros, clarões)."""
+        velho, self.t.M = self.t.M, self.base
+        try:
+            yield self.t
+        finally:
+            self.t.M = velho
 
     @contextmanager
     def plano(self, prof=1.0, dx=0.0, dy=0.0):
@@ -125,24 +139,28 @@ class Filmagem:
         self.t.decalque(f, opac, modo, preso, rapido=fino < 0.8)
         return f
 
-    def lisa(self, c):
+    def lisa(self, c, opac=1.0, modo="normal"):
         """Pinta a imagem inteira de uma cor (ou mistura com o que já tem)."""
-        velho, self.t.M = self.t.M, self.base
-        self.t.mancha("-10,-10* 1290,-10* 1290,730* -10,730*", c)
-        self.t.M = velho
+        if opac > 0.004:
+            with self.vidro() as t:
+                t.mancha("-10,-10* 1290,-10* 1290,730* -10,730*", c, opac, modo=modo)
 
     # -------------------------------------------------------------------- atores
+    def visto(self):
+        """O pedaço do mundo que aparece na câmera, nas medidas de agora: (esquerda, cima, direita, baixo)."""
+        inv = np.linalg.inv(np.vstack([self.t.M, (0, 0, 1)]))
+        cantos = np.array([inv @ (px, py, 1) for px in (0, self.t.W) for py in (0, self.t.H)])[:, :2]
+        return (*cantos.min(0), *cantos.max(0))
+
     def _vista(self, x0, y0, x1, y1, passo=40):
         """O pedaço da caixa que aparece na câmera, nas medidas de agora."""
-        M = np.vstack([self.t.M, (0, 0, 1)])
-        inv = np.linalg.inv(M)
-        cantos = np.array([inv @ (px, py, 1) for px in (0, self.t.W) for py in (0, self.t.H)])[:, :2]
-        (a, b), (c, d) = cantos.min(0) - 14, cantos.max(0) + 14
+        a, b, c, d = self.visto()
+        a, b, c, d = a - 14, b - 14, c + 14, d + 14
         a, b = math.floor(max(x0, a) / passo) * passo, math.floor(max(y0, b) / passo) * passo
         c, d = math.ceil(min(x1, c) / passo) * passo, math.ceil(min(y1, d) / passo) * passo
         return (a, b, c, d) if c > a and d > b else None
 
-    def _carimbo(self, chave, faz, caixa, contorno, tom, aura, opac, rastro):
+    def _carimbo(self, chave, faz, caixa, contorno, tom, aura, opac, rastro, tinta=None):
         """Pinta um boneco numa folha só dele (ou pega da gaveta) e cola na cena, com brilho em volta."""
         t = self.t
         vista = self._vista(*caixa)
@@ -156,11 +174,21 @@ class Filmagem:
             faz(c)
             if contorno:
                 c.contorno_geral(contorno)
-            for cor_, forca in tom or ():
-                c.pintar(c.silhueta(), cor_, forca, "mult")
             return c
-        chave = (chave, round(k, 4), vista, contorno, tom)
+        chave = (chave, round(k, 4), vista, contorno)
         folha = BONECOS.pega(chave, pinta)
+        if tom or tinta:
+            def ilumina():
+                c = folha.copia()
+                m = c.silhueta()
+                for cor_, forca in tom or ():
+                    c.pintar(m, cor_, forca, "mult")
+                if tinta:
+                    c.pintar(m, tinta[0], tinta[1])
+                return c
+            chapa = BONECOS.pega((chave, tom, tinta), ilumina)
+        else:
+            chapa = folha
         if aura:
             def brilho():
                 f = 4
@@ -177,13 +205,14 @@ class Filmagem:
             t.decalque(b, aura[1] * opac, rapido=True)
         for (dx, dy), o in rastro:
             with t.em(dx, dy):
-                t.decalque(folha, o * opac, rapido=True)
-        t.decalque(folha, opac)
+                t.decalque(chapa, o * opac, rapido=True)
+        t.decalque(chapa, opac)
 
     def ator(self, nome, x, chao, e, pose=PARADO, cara="determinado", rot=0.0, espelha=False, tom=None, aura=None, sombra=0.0, opac=1.0, rastro=(), marcas=(),
-             pisca_=True, olhar=None, boca=None, pupila=None, abre=1.0, amassa=1.0, contorno=True, **extra):
+             pisca_=True, olhar=None, boca=None, pupila=None, abre=1.0, amassa=1.0, contorno=True, tinta=None, **extra):
         """Põe alguém na cena, na escala da série: o meio do corpo em x e o chão em 'chao'.
-        tom: ((cor, força), ...) da luz do lugar. aura: (cor, força). rastro: (((dx, dy), força), ...).
+        tom: ((cor, força), ...) da luz do lugar. tinta: (cor, força) por cima de tudo (vira uma sombra de luz).
+        aura: (cor, força). rastro: (((dx, dy), força), ...).
         amassa: menor que 1 achata e alarga; maior que 1 estica."""
         t = self.t
         f = e * AUMENTO.get(nome, 1.0)
@@ -199,9 +228,17 @@ class Filmagem:
         chave = (nome, pose, c, tuple(sorted(extra.items())))
         with t.em(x, chao, rot=rot, esc=(f / math.sqrt(amassa), f * math.sqrt(amassa)), espelha=espelha):
             self._carimbo(chave, lambda q: a.pinta(q, pose, c, **extra), caixa, 1.6 / max(0.5, f) if contorno is True else contorno, tom, aura, opac,
-                          tuple((((-dx if espelha else dx) / f, dy / f), o) for (dx, dy), o in rastro))
+                          tuple((((-dx if espelha else dx) / f, dy / f), o) for (dx, dy), o in rastro), tinta)
 
-    def mini(self, x, chao, e, cor_, u=None, rot=0.0, espelha=False, tom=None, aura=None, opac=1.0, bracos=1.0):
+    def pulso(self, nome, x, chao, e, pose, rot=0.0, espelha=False, amassa=1.0):
+        """Onde está o relógio de alguém que foi posto na cena com estas mesmas medidas."""
+        f = e * AUMENTO.get(nome, 1.0)
+        px, py = ATORES[nome].pulso(pose)
+        px, py = (-px if espelha else px) * f / math.sqrt(amassa), py * f * math.sqrt(amassa)
+        c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+        return x + px * c - py * s, chao + px * s + py * c
+
+    def mini(self, x, chao, e, cor_, u=None, rot=0.0, espelha=False, tom=None, aura=None, opac=1.0, bracos=1.0, tinta=None):
         """Um mini. u: passadas que já deu (None = parado)."""
         g = 0.0 if u is None else math.sin(2 * math.pi * u)
         g = round(g * 6) / 6
@@ -209,19 +246,19 @@ class Filmagem:
         mexe = {"braco_e": (round(24 * g * bracos), 0, 0), "braco_d": (round(-34 * g * bracos), 0, 0)}
         chave = ("mini", cor_, pes, g * bracos)
         with self.t.em(x, chao, rot=rot + g * 5, esc=e, espelha=espelha):
-            self._carimbo(chave, lambda q: MINI.pinta(q, mexe, pes, cor=cor_), (-80, -160, 90, 20), 1.0, tom, aura, opac, ())
+            self._carimbo(chave, lambda q: MINI.pinta(q, mexe, pes, cor=cor_), (-80, -160, 90, 20), 1.0, tom, aura, opac, (), tinta)
 
-    def robo(self, x, chao, e, mexe=None, rot=0.0, espelha=False, tom=None, aura=None, opac=1.0):
+    def robo(self, x, chao, e, mexe=None, rot=0.0, espelha=False, tom=None, aura=None, opac=1.0, tinta=None):
         """Um robô do mal. mexe: {junta: (giro, x, y)}."""
         mexe = {k: tuple(round(v, 1) for v in g) for k, g in (mexe or {}).items()}
         chave = ("robo", tuple(sorted(mexe.items())))
         with self.t.em(x, chao, rot=rot, esc=e, espelha=espelha):
-            self._carimbo(chave, lambda q: ROBO.pinta(q, mexe), (-300, -520, 300, 40), 1.2, tom, aura, opac, ())
+            self._carimbo(chave, lambda q: ROBO.pinta(q, mexe), (-300, -520, 300, 40), 1.2, tom, aura, opac, (), tinta)
 
-    def peca(self, chave, faz, caixa, x=0.0, y=0.0, e=1.0, rot=0.0, contorno=0, tom=None, aura=None, opac=1.0, espelha=False):
+    def peca(self, chave, faz, caixa, x=0.0, y=0.0, e=1.0, rot=0.0, contorno=0, tom=None, aura=None, opac=1.0, espelha=False, tinta=None):
         """Qualquer outro desenho guardado na gaveta."""
         with self.t.em(x, y, rot=rot, esc=e, espelha=espelha):
-            self._carimbo(chave, faz, caixa, contorno, tom, aura, opac, ())
+            self._carimbo(chave, faz, caixa, contorno, tom, aura, opac, (), tinta)
 
     # --------------------------------------------------------------------- luzes
     @contextmanager
@@ -251,6 +288,38 @@ class Filmagem:
                     q.pintar(q.m_forma(elipse(0, 0, r)), c, forca, grad=("redondo", 0, 0, 0, r, [(0, alfa(c, 1)), (0.35, alfa(c, 0.5)), (1, alfa(c, 0))]))
             else:
                 q.pintar(q.m_forma(elipse(x, y, r)), c, forca, grad=("redondo", x, y, 0, r, [(0, alfa(c, 1)), (0.35, alfa(c, 0.5)), (1, alfa(c, 0))]))
+
+    def clareia(self, forca, c=(170, 226, 255)):
+        """Clarão na imagem inteira, como o de um relâmpago."""
+        if forca > 0.01:
+            with self.vidro(), self.luzes() as q:
+                q.mancha("-10,-10* 1290,-10* 1290,730* -10,730*", c, min(1.0, forca))
+
+    def relampago(self, b0, x0, y0, x1, y1, w=9.0, dura=0.42, clarao=0.22, **kw):
+        """Um relâmpago que cai na batida b0: desce num instante, pisca e some. Devolve a força dele agora."""
+        s = self.desde(b0)
+        if not 0 <= s < dura:
+            return 0.0
+        q = 1.0 if s < 0.10 else (1 - (s - 0.10) / (dura - 0.10)) * (0.45 if int(s * FPS) % 4 == 3 else 1.0)
+        self.raio(x0, y0, x1, y1, w, brilho=q, ate=min(1.0, 0.45 + s / 0.06), **kw)
+        self.clareia(clarao * q)
+        return q
+
+    def feixe(self, x, y0, y1, w0, w1, c=CIANO, brilho=1.0):
+        """Coluna de energia tremendo: y0 é a base (largura w0) e y1 é o topo (largura w1)."""
+        if brilho <= 0.02:
+            return
+        r = np.random.default_rng(self.n // 2 * 17 + 3)
+        w0, w1 = w0 * r.uniform(0.90, 1.12), w1 * r.uniform(0.92, 1.10)
+
+        def cam(k):
+            return f"{x - w0 * k},{y0}* {x + w0 * k},{y0}* {x + w1 * k},{y1}* {x - w1 * k},{y1}*"
+        larg, t = (w0 + w1) / 2, self.t
+        with self.luzes() as q:
+            q.pintar(q.m_forma(cam(2.2)).desfoca(larg * 1.1 * q.k), c, 0.75 * brilho)
+            q.pintar(q.m_forma(cam(1.1)).desfoca(larg * 0.25 * q.k), c, 0.9 * brilho)
+        t.pintar(t.m_forma(cam(1)).desfoca(larg * 0.12 * t.k), c, 0.85 * brilho)
+        t.pintar(t.m_forma(cam(0.55)).desfoca(larg * 0.10 * t.k), BRANCO, 0.96 * brilho)
 
     def raio(self, x0, y0, x1, y1, w=9.0, c=CIANO, semente=1, galhos=4, tremor=0.16, brilho=1.0, vivo=True, ate=1.0, miolo=GELO):
         """Relâmpago que muda de forma a cada dois quadros. ate: quanto dele já desceu (0 a 1)."""
@@ -373,7 +442,7 @@ class Filmagem:
         if idade < 0 or idade > dura:
             return
         g, u, t = np.random.default_rng(semente), idade / dura, self.t
-        m = None
+        m, opac = None, opac * min(1.0, (1 - u) / 0.35)
         for i in range(8):
             a = g.uniform(0, 6.28)
             d = r * (0.25 + 0.85 * (1 - (1 - u) ** 2.4)) * g.uniform(0.5, 1.0)
@@ -421,7 +490,10 @@ def ceu_vivo(f, cx=640, cy=60, semente=3, escuro=0.0, cores=None, veloz=1.0, pro
 def impacto(f, cor_, semente, brilho=1.0, cx=640, cy=370, opac=1.0, variacoes=6, a_cada=2):
     """Riscos de velocidade saindo do meio, trocando de desenho sem parar."""
     i = f.n // a_cada % variacoes
-    f.fundo(("riscos", cor_, semente, i, cx, cy, brilho), lambda c: riscos(c, cor_, semente * 50 + i, brilho, cx, cy), opac=opac, fino=0.62, maximo=1.2)
+    a, b, c, d = f.visto()
+    cresce = max(1.0, (cx - a) / (cx + FOLGA), (c - cx) / (1280 + FOLGA - cx), (cy - b) / (cy + FOLGA), (d - cy) / (720 + FOLGA - cy))
+    with f.t.em(esc=cresce, centro=(cx, cy)):  # se a câmera andou para longe, os riscos crescem até cobrir a tela
+        f.fundo(("riscos", cor_, semente, i, cx, cy, brilho), lambda q: riscos(q, cor_, semente * 50 + i, brilho, cx, cy), opac=opac, fino=0.62, maximo=1.2)
 
 
 def correria(f, c0, c1, semente, vel=2600.0, ang=0.0, n=46, opac=1.0, risco=BRANCO):

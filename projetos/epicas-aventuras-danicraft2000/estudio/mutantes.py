@@ -351,20 +351,23 @@ def costas(t, b):
         t.forma("112,178* 143,178* 147,196 151,214 151,234 145,252 134,265 121,271 108,268 98,254 95,236 97,214 105,194", c, linha=L, sombra=7)
         with t.recorte("90,170* 170,170* 170,275* 90,275*"):
             t.traco("121,262 122,267 121,272", 2.0, afina=(0.1, 0.8))
-        _braco(t, "106,204 88,224 81,248", 80, 244, b, rot=8)
-        _braco(t, "140,204 160,224 168,248", 169, 244, b, lado=-1, rot=-8)
+        with junta(t, "braco_d"):
+            _braco(t, "106,204 88,224 81,248", 80, 244, b, rot=8)
+        with junta(t, "braco_e"):
+            _braco(t, "140,204 160,224 168,248", 169, 244, b, lado=-1, rot=-8)
         t.mancha("104,200 112,196 122,200 122,214 108,216", c)
         t.mancha("142,200 134,196 124,200 124,214 138,216", c)
         solta = b.atras in (_orelha_dani, _orelha_samu, _orelha_rafa)
-        if b.atras and not solta:
-            b.atras(t, b)
-        with t.peca(b.cabeca, c, linha=L, sombra=12):
-            pass
-        t.traco("82.4,38 73,46.4 63,60" if not (b.orelha and b.topete) else "73,45.2 66.4,52.4 59.4,62", L * 0.85, afina=(1, 0.1))
-        for j in b.juntas:
-            t.traco(j, L * 0.9, afina=(1, 0.1))
-        if solta:
-            b.atras(t, b, costas=True)
+        with junta(t, "cabeca"):
+            if b.atras and not solta:
+                b.atras(t, b)
+            with t.peca(b.cabeca, c, linha=L, sombra=12):
+                pass
+            t.traco("82.4,38 73,46.4 63,60" if not (b.orelha and b.topete) else "73,45.2 66.4,52.4 59.4,62", L * 0.85, afina=(1, 0.1))
+            for j in b.juntas:
+                t.traco(j, L * 0.9, afina=(1, 0.1))
+            if solta:
+                b.atras(t, b, costas=True)
 
 
 def _lado_dani(t, b):

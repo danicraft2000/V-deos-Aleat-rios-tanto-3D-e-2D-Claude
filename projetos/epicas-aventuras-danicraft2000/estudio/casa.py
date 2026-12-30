@@ -1,6 +1,4 @@
 """A casa da família em 1995: a sala com TV de tubo, videogame, calendário e o laboratório lá longe na janela."""
-import math
-
 import numpy as np
 
 from . import herois
@@ -32,37 +30,50 @@ def _ceu_da_janela(t, noite_):
     t.mancha(cam, (28, 40, 110) if noite_ else (255, 190, 170), 0.95 if noite_ else 0.75)
 
 
-def _janela(t, tempo, ceu=None, vento=None):
-    """A janela mostra o laboratório bem longe. tempo: 'tarde' ou 'tempestade'.
-    No filme, ceu(t) pinta o céu se mexendo, e vento diz quanto cada altura da cortina voa."""
+VIDRO = ret(80, 106, 352, 370, 3)  # o pedaço da janela por onde se vê lá fora
+
+
+def _janela(t, tempo):
+    """A janela mostra o laboratório bem longe. tempo: 'tarde' ou 'tempestade'."""
     noite_ = tempo == "tempestade"
+    _batente(t)
+    with t.peca(VIDRO, (250, 170, 110), linha=2.8, sombra=0, grad=False):
+        _ceu_da_janela(t, noite_)
+        _la_fora(t, noite_)
+    _grades_e_cortinas(t)
+
+
+def _batente(t):
     t.forma(ret(66, 92, 366, 384, 6), (232, 226, 214), linha=3.2, sombra=5)
-    with t.peca(ret(80, 106, 352, 370, 3), (250, 170, 110), linha=2.8, sombra=0, grad=False):
-        if ceu:
-            ceu(t)
-        else:
-            _ceu_da_janela(t, noite_)
-        # o laboratório, só a silhueta
-        lab = (14, 18, 52) if noite_ else (92, 48, 104)
-        t.mancha("204,290* 206,226* 212,214 232,206 252,214 258,226* 260,290*", lab)
-        t.mancha("182,290* 184,236* 204,234* 204,290*", lab)
-        t.mancha("260,290* 260,222* 276,224* 278,290*", lab)
-        t.traco("232,208 232,194", 2.6, lab, afina=(1, 1))
-        for x, y in ((218, 226), (232, 224), (246, 226), (194, 243), (268, 234), (268, 243)):
-            t.mancha(elipse(x, y, 2.4), (150, 246, 255) if noite_ else (255, 224, 120))
-        t.mancha(elipse(232, 192, 3), (255, 70, 60))
-        serra = "60,300* 100,276 140,292 176,262 232,250 288,262 320,288 352,274 372,284* 372,384* 60,384*"
-        t.mancha(serra, (26, 36, 88) if noite_ else (150, 84, 134))
-        if noite_ and not ceu:
-            m = t.m_forma("230,192* 234,192* 239,90* 225,90*")
-            t.pintar(m.engorda(4 * t.k).desfoca(7 * t.k), CIANO, 0.9, "tela")
-            t.pintar(m, (240, 254, 255))
-            raio(t, 118, 150, 98, 262, 3.4, semente=4, galhos=3)
-            raio(t, 318, 150, 340, 268, 3.4, semente=8, galhos=3)
-        frente = "60,330* 120,312 190,326 260,310 330,326 372,316* 372,384* 60,384*"
-        t.mancha(frente, (18, 28, 70) if noite_ else (92, 74, 126))
-        t.mancha("90,106* 150,106* 96,370* 60,370*", (255, 255, 255), 0.10)
-        t.mancha("190,106* 214,106* 158,370* 134,370*", (255, 255, 255), 0.10)
+
+
+def _la_fora(t, noite_, viva=False):
+    """O laboratório e as montanhas, bem longe. viva: no filme, o feixe e os raios são feitos à parte."""
+    # o laboratório, só a silhueta
+    lab = (14, 18, 52) if noite_ else (92, 48, 104)
+    t.mancha("204,290* 206,226* 212,214 232,206 252,214 258,226* 260,290*", lab)
+    t.mancha("182,290* 184,236* 204,234* 204,290*", lab)
+    t.mancha("260,290* 260,222* 276,224* 278,290*", lab)
+    t.traco("232,208 232,194", 2.6, lab, afina=(1, 1))
+    for x, y in ((218, 226), (232, 224), (246, 226), (194, 243), (268, 234), (268, 243)):
+        t.mancha(elipse(x, y, 2.4), (150, 246, 255) if noite_ else (255, 224, 120))
+    t.mancha(elipse(232, 192, 3), (255, 70, 60))
+    serra = "60,300* 100,276 140,292 176,262 232,250 288,262 320,288 352,274 372,284* 372,384* 60,384*"
+    t.mancha(serra, (26, 36, 88) if noite_ else (150, 84, 134))
+    if noite_ and not viva:
+        m = t.m_forma("230,192* 234,192* 239,90* 225,90*")
+        t.pintar(m.engorda(4 * t.k).desfoca(7 * t.k), CIANO, 0.9, "tela")
+        t.pintar(m, (240, 254, 255))
+        raio(t, 118, 150, 98, 262, 3.4, semente=4, galhos=3)
+        raio(t, 318, 150, 340, 268, 3.4, semente=8, galhos=3)
+    frente = "60,330* 120,312 190,326 260,310 330,326 372,316* 372,384* 60,384*"
+    t.mancha(frente, (18, 28, 70) if noite_ else (92, 74, 126))
+    t.mancha("90,106* 150,106* 96,370* 60,370*", (255, 255, 255), 0.10)
+    t.mancha("190,106* 214,106* 158,370* 134,370*", (255, 255, 255), 0.10)
+
+
+def _grades_e_cortinas(t, vento=None):
+    """As grades, o parapeito e a cortina. vento(y, lado): quanto cada altura da cortina voa para dentro."""
     for cam in ("216,106 216,370", "80,238 352,238"):
         t.traco(cam, 9.0, afina=(1, 1))
         t.traco(cam, 4.0, (232, 226, 214), afina=(1, 1))
@@ -92,19 +103,11 @@ def _folhinha(t, ano):
             t.mancha(ret(-45 + i * 13.4, 2 + j * 16, -36 + i * 13.4, 12 + j * 16, 1.5), (226, 44, 52) if i == 0 else (120, 112, 140), 0.85)
 
 
-def _calendario(t, ano="1995", virando=()):
-    """virando: folhas que estão subindo, (ano, quanto já virou de 0 a 1), da mais nova para a mais velha."""
+def _calendario(t, ano="1995"):
     with t.em(462, 176, rot=-2.5):
         t.traco("-22,-70 0,-88 22,-70", 2.4, afina=(1, 1))
         t.forma(elipse(0, -88, 3.6), (255, 206, 92), linha=2.0, sombra=0)
         _folhinha(t, ano)
-        for velho, u in virando:
-            alto = math.cos(math.pi * u)
-            with t.em(rot=-7 * math.sin(math.pi * u), esc=(1 + 0.10 * math.sin(math.pi * u), alto), centro=(0, -70)):
-                if alto > 0.04:
-                    _folhinha(t, velho)
-                elif alto < -0.04:  # o verso da folha, já do lado de lá
-                    t.forma(ret(-54, -70, 54, 72, 4), (232, 226, 222), linha=2.8, sombra=5)
 
 
 def _sofa(t):

@@ -4,6 +4,8 @@
 logo. Quando ela abre, o bicho do herói aparece em pixels na tela, com a energia embaixo. O botão
 em forma de raio faz a transformação.
 """
+import math
+
 from .comum import *  # noqa: F401,F403
 from .efeitos import CIANO
 from .elenco import ELENCO
@@ -116,16 +118,21 @@ def _tampa_aberta(t, c):
             t.mancha(elipse(x, y, 5.6), (220, 250, 255))
 
 
-def relogio(t, nome, aberta=False, energia=5, pulseira=(120, 120), giro=0, tampa=True):
+def relogio(t, nome, aberta=False, energia=5, pulseira=(120, 120), giro=0, tampa=True, abre=None):
     """O relógio de perto, com o meio da tela em (0, 0) e 240 de largura.
     giro: quanto virar o desenho da tampa ou da tela, para ele ficar em pé quando o braço está deitado.
-    tampa=False: aberto, mas sem desenhar a tampa levantada (cabe em lugar apertado)."""
+    tampa=False: aberto, mas sem desenhar a tampa levantada (cabe em lugar apertado).
+    abre: a tampa no meio do caminho, de 0 (fechada) a 1 (aberta)."""
     c = ELENCO[_dono(nome)].cor
+    sobe = None if abre is None else math.cos(math.pi * abre)
+    if abre is not None:
+        aberta, tampa = abre > 0.02, sobe < -0.03
     _pulseira(t, c, *pulseira)
     for s in (-1, 1):  # garras que prendem a pulseira
         t.forma(f"-84,{s * 96}* 84,{s * 96}* 72,{s * 130}~8 -72,{s * 130}~8", c, linha=5.5, sombra=7)
     if aberta and tampa:
-        _tampa_aberta(t, c)
+        with t.em(centro=(0, -92), esc=(1, 1 if sobe is None else -sobe)):
+            _tampa_aberta(t, c)
     for y in (-36, 36):
         t.forma(ret(-138, y - 17, -110, y + 17, 7), ACO, linha=5, sombra=5)
     t.forma(ret(108, -22, 140, 22, 5), ACO_E, linha=5, sombra=4)
@@ -141,6 +148,9 @@ def relogio(t, nome, aberta=False, energia=5, pulseira=(120, 120), giro=0, tampa
     t.pintar(anel, (214, 248, 255))
     if aberta:
         _tela(t, nome, energia, giro)
+        if sobe is not None and sobe > 0.03:
+            with t.em(centro=(0, -92), esc=(1 + 0.10 * (1 - sobe), sobe)):
+                _tampa(t, c, giro)
     else:
         _tampa(t, c, giro)
 
@@ -196,10 +206,19 @@ PULSO = {
 PULSO |= {f"{k}_mutante": {"frente": (177, 226.4, 78, 0.80, -78), "costas": (89, 239, 8, 0.62, 0)} for k in tuple(PULSO)}
 
 
-def no_pulso(t, nome, x, y, rot=0.0, esc=1.0, giro=0.0):
-    """O relógio pequeno, com a tampa fechada, em volta do pulso."""
-    c = ELENCO[nome].cor
+def no_pulso(t, nome, x, y, rot=0.0, esc=1.0, giro=0.0, comum=False):
+    """O relógio pequeno, com a tampa fechada, em volta do pulso. comum: o digital de antes do raio."""
+    c = (84, 86, 98) if comum else ELENCO[nome].cor
     with t.em(x, y, rot=rot, esc=esc):
+        if comum:
+            t.forma("-21,-7~2 21,-7~2 21.6,0 21,7.6~2 -21,7.6~2 -21.6,0", escurecer(c, 0.25), linha=2.4, sombra=3)
+            t.forma(oito(31, 28, 6, 1.5), c, linha=2.8, sombra=3)
+            t.mancha(ret(-10.5, -8, 10.5, 8, 1.5), (176, 192, 156))
+            with t.em(rot=giro):
+                for x0 in (-7.6, 2.0):
+                    for dx in (0, 3.6):
+                        t.traco(f"{x0 + dx},-3.4 {x0 + dx},3.4", 1.3, (36, 44, 36), afina=(1, 1))
+            return
         t.forma("-21,-7~2 21,-7~2 21.6,0 21,7.6~2 -21,7.6~2 -21.6,0", escurecer(c, 0.25), linha=2.4, sombra=3)
         t.forma(oito(33, 31, 7.5, 1.5), ACO_E, linha=2.8, sombra=0)
         with t.peca(oito(27, 25, 6, 1.2), c, linha=0, sombra=3):
@@ -225,9 +244,10 @@ MANGAS = {  # cor da manga, linha da manga, tem barra canelada?, pele, linha da 
 }
 
 
-def braco_de_perto(t, nome, comp=900, giro=0, **kw):
+def braco_de_perto(t, nome, comp=900, giro=0, usa=None, **kw):
     """Braço esquerdo de punho fechado, apontando para cima, com o relógio. (0, 0) é o meio do pulso.
-    O raio da tampa fica em pé quando giro desconta a posição do braço."""
+    O raio da tampa fica em pé quando giro desconta a posição do braço.
+    usa: outra coisa no lugar do Relógio de Poder, desenhada no pulso."""
     manga, manga_l, canelada, pele, pele_l = MANGAS[nome]
     dedao = "104,-86* 136,-98 166,-126 180,-164 174,-198 152,-212 130,-204 118,-176 112,-140*"
     t.forma(dedao, pele, linha=6, sombra=8)
@@ -245,7 +265,10 @@ def braco_de_perto(t, nome, comp=900, giro=0, **kw):
                 t.traco(f"{x},106 {x * 1.03},162", 3.4, manga_l, afina=(0.6, 0.6), opac=0.75)
         dobrinhas(t, ["-128,300 -90,322 -48,322", "132,392 92,412 54,410", "-132,520 -92,540 -54,538"], manga_l, 5.5)
     with t.em(rot=-90, esc=0.78):
-        relogio(t, nome, pulseira=(8, 8), giro=giro + 90, **kw)
+        if usa:
+            usa(t)
+        else:
+            relogio(t, nome, pulseira=(8, 8), giro=giro + 90, **kw)
 
 
 def giro_do_braco(rot):

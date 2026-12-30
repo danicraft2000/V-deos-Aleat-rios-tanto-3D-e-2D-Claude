@@ -168,16 +168,31 @@ class Mutante:
 
     def _braco(self, t, ombro, alvo, dobra, forma, giro, solda=None, escuro=0.0, relogio=False):
         mao = (ombro[0] + alvo[0] * self.B, ombro[1] + alvo[1] * self.B)
-        fn = None
-        if relogio:
-            def fn(tt, x, y, ang):
-                no_pulso(tt, self.nome, x, y, rot=ang - 90, esc=0.80, giro=90 - ang)
+
+        def fn(tt, x, y, ang):
+            no_pulso(tt, self.nome, x, y, rot=ang - 90, esc=0.80, giro=90 - ang)
         esc = 1.30 if forma == "punho" else 1.04 if forma == "aberta" else 1.18 if forma == "aponta" else 1.05
-        return braco(t, ombro, mao, self.B * 0.52, self.B * 0.50, 16.4, 15, escurecer(self.b.cor, escuro), dobra, forma, giro, esc, mutantes.L, LINHA, solda, relogio=fn)
+        return braco(t, ombro, mao, self.B * 0.52, self.B * 0.50, 16.4, 15, escurecer(self.b.cor, escuro), dobra, forma, giro, esc, mutantes.L, LINHA, solda, relogio=fn if relogio else None)
 
     # ---- tudo junto
+    def _na_folha(self, p):
+        """Quanto a pose da folha estica e gira, em volta do chão."""
+        return matriz(rot=p.rot, esc=(1 / math.sqrt(p.est), p.est), centro=(self.QUADRIL[0], 378))
+
+    def _pose_da_folha(self, t, p, cara, relogio, abre):
+        """A pose do desenho original: mão na cintura e o rolo de papel na outra mão."""
+        with t.em(-self.QUADRIL[0], -378):
+            t.M = t.M @ self._na_folha(p)
+            mutantes._corpo(t, self.b)
+            with t.em(p.cab[0] * self.C, p.cab[1] * self.C, rot=p.cab[2], centro=self.PESCOCO):
+                cabeca_mutante(t, self.b, cara, p.orelha, abre)
+            if relogio:
+                no_pulso(t, self.nome, *PULSO[self.nome]["frente"])
+
     def pinta(self, t, p=EM_PE, cara="determinado", relogio=True, abre=1.0):
         """Desenha na pose pedida. cara: nome ou Cara. abre: quanto a boca abre."""
+        if p.md is None:
+            return self._pose_da_folha(t, p, cara, relogio, abre)
         b, L = self.b, mutantes.L
         q, n, oe, od, (ex, ey) = self._corpo(p)
         with t.em(-self.QUADRIL[0], -378), t.em(rot=p.rot, centro=q):
@@ -212,6 +227,9 @@ class Mutante:
 
     def pulso(self, p):
         """Onde fica o relógio nesta pose, com o chão em (0, 0)."""
+        if p.md is None:
+            x, y, _ = self._na_folha(p) @ (*PULSO[self.nome]["frente"][:2], 1)
+            return float(x) - self.QUADRIL[0], float(y) - 378
         q, _, _, od, _ = self._corpo(p)
         mao = (od[0] + p.md[0] * self.B, od[1] + p.md[1] * self.B)
         c, s = math.cos(math.radians(p.rot)), math.sin(math.radians(p.rot))
@@ -310,6 +328,8 @@ class Fantoche:
                 t.M = t.M @ G
                 with t.em(rot=6 * (1 if lado == "d" else -1), centro=o), t.em(centro=(self.eixo, 0), espelha=lado == "d"):
                     r.ombreira(t)
+        if self.relogio and lado == "d":
+            no_pulso(t, self.relogio, x, y, rot=ang - 90, esc=PULSO[self.relogio]["frente"][3], giro=90 - ang, comum=(t.pose or {}).get("comum", False))
 
     def _perna(self, t, quadril, pe, dobra, lado, escuro):
         r, L = self.r, self.linha
@@ -326,12 +346,29 @@ class Fantoche:
             with t.em(xb, yb, rot=a):
                 t.traco(f"0,{-r.wp[1] / 2 - 3} 2,0 0,{r.wp[1] / 2 + 3}", 2.2, r.linha_calca, afina=(1, 1))
 
+    def _corpo_em(self, p):
+        """Onde fica o quadril e a matriz que inclina e estica o corpo nesta pose."""
+        hx, hy = self.quadril
+        q = hx + p.quadril[0] * self.P, hy + p.quadril[1] * self.P
+        return q, matriz(q[0] - hx, q[1] - hy, p.tronco, (1 / math.sqrt(p.est), p.est), (hx, hy))
+
+    def pulso(self, p):
+        """Onde fica o relógio nesta pose, com o chão em (0, 0)."""
+        q, G = self._corpo_em(p)
+        o = G @ (*self.ombros[1], 1)
+        if p.md is not None:
+            x, y = o[0] + p.md[0] * self.B, o[1] + p.md[1] * self.B
+        else:
+            a, (x0, y0) = math.radians(p.tronco * 0.6 + p.gd), PULSO[self.relogio]["frente"][:2]
+            dx, dy = x0 - self.ombros[1][0], y0 - self.ombros[1][1]
+            x, y = o[0] + dx * math.cos(a) - dy * math.sin(a), o[1] + dx * math.sin(a) + dy * math.cos(a)
+        v = matriz(rot=p.rot, centro=q) @ (x, y, 1)
+        return float(v[0]) - self.eixo, float(v[1]) - self.chao
+
     def pinta(self, t, p=PARADO, cara="feliz", **extra):
         """Desenha na pose pedida, com o chão em y = 0. extra: outros pedaços da pose (pes, onda, pontas...)."""
         hx, hy = self.quadril
-        q = hx + p.quadril[0] * self.P, hy + p.quadril[1] * self.P
-        ex, ey = 1 / math.sqrt(p.est), p.est
-        G = matriz(q[0] - hx, q[1] - hy, p.tronco, (ex, ey), (hx, hy))
+        q, G = self._corpo_em(p)
         inv = np.linalg.inv(G)
 
         def leva(x, y):
@@ -353,7 +390,8 @@ class Fantoche:
                     continue
                 onde = letra if letra in p.frente else letra.upper() if letra.upper() in p.frente else ""
                 if onde == quais or (quais == "meio" and not onde):
-                    self._braco(t, o, alvo, dobra, forma, giro, letra, G)
+                    with t.posando(extra):
+                        self._braco(t, o, alvo, dobra, forma, giro, letra, G)
         with t.em(-self.eixo, -self.chao), t.em(rot=p.rot, centro=q), t.em(centro=(self.eixo, 0), espelha=self.espelha):
             for a in "DE":
                 bracos(a)
@@ -366,7 +404,7 @@ class Fantoche:
                 self.corpo(t)
                 if self.relogio and p.md is None:
                     with junta(t, "braco_d"):
-                        no_pulso(t, self.relogio, *PULSO[self.relogio]["frente"])
+                        no_pulso(t, self.relogio, *PULSO[self.relogio]["frente"], comum=extra.get("comum", False))
             t.M = M
             bracos("meio")
             t.M = M @ G

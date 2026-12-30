@@ -402,6 +402,12 @@ class Tela:
         rec = self.recortes[-1].p if self.recortes else None
         _lib.tela_afim(self.t, outra.t, m.ctypes.data, opac, MODOS[modo], int(preso) + 2 * int(rapido), rec)
 
+    def copia(self):
+        """Outra folha igual a esta."""
+        c = Tela(*self.caixa, escala=self.esc, linha=self.linha)
+        c.carimbar(self, 0, 0)
+        return c
+
     # ------------------------------------------------------- efeitos na tela toda
     def limpar(self):
         _lib.tela_limpa(self.t)
