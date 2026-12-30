@@ -1,6 +1,6 @@
 """Peças que se repetem em vários personagens: mãos, sapatos, olhos, sorrisos."""
 from .curvas import arco, elipse, estrela, ler, ret  # noqa: F401
-from .motor import LINHA, alfa, clarear, escurecer, misturar
+from .motor import LINHA, alfa, clarear, escurecer, misturar, tom_sombra  # noqa: F401
 
 PELE = (255, 206, 160)
 PELE_LINHA = (150, 82, 62)
@@ -8,6 +8,12 @@ PELE_ESCURA = (158, 106, 62)
 PELE_ESCURA_LINHA = (84, 46, 24)
 CABELO_CASTANHO = (110, 60, 24)
 BRANCO_OLHO = (255, 255, 255)
+
+
+def degrade(cam, c):
+    """O mesmo degradê que a peça ganha sozinha. Serve para um remendo não deixar emenda."""
+    x0, y0, x1, y1 = ler(cam).limites()
+    return ("reto", x0, y0, x1, y1, [(0, clarear(c, 0.07)), (0.55, c), (1, escurecer(c, 0.07))])
 
 
 def bochecha(t, x, y, rx=11, ry=7, c=(255, 110, 100), opac=0.30):
@@ -48,7 +54,6 @@ def mao_redonda(t, x, y, lado, pele=PELE, esc=1.0, rot=0.0, linha=2.6, dobra=Non
 
 def braco_com_mao(t, cam, w0, w1, x, y, lado, pele=PELE, esc=1.0, rot=0.0, linha=2.8, dobra=None):
     """Braço de mangueira e mão redonda numa peça só, sem risco no pulso."""
-    from .motor import tom_sombra
     k = t.k
     braco = t.m_traco(cam, 1, None, perfil=(w0, w1))
     with t.em(x, y, rot=rot, esc=esc, espelha=lado < 0):
@@ -176,7 +181,6 @@ def joia(t, x, y, rx, ry, c, linha=2.0):
 
 def tubo(t, cam, w0, w1, c, linha=2.8, sombra=None, tom=None):
     """Braço ou perna 'de mangueira': um traço grosso com contorno e sombra."""
-    from .motor import tom_sombra
     k = t.k
     fora = t.m_traco(cam, 1, None, perfil=(w0 + 2 * linha, w1 + 2 * linha))
     dentro = t.m_traco(cam, 1, None, perfil=(w0, w1))
@@ -195,3 +199,17 @@ def fundir(t, a, b, c, linha=3.0, grad=None):
     la = t.m_traco(a, linha * 1.5, fechado=True).e(mb)
     lb = t.m_traco(b, linha * 1.5, fechado=True).e(ma)
     t.pintar(la.ou(lb).e(miolo), c, grad=grad)
+
+
+# ---------------------------------------------------------------------- bonecos
+def boneco(corpo, cabeca, lado, eixo):
+    """Junta tudo num desenho que sabe ficar de frente, de lado e de costas.
+    De costas é a silhueta da frente espelhada, sem o que só existe na frente."""
+    def desenha(t, vista="frente", cara="normal"):
+        if vista == "lado":
+            return lado(t)
+        costas = vista == "costas"
+        with t.em(centro=(eixo, 0), espelha=costas):
+            corpo(t, costas)
+            cabeca(t, cara, costas)
+    return desenha

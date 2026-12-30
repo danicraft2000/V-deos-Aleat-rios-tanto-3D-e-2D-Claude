@@ -40,11 +40,11 @@ _LISTA = [
     Pessoa("lcjunior2", "LCJUNIOR2", herois.lcjunior, (631, 214, 985, 693), (36, 168, 58)),
     Pessoa("leo", "LÉO", herois.leo, (993, 286, 1229, 691), (14, 128, 140)),
     # heróis mutantes
-    Pessoa("danicraft2000_mutante", "DANICRAFT2000", mutantes.dani_cachorro, (-16, -46, 249, 398), (122, 44, 224)),
-    Pessoa("samu_gamer_mutante", "SAMU_GAMER", mutantes.samu_cachorro, (-16, -46, 249, 398), (226, 40, 44)),
-    Pessoa("rafa_pro_rei_mutante", "RAFA_PRO_REI", mutantes.rafa_gato, (-16, -46, 249, 398), (224, 36, 196)),
-    Pessoa("lcjunior2_mutante", "LCJUNIOR2", mutantes.lc_urso, (-16, -46, 249, 398), (36, 168, 58)),
-    Pessoa("leo_mutante", "LÉO", mutantes.leo_galo, (-16, -46, 249, 398), (14, 128, 140)),
+    Pessoa("danicraft2000_mutante", "DANICRAFT2000", mutantes.dani, (11, 18, 247, 382), (122, 44, 224)),
+    Pessoa("samu_gamer_mutante", "SAMU_GAMER", mutantes.samu, (14, 17, 247, 382), (226, 40, 44)),
+    Pessoa("rafa_pro_rei_mutante", "RAFA_PRO_REI", mutantes.rafa, (-9, -1, 247, 382), (224, 36, 196)),
+    Pessoa("lcjunior2_mutante", "LCJUNIOR2", mutantes.lc, (16, 5, 247, 382), (36, 168, 58)),
+    Pessoa("leo_mutante", "LÉO", mutantes.leo, (16, -3, 247, 382), (14, 128, 140)),
     # família e adultos
     Pessoa("pai_de_danicraft2000", "PAI", adultos.pai, (223, 43, 538, 711), (34, 120, 74), 1.2),
     Pessoa("mae_de_danicraft2000", "MÃE", adultos.mae, (717, 35, 1173, 721), (226, 20, 140), 1.4),

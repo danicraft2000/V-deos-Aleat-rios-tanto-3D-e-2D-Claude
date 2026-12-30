@@ -199,8 +199,9 @@ class Tela:
         xy = np.ascontiguousarray(np.concatenate(ls), np.float64)
         return Mascara(_lib.masc_poligono(xy.ctypes.data, tam, len(ls), regra, self.W, self.H))
 
-    def m_traco(self, cam, w, afina=None, fechado=False, vivo=0.0, perfil=None):
+    def m_traco(self, cam, w, afina=None, fechado=False, vivo=0.0, perfil=None, ponta=None):
         """Linha de pincel. afina=(a, b): espessura relativa no começo e no fim.
+        ponta: comprimento da parte afinada (sem isso, é um terço da linha de cada lado).
         vivo > 0 engrossa o lado da sombra e afina o lado da luz.
         perfil=(w0, w1): espessura que vai mudando de uma ponta até a outra."""
         k = self.k
@@ -233,7 +234,7 @@ class Tela:
                         r = r * (1 + vivo * peso)
                 if afina:
                     u = ac / max(ac[-1], 1e-9)
-                    lim = 0.34
+                    lim = 0.34 if ponta is None else min(0.5, ponta * k / max(ac[-1], 1e-9))
                     a, b = afina
                     ini = np.clip(u / lim, 0, 1)
                     fim = np.clip((1 - u) / lim, 0, 1)
@@ -324,9 +325,9 @@ class Tela:
         with self.peca(cam, c, **kw):
             pass
 
-    def traco(self, cam, w=None, c=None, afina=(0.35, 0.35), opac=1.0, modo="normal", fechado=False, vivo=0.0):
+    def traco(self, cam, w=None, c=None, afina=(0.35, 0.35), opac=1.0, modo="normal", fechado=False, vivo=0.0, ponta=None):
         """Linha solta de pincel, com as pontas afinadas."""
-        m = self.m_traco(cam, w or self.linha, afina, fechado, vivo)
+        m = self.m_traco(cam, w or self.linha, afina, fechado, vivo, ponta=ponta)
         self.pintar(m, c or self.cor_linha, opac, modo)
 
     def mancha(self, cam, c, opac=1.0, macio=0.0, modo="normal", grad=None, regra=0):

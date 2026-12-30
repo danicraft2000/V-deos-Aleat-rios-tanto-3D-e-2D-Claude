@@ -11,11 +11,12 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from PIL import Image, ImageDraw, ImageFont
 
-from estudio import fichas
+from estudio import fichas, modelos
 from estudio.elenco import ELENCO
 from estudio.motor import RAIZ
 
 IMAGENS = RAIZ / "imagens"
+TAMANHOS = "tamanhos-do-elenco"
 
 
 def personagem(nome, grande):
@@ -49,6 +50,8 @@ def fazer(tarefa):
         img = personagem(nome, grande)
     elif pasta == "fichas":
         img = fichas.ficha(nome, larg) if nome in fichas.FICHAS else fichas.cenario(nome, letreiro=True, largura=larg)
+    elif pasta == "model-sheets":
+        img = modelos.folha_tamanhos(3840 if grande else 2560) if nome == TAMANHOS else modelos.folha_modelo(nome, 3840 if grande else 2560)
     elif pasta == "cenarios":
         img = fichas.cenario(nome, largura=larg)
     elif pasta == "cenas-de-teste":
@@ -66,6 +69,7 @@ def main():
     pedidos = [a for a in sys.argv[1:] if not a.startswith("--")]
     grande = "--4k" in sys.argv
     lista = [("personagens", n) for n in ELENCO]
+    lista += [("model-sheets", n) for n in (*modelos.MODELOS, TAMANHOS)]
     lista += [("fichas", n) for n in (*fichas.FICHAS, *fichas.LETREIROS)]
     lista += [("cenarios", n) for n in fichas.LETREIROS]
     lista += [("cenas-de-teste", n) for n in fichas.CENAS]

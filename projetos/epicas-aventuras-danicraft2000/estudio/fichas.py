@@ -24,7 +24,7 @@ FICHAS = {
 # quem está sozinho na ficha pode ganhar uma plaquinha dizendo o que ele é
 PAPEL = {"chalao": "EMPRESÁRIO E DONO DO HOTEL"}
 # espaço entre um e outro (o normal é 150 quando são dois)
-VAO = {"herois-normais": 8, "herois-mutantes": -14}
+VAO = {"herois-normais": 8, "herois-mutantes": 10}
 
 
 def largura_texto(txt, tam):
@@ -63,7 +63,7 @@ def etiqueta(t, txt, cx, cy, c, tam=22):
     t.pintar(t.m_texto(txt, cx, cy + tam * 0.02, tam), (255, 255, 255))
 
 
-def _por(t, p, cx, chao, f, sombra=1.0):
+def por(t, p, cx, chao, f, sombra=1.0):
     """Coloca a pessoa de pé: meio da caixa em cx, sola do pé em chao, tamanho f.
     Devolve onde ficou o meio dos pés (para a etiqueta com o nome)."""
     margem = 6.0
@@ -94,7 +94,7 @@ def ficha(chave, largura=1920, reforco=2):
     chao = 622
     for p in pessoas:
         cx = x + p.larg * f / 2
-        pes = _por(t, p, cx, chao, f)
+        pes = por(t, p, cx, chao, f)
         if n > 1:
             etiqueta(t, p.nome, pes, 667, p.cor, 22 if n > 2 else 25)
         elif chave in PAPEL:
@@ -126,7 +126,7 @@ def cenario(nome, gente=(), letreiro=False, largura=1920, reforco=2):
     getattr(cenarios, nome)(t)
     t.cor_linha = LINHA
     for arquivo, cx, chao, f in gente:
-        _por(t, ELENCO[arquivo], cx, chao, f, sombra=1.3)
+        por(t, ELENCO[arquivo], cx, chao, f, sombra=1.3)
     if letreiro:
         cenarios.titulo(t, *LETREIROS[nome])
     m = round(folga * esc)
