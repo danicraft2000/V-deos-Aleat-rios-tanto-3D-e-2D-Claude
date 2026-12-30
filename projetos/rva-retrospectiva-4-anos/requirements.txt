@@ -1,0 +1,10 @@
+bpy
+moderngl
+numpy
+scipy
+opencv-python-headless
+pillow
+librosa
+soundfile
+gdown
+yt-dlp

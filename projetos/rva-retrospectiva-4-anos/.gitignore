@@ -1,0 +1,14 @@
+# material de arquivo e listas com ids do Drive: só na sua máquina
+fontes/drive/
+fontes/drive_lista.json
+fontes/catalogo_drive.json
+fontes/thumbs/
+cache/
+saida/
+__pycache__/
+trilha/master.wav
+trilha/trilha.flac
+trilha/faixas/
+entrega/*.mp4
+entrega/*.mov
+entrega/*.png
