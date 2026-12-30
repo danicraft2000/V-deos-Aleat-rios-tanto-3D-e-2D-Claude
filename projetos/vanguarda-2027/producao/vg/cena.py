@@ -400,7 +400,9 @@ class Cena:
         s.render.use_motion_blur = mb
         s.render.motion_blur_shutter = obt
         s.render.motion_blur_position = "START"            # obturador abre no quadro: cortes secos ficam limpos
-        s.render.use_persistent_data = True
+        # Não ligar: com "Persistent Data" + motion blur o Cycles 5.3 perde uma letra inteira por um quadro sempre que
+        # uma peça para ou volta a se mexer (medido: 9 de 53 quadros com defeito no Esporte; desligado, nenhum).
+        s.render.use_persistent_data = False
         s.render.film_transparent = False
         c.samples = p["spp"]
         c.use_adaptive_sampling = True
