@@ -1,9 +1,11 @@
 """11 · VANGUARDA INVERNO — "Geada"
 
-Macrofotografia de laboratório: a geada cresce em frentes dendríticas sobre o alumínio, no ritmo
-dos graves da trilha, em três macros de corte seco. A câmera recua por dentro do hexágono de um cristal de neve (cada cristal é
-gerado por regra de ramificação a 60°, nenhum igual ao outro). O V e o nome são blocos de gelo
-turquesa, com índice de refração do gelo (1,31) e absorção por espessura.
+Macrofotografia de laboratório: a geada cresce em frentes dendríticas sobre o alumínio, no ritmo dos
+graves da trilha, em três macros de corte seco. A câmera recua por dentro do hexágono de um cristal de
+neve (cada cristal é gerado por regra de ramificação a 60°, nenhum igual ao outro). O V e o nome são
+blocos de gelo turquesa, com índice de refração do gelo (1,31) e absorção por espessura. Na assinatura o
+gelo estala com a trilha e as trincas acendem por dentro, como no fenômeno real da fratoluminescência; a
+pancada final solta a geada das letras em pó que cintila.
 """
 import math
 
@@ -19,7 +21,8 @@ from vg.cena import Cena
 
 DUR = 7.25
 AUDIO = (86.55, 7.21)
-STORY = [.35, 1.2, 2.1, 2.9, 3.6, 4.5, 5.2, 5.9, 6.6]
+STORY = [.35, 1.2, 2.1, 2.9, 3.6, 4.5, 5.2, 5.9, 6.4]
+ESTALOS = ((4.92, .75), (5.14, .45), (5.63, .70), (6.31, 1.0), (6.55, .85))      # acentos da trilha em que o gelo trinca (s, força)
 
 
 def cristal(semente, esp=.022):
@@ -130,7 +133,14 @@ def gelo_macico(nome, cor=(.55, .93, .95), abs_=(.10, .72, .78), dens=1.7, brilh
     nt.poe(p, "Normal", nt.no("ShaderNodeBump", {"Strength": .45, "Distance": .06, "Height": h}).outputs[0])
     nt.poe(p, "Roughness", nt.faixa(n1, .40, .65, .02, .24))
     nt.poe(p, "Emission Color", (.01, .42, .62))
-    nt.poe(p, "Emission Strength", nt.conta("ADD", brilho, nt.conta("MULTIPLY", nt.faixa(tr, 0, .035, 1, 0), .45)))
+    # o estalo: a luz nasce num ponto e corre pelas trincas ('frente' é o raio já percorrido, 'estalo' a força)
+    luz_, frente = nt.no("ShaderNodeValue"), nt.no("ShaderNodeValue")
+    luz_.name, frente.name = "estalo", "frente"
+    luz_.outputs[0].default_value = 0.0
+    onda = nt.faixa(nt.conta("SUBTRACT", frente.outputs[0], nt.vet("DISTANCE", P, (.10, -.1, -.30))), 0, .16, 0, 1, "SMOOTHSTEP")
+    fenda = nt.conta("ADD", nt.conta("MULTIPLY", nt.faixa(tr, 0, .026, 1, 0), 3.6), nt.conta("MULTIPLY", nt.faixa(tr, 0, .16, 1, 0), .12))
+    fixo = nt.conta("ADD", brilho, nt.conta("MULTIPLY", nt.faixa(tr, 0, .035, 1, 0), .45))
+    nt.poe(p, "Emission Strength", nt.conta("ADD", fixo, nt.conta("MULTIPLY", nt.conta("MULTIPLY", fenda, onda), luz_.outputs[0])))
     m.cycles.emission_sampling = "NONE"
     return m
 
@@ -155,6 +165,13 @@ def monta():
     for m in (met, bis):
         nd = m.node_tree.nodes["cresce"]
         A.anima(m.node_tree, nd.outputs[0].path_from_id("default_value"), cresce, DUR)
+    # o gelo estala nos acentos: trincas acesas por dentro e um sopro de luz turquesa nas letras vizinhas
+    estalo = lambda t: sum(q * A.queda(t - h, .20) for h, q in ESTALOS)
+    frente = lambda t: 6.0 * max([t - h for h, _ in ESTALOS if t >= h] or [0], key=lambda x: -x)
+    for m in (gelo, gelo_n):
+        for no_, f_ in (("estalo", estalo), ("frente", frente)):
+            A.anima(m.node_tree, m.node_tree.nodes[no_].outputs[0].path_from_id("default_value"), f_, DUR)
+    A.anima(cont.data, "energy", lambda t: 20 + 9 * estalo(t), DUR)
     corre = c.area("Vela", (-4, -2.6, 1.6), (0, 0, 0), (.35, .35), 55, (.9, .96, 1))
     A.anima(corre, "location", lambda t: (3.4 * math.sin(t * 1.15 - 1.2), -2.4, 1.9 * math.cos(t * .9)), DUR)
 
@@ -207,10 +224,39 @@ def monta():
     g = geo.GN("GN Neve")
     t = g.tempo
     _, nv = g.ruido(g.posicao(), .35, 1.0, w=g.conta("MULTIPLY", t, .35))
-    raj = g.conta("ADD", g.conta("MULTIPLY", g.faixa(t, 5.0, 5.75), 1.9), g.conta("MULTIPLY", g.faixa(t, 6.45, 7.25), 1.1))      # rajadas nos toques de 5,13 e 6,55 s
+    raj = g.conta("ADD", g.conta("MULTIPLY", g.faixa(t, 5.0, 5.75), 1.9), g.conta("MULTIPLY", g.faixa(t, 6.31, 7.25), 1.5))      # rajadas nos toques de 5,13 e 6,31 s
     dsl = g.vet("ADD", g.vet("ADD", g.vet("SCALE", (.10, .16, -.52), esc=t), g.vet("SCALE", (1.0, .12, .16), esc=raj)), g.vet("SCALE", g.vet("SUBTRACT", nv, (.5, .5, .5)), esc=1.1))
     rot = g.vet("ADD", g.atr("ini", "FLOAT_VECTOR"), g.vet("SCALE", g.atr("vv", "FLOAT_VECTOR"), esc=g.conta("MULTIPLY", t, .9)))
     g.fim(g.instancia(g.move(g.ent, desl=dsl), g.colecao(col), escala=g.atr("tm"), rot=g.rotor(rot), escolhe=g.atr("qual")), pts)
+    # a pancada de 6,31 s solta a geada das letras: lâminas finas que cintilam ao girar e caem devagar
+    bpy.context.view_layer.update()
+    r = np.random.default_rng(23)
+    P, V = [], []
+    for k, o in b.o.items():
+        mw = np.array(o.matrix_world)
+        co = np.array([q.co[:] for q in o.data.vertices])
+        ar = np.array([q.vertices[:] for q in o.data.edges])
+        a_, z_ = co[ar[:, 0]], co[ar[:, 1]]
+        peso = np.linalg.norm(z_ - a_, axis=1) * (np.maximum(a_[:, 1], z_[:, 1]) < co[:, 1].min() + .08)      # só as quinas da frente
+        q, u = r.choice(len(ar), 170, p=peso / peso.sum()), r.random((170, 1))
+        x = (a_[q] * (1 - u) + z_[q] * u) @ mw[:3, :3].T
+        d = x * (1, 0, 1)
+        d /= np.linalg.norm(d, axis=1)[:, None] + 1e-6
+        P.append(x + mw[:3, 3])
+        V.append(d * r.uniform(.25, 1.7, (170, 1)) + np.c_[r.normal(0, .25, 170), -r.uniform(.3, 2.2, 170), r.uniform(0, .7, 170)])
+    n = len(P) * 170
+    pts = geo.nuvem_pontos(c, "Pó de geada", np.vstack(P), dict(v=np.vstack(V), tm=.0125 * r.uniform(.45, 1.7, n), atr=r.uniform(0, .05, n), vida=r.uniform(.5, 1.5, n),
+                                                              ini=r.uniform(-math.pi, math.pi, (n, 3)), vv=r.uniform(-7, 7, (n, 3))), col="Efeitos")
+    grao = geo.peca(c, "Lâmina de geada", [(math.cos(i * math.pi / 3), 0, math.sin(i * math.pi / 3)) for i in range(6)], [tuple(range(6))], mc)
+    g = geo.GN("GN Pó de geada")
+    t = g.conta("SUBTRACT", g.conta("SUBTRACT", g.tempo, 6.31), g.atr("atr"))
+    x = g.conta("DIVIDE", t, g.atr("vida"))
+    vivo = g.conta("MULTIPLY", g.conta("GREATER_THAN", t, 0.0), g.conta("LESS_THAN", x, 1.0))
+    freio = g.conta("DIVIDE", g.conta("SUBTRACT", 1.0, g.conta("EXPONENT", g.conta("MULTIPLY", t, -3.2))), 3.2)
+    dsl = g.vet("ADD", g.vet("SCALE", g.atr("v", "FLOAT_VECTOR"), esc=freio), g.xyz(g.conta("MULTIPLY", t, .22), 0, g.conta("MULTIPLY", g.conta("MULTIPLY", t, t), -.38)))
+    rot = g.vet("ADD", g.atr("ini", "FLOAT_VECTOR"), g.vet("SCALE", g.atr("vv", "FLOAT_VECTOR"), esc=t))
+    tam = g.conta("MULTIPLY", g.conta("MULTIPLY", vivo, g.atr("tm")), g.conta("SUBTRACT", 1.0, g.conta("MULTIPLY", x, x)))
+    g.fim(g.instancia(g.move(g.ent, desl=dsl), g.objeto(grao), escala=tam, rot=g.rotor(rot)), pts)
     # o cristal-portal: a câmera passa pelo hexágono central
     vs, fs = cristal(77)
     portal = c.malha("Cristal portal", vs, fs, mc, suave=False, col="Efeitos")
