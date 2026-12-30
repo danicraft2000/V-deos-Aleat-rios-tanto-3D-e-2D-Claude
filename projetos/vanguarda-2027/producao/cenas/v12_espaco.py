@@ -122,15 +122,12 @@ def monta():
     c = Cena("12_espaco", "Espaço Vanguarda", DUR, exposicao=.05)
     c.pos.update(bloom=.36, limiar=1.5, tam=.70, vinheta=.30, dispersao=.006)
     c.mundo("studio_small_01", .05, rot=1.0)
+    c.anima_mundo(forca=lambda t: .05 * (1 - A.suave(A.faixa(t, 3.90, 4.10)) * (t < CORTE)))      # no apagão até a luz ambiente some: preto de verdade
     pivo = c.vazio("Pivo do monolito")
     b = Bloco(c, "espaco", None, prof=.42, mats_semente=None, mats_nome=None, prof_nome=.26, avanco=2.0, pai=pivo)
     A_, B_ = [(0, True), (CORTE, False)], [(0, False), (CORTE, True)]
 
-    pedra = M.fosco("pedra_preta", (.0022, .0024, .0030), .62, .16)
-    nt = M.NT(pedra.node_tree)
-    q = nt.no("ShaderNodeTexNoise", {"Vector": M._coord(nt), "Scale": 1.3, "Detail": 9, "Roughness": .66}).outputs[0]
-    poro = nt.no("ShaderNodeTexNoise", {"Vector": M._coord(nt), "Scale": 34, "Detail": 3}).outputs[0]
-    nt.poe(M.bsdf(pedra), "Normal", nt.no("ShaderNodeBump", {"Strength": .18, "Distance": .02, "Height": nt.conta("ADD", q, nt.conta("MULTIPLY", poro, .35))}).outputs[0])
+    pedra = M.fosco("pedra_preta", (0, 0, 0), 1.0, 0.0)          # preto absoluto, sem brilho: nem rasante a porta aparece como fundo cinza
     corte = M.fosco("corte", (.42, .52, .60), .42, .5)
     furos = recortes(b)
     par = placa(c, "Parede", furos, 34, 22, 0, ESPES, pedra, corte)
