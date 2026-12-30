@@ -1,8 +1,9 @@
 """08 · VANGUARDA COMUNIDADE — "Revoada"
 
-Uma comunidade é muita gente voando junta. 2.600 letrinhas de metal se comportam como um bando
-de estorninhos no preto, riscados pela luz do entardecer; a câmera voa no meio delas. O bando pousa grão por grão e forma as
-letras grandes; na batida final o mosaico se funde em metal maciço. As douradas viram o D e o nome.
+Uma comunidade é muita gente voando junta. 2.600 letrinhas de metal se comportam como um bando de
+estorninhos no preto, riscadas pela luz do entardecer. O bando aparece inteiro, cresce, envolve a câmera
+e escapa; faz a curva lá longe, volta e pousa grão por grão, formando as letras grandes. Na batida final
+o mosaico se funde em metal maciço, e as douradas viram o D e o nome.
 """
 import math
 
@@ -18,6 +19,7 @@ from vg.cena import Cena
 
 DUR = 8.7
 AUDIO = (54.22, 8.68)
+OBTURADOR = .30                                          # curto: cada letrinha do bando fica legível no meio do voo
 STORY = [.6, 1.6, 2.6, 3.6, 4.5, 5.4, 6.3, 7.0, 8.2]
 
 
@@ -40,7 +42,7 @@ def graos(ch, peso, h, passo, camadas, prof):
 
 def monta():
     c = Cena("08_comunidade", "Vanguarda Comunidade", DUR, exposicao=.1)
-    c.pos.update(bloom=.38, limiar=1.3, tam=.62, vinheta=.32)
+    c.pos.update(bloom=.30, limiar=1.35, tam=.58, vinheta=.32)
     c.mundo("venice_sunset", .35, rot=math.radians(-110))
     c.anima_mundo(forca=lambda t: .34 - .16 * (1 - A.suave(A.faixa(t, 4.2, 6.4))))
     # o entardecer existe só como luz: brasa por baixo, azul por cima, preto atrás
@@ -131,6 +133,12 @@ def monta():
     giro = g.vet("SCALE", g.vet("MULTIPLY", g.vet("ADD", g.vet("SCALE", g.atr("vv", "FLOAT_VECTOR"), esc=4.0), g.vet("SCALE", g.atr("vv", "FLOAT_VECTOR"), esc=g.conta("MULTIPLY", t, 5.0))), (1, 1, 1)), esc=solto)
     giro = g.vet("ADD", giro, g.xyz(0, -math.radians(b.P["giro"]), 0))
     esc = g.conta("MULTIPLY", g.atr("tam"), g.conta("MULTIPLY", g.conta("SUBTRACT", 1.0, fd), g.conta("GREATER_THAN", s_, .002)))
+    esc = g.conta("MULTIPLY", esc, g.conta("ADD", 1.0, g.conta("MULTIPLY", solto, .60)))                     # no ar as letrinhas são maiores: dá para ler cada uma
+    olho = g.no("GeometryNodeObjectInfo", transform_space="ORIGINAL")
+    dist = g.no("ShaderNodeVectorMath", operation="DISTANCE")
+    g.poe(dist, 0, p)
+    g.poe(dist, 1, olho.outputs["Location"])
+    esc = g.conta("MULTIPLY", esc, g.faixa(dist.outputs["Value"], 1.5, 2.7, 0, 1, "SMOOTHSTEP"))             # nada encosta na lente: borrão colorido viraria fundo
     ge = g.move(g.ent, pos=p)
     qual = g.no("ShaderNodeMath", operation="FLOOR")
     g.poe(qual, 0, g.conta("MULTIPLY", g.atr("rnd"), 6.999))
@@ -155,14 +163,15 @@ def monta():
     A.anima(ln.data, "energy", lambda t: 110 * A.suave(A.faixa(t, 6.8, 7.5)), DUR)
     c.so_ilumina([ln], [*b.nome.values(), b.o["D"]], "Nome")
     lo = c.area("Clarao", (.8, -3.5, -1.0), (.8, 0, -1.0), (2.2, 1.4), 300, (1, .85, .55))
-    A.anima(lo.data, "energy", lambda t: 300 * (A.queda(t - 6.84, .22) if t >= 6.84 else 0) + 160 * (A.queda(t - 7.27, .2) if t >= 7.27 else 0), DUR)
+    A.anima(lo.data, "energy", lambda t: 130 * (A.queda(t - 6.84, .22) if t >= 6.84 else 0) + 90 * (A.queda(t - 7.27, .2) if t >= 7.27 else 0), DUR)
 
     # ------------------------------------------------ câmera: voa dentro do bando
-    c.camera(24, f=.13)
-    kp = [(0, (-6.8, -3.4, 1.0)), (1.2, (-.6, -8.0, .4)), (2.2, (4.2, -7.2, -2.2)), (3.2, (3.6, -5.6, -1.6)), (4.3, (-2.8, -5.6, -1.9)), (5.4, (-3.0, -7.0, .4)), (6.9, (.1, -9.6, .2)), (8.7, (0, -8.95, 0))]
-    ka = [(0, (-9.0, 1.2, 2.0)), (1.2, (-1.6, -3.0, 1.0)), (2.2, (3.4, -2.0, -.4)), (3.2, (1.4, 1.0, .8)), (4.3, (-.6, 0, .4)), (5.4, (.1, 0, 0)), (6.9, (0, 0, 0)), (8.7, (0, 0, 0))]
+    olho.inputs["Object"].default_value = c.camera(24, f=.26)
+    # o bando aparece inteiro, cresce e envolve a câmera (1,3 s), escapa, faz a curva lá longe e volta para pousar
+    kp = [(0, (-4.6, -6.8, 1.5)), (.6, (-2.7, -7.9, 1.0)), (1.2, (-.6, -8.0, .4)), (2.2, (4.2, -7.2, -2.2)), (3.2, (3.0, -6.0, -1.6)), (4.3, (-2.2, -6.5, -1.7)), (5.4, (-2.6, -7.2, .4)), (6.9, (.1, -9.6, .2)), (8.7, (0, -8.95, 0))]
+    ka = [(0, (-8.0, -.2, 1.9)), (.6, (-4.8, -2.6, 1.3)), (1.2, (-1.0, -4.0, .5)), (2.2, (4.2, -2.0, -.5)), (3.2, (1.9, 2.0, 1.2)), (4.3, (-1.7, 0, .5)), (5.4, (-.2, 0, .1)), (6.9, (0, 0, 0)), (8.7, (0, 0, 0))]
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka), lambda t: A.trilha(t, [(0, -16), (2.2, 12), (4.3, -10), (6.6, 0)]),
                    foco=lambda t: A.spline(t, ka), lente=lambda t: A.trilha(t, [(0, 22), (4, 24), (6.9, 42), (8.7, 43)]),
-                   fstop=lambda t: A.trilha(t, [(0, .10), (4.5, .12), (6.8, .6)]), treme=.03)
+                   fstop=lambda t: A.trilha(t, [(0, .30), (1.5, .38), (3.2, .30), (4.6, .28), (6.8, .6)]), treme=.03)
     c.recentra(5.4, 6.9, dx=-.02, dy=-.03)
     return c
