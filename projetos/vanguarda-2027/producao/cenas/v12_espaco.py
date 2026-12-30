@@ -81,7 +81,7 @@ def placa(c, nome, furos, larg, alt, y0, y1, mat, mat_borda):
     return o
 
 
-def feixes(c, nome, furos, y0, compr, foco, cor, forca):
+def feixes(c, nome, furos, y0, compr, foco, cor, forca, queda=4.4):
     """Volume de luz com a forma exata da letra: paredes extrudadas a partir do ponto de luz, aditivas."""
     vs, fs, ax = [], [], []
     nz = 10
@@ -101,7 +101,7 @@ def feixes(c, nome, furos, y0, compr, foco, cor, forca):
         k += n * (nz + 1)
     m, nt, out = M.novo("mat_" + nome)
     x = nt.atrib("ao_longo").outputs["Fac"]
-    f = nt.conta("POWER", nt.conta("SUBTRACT", 1.0, x), 3.0)
+    f = nt.conta("POWER", nt.conta("SUBTRACT", 1.0, x), queda)      # some antes da borda: em volta é só preto
     pr = nt.no("ShaderNodeTexNoise", {"Vector": nt.no("ShaderNodeTexCoord").outputs["Object"], "Scale": .8, "Detail": 3}).outputs[0]
     e = nt.no("ShaderNodeEmission", {"Color": cor, "Strength": nt.conta("MULTIPLY", nt.conta("MULTIPLY", f, nt.faixa(pr, .3, .7, .55, 1.2)), forca)})
     tr = nt.no("ShaderNodeBsdfTransparent")
@@ -162,10 +162,10 @@ def monta():
         nu.visible_shadow = False
     grupos = (("Feixes ciano", [f for f in furos if f[0] not in anil], (.10, .62, .95)), ("Feixes anil", [f for f in furos if f[0] in anil], (.13, .11, 1.0)))
     for nome_, fu, cor in grupos:
-        fx = feixes(c, nome_, fu, -.01, 7.0, (-1.0, 9.5, 2.0), cor, .115)
+        fx = feixes(c, nome_, fu, -.01, 7.0, (-1.0, 9.5, 2.0), cor, .125)
         c.forca_painel(fx, lambda t: A.suave(A.faixa(t, .3, 1.3)) * nivel(t) / 1.6 * (1 - .985 * A.suave(A.faixa(t, 2.30, 3.25))) if t < CORTE else .30 * A.suave(A.faixa(t, 6.7, 7.8)) * (1 - A.suave(A.faixa(t, 8.9, 10.2))))      # recolhem: a assinatura fica no preto
         fx.parent = pivo
-        ft = feixes(c, nome_ + " (verso)", [(k, f) for k, f in fu], ESPES + .01, -5.0, (.8, ESPES - 9.5, -1.4), cor, .20)
+        ft = feixes(c, nome_ + " (verso)", [(k, f) for k, f in fu], ESPES + .01, -5.0, (.8, ESPES - 9.5, -1.4), cor, .20, queda=7.5)
         c.forca_painel(ft, lambda t: 0.0 if t < CORTE else .9 * (1 - A.suave(A.faixa(t, 4.75, 5.35))))
         ft.parent = pivo
     # frente: penumbra; no segundo ato um refletor rasante modela a pedra e os cheios

@@ -20,6 +20,7 @@ from vg.cena import Cena
 DUR = 7.9
 AUDIO = (46.31, 7.91)
 STORY = [.30, .95, 1.60, 2.30, 2.95, 3.60, 4.60, 5.5, 7.0]
+CARIMBO = (4.19, 4.38)                                  # "entregue": tranco em VANGUARDA, depois em SERVIÇO
 B = .375
 
 
@@ -110,7 +111,7 @@ def monta():
 
         def loc(t, base=base, u=u, w=w, t0=t0):
             e = cam(t, t0, 11.0) - .10 * A.pulso(t - t0, 4.2, .24)
-            return (base.x - u * e, base.y, base.z - w * e)
+            return (base.x - u * e, base.y + .10 * A.pulso(t - CARIMBO[0], 4.2, .20), base.z - w * e)
         A.anima(o, "location", loc, DUR)
         # a seta atravessa o encaixe e segue viagem sem a carga
         A.anima(s, "location", lambda t, base=base, u=u, w=w, t0=t0, yy=yy: (
@@ -126,7 +127,7 @@ def monta():
             o = b.nome[k]
             base = b.base["n_" + k].copy()
             A.anima(o, "location", lambda t, base=base, t0=t0, sg=sg, i=i: (
-                base.x + sg * (10 * (1 - A.sai(A.faixa(t, t0 - .62 + i * .03, t0 + i * .045), 2.8)) - .09 * A.pulso(t - t0 - i * .045, 4.5, .22)), base.y, base.z), DUR)
+                base.x + sg * (10 * (1 - A.sai(A.faixa(t, t0 - .62 + i * .03, t0 + i * .045), 2.8)) - .09 * A.pulso(t - t0 - i * .045, 4.5, .22)), base.y - .20 * A.pulso(t - CARIMBO[1] - i * .02, 3.6, .20), base.z), DUR)
             A.visivel(o, [(0, False), (t0 - .60, True)])
 
     # ------------------------------------------------ tráfego permanente (sempre na grade de 0,375 s)
@@ -158,9 +159,10 @@ def monta():
 
     # luz vermelha que acompanha o V chegando
     lv = c.area("Entrega especial", (0, -2.4, 1.4), tuple(b.mundo("V")), (.6, .6), 80, (1, .3, .12))
-    A.anima(lv.data, "energy", lambda t: 80 * (A.queda(t - 3.07, .5) if t >= 3.07 else 0) + 30 * A.suave(A.faixa(t, 3.0, 3.3)), DUR)
+    A.anima(lv.data, "energy", lambda t: 80 * sum(A.queda(t - h, .5 if h < 4 else .25) for h in (3.07, *CARIMBO) if t >= h) + 30 * A.suave(A.faixa(t, 3.0, 3.3)), DUR)
     L[1].data.energy *= .45
     va = luz.varre(c, 6.45, 7.45, de=(-6, -4.4, 1.4), ate=(6, -4.4, -.4), forca=95, cor=(.85, .95, 1))      # última passada de luz
+    luz.acende(c, L, lambda t: 1 + sum(k * A.queda(t - h, .16) for k, h in zip((.9, 1.3), CARIMBO) if t >= h))
     c.so_ilumina([*L, va], list(b.todas().values()), "Letras")
     c.so_ilumina([lv], [b.o["V"]], "SoV")
 
