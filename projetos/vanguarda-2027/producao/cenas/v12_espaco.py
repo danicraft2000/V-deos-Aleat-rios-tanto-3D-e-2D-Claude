@@ -174,16 +174,19 @@ def monta():
         ft.parent = pivo
     # frente: penumbra; no segundo ato um refletor rasante modela a pedra e os cheios
     fr = c.area("Penumbra", (5, -14, 6), (0, 0, 0), (9, 7), 700, (.30, .55, 1))
-    A.anima(fr.data, "energy", lambda t: 160 if t < CORTE else 160 + 700 * A.suave(A.faixa(t, 5.2, 7.4)), DUR)
+    A.anima(fr.data, "energy", lambda t: 160 if t < CORTE else 160 + 90 * A.suave(A.faixa(t, 5.2, 7.4)), DUR)
     ch = c.area("Rasante", (-9, -4.6, 5.5), (0, 0, 0), (1.2, 4), 1500, (.70, .90, 1))
     A.anima(ch.data, "energy", lambda t: 90 if t < CORTE else 200 + 620 * A.suave(A.faixa(t, 4.8, 6.9)), DUR)
     c.so_ilumina([fr, ch], list(b.todas().values()), "Cheios")
-    L = luz.degrade(c, .85, cores=((.92, .98, 1), (.60, .85, 1), (1, 1, 1)), centro=(0, -1.6, 0))
+    L = luz.degrade(c, 1.95, cores=((.92, .98, 1), (.60, .85, 1), (1, 1, 1)), centro=(0, -1.6, 0))
     luz.acende(c, L, lambda t: 0 if t < CORTE else A.suave(A.faixa(t, 5.8, 7.6)))
-    c.so_ilumina(L, list(b.todas().values()), "Letras")
+    # depois do último acento o brilho ainda corre duas vezes pelo metal, como a trilha que vai sumindo
+    fx = [luz.varre(c, 9.0, 10.25, de=(-6, -6.2, 2.6), ate=(6, -6.2, -1.2), forca=62, cor=(.86, .97, 1), tam=(.45, 4.5)),
+          luz.varre(c, 10.15, 11.5, de=(6, -6.4, -2.2), ate=(-6, -6.0, 2.0), forca=52, cor=(.80, .88, 1), tam=(.45, 4.5), giro=22)]
+    c.so_ilumina([*L, *fx], list(b.todas().values()), "Letras")
 
     # ------------------------------------------------ os cheios: alumínio anodizado ciano + A e nome em anil, de quina polida
-    def anod(nome, cor, luz_, k, rug, escova="x", metal=.85):
+    def anod(nome, cor, luz_, k, rug, escova="x", metal=.95):
         """Cada letra sai da luz ainda acesa (atributo 'luz' do objeto) e esfria em metal."""
         m = M.anodizado(nome, cor, rug=rug, escova=escova, filme_metal=metal)
         nt, p = M.NT(m.node_tree), M.bsdf(m)
@@ -200,6 +203,9 @@ def monta():
     for k, t0 in sai.items():
         o, base = b.o[k], b.base[k].copy()
         A.anima(o, "location", lambda t, base=base, t0=t0: (base.x, base.y + 2.2 + (-.21 - 1.55 - 2.2) * A.sai(A.faixa(t, t0 - .45, t0 + .45), 2.6) + .10 * A.pulso(t - t0 - .3, 2.4, .25), base.z), DUR)
+        # fora do negativo, cada peça se acomoda num ângulo próprio (até 1,5°): cada uma reflete um pedaço do estúdio
+        ax, az = (math.radians(1.5 * math.sin(7.3 * t0 + f_)) for f_ in (0, 2.1))
+        A.anima(o, "rotation_euler", lambda t, t0=t0, ax=ax, az=az: tuple(q * A.suave(A.faixa(t, t0 + .1, t0 + .9)) for q in (ax, 0, az)), DUR)
         A.visivel(o, [(0, False), (t0 - .45, True)])
         o["luz"] = 0.0
         A.anima(o, '["luz"]', lambda t, t0=t0, k=k: (.06 if k == "A" else 0) + .85 * A.queda(t - t0 - .05, .42) if t > t0 + .05 else .85, DUR)
