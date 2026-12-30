@@ -53,7 +53,7 @@ Os arquivos de `blend/` abrem direto no Blender, com letras, luzes, câmera e an
 | `producao/render.py` | Renderiza qualquer cena, quadro ou trecho |
 | `producao/montar.py` | Junta quadros e som em MP4 |
 | `producao/baixar_recursos.py` | Baixa HDRIs e texturas livres (opção 4 do menu) |
-| `producao/gera_malhas.py`, `gera_texturas.py` | Simulações já calculadas (líquido do Mix, geada do Inverno) |
+| `producao/gera_malhas.py`, `gera_texturas.py` | Simulações e texturas próprias, já calculadas (líquido do Mix, geada do Inverno, desgaste dos metais) |
 | `storyboards/`, `previas/`, `blend/` | O que já foi renderizado e exportado |
 | `material/` | Suas fontes, trilhas e referência. Fica só na sua máquina |
 
