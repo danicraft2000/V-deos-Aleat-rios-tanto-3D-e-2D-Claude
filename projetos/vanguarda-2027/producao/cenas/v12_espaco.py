@@ -170,7 +170,7 @@ def monta():
         c.forca_painel(fx, lambda t: A.suave(A.faixa(t, .3, 1.3)) * nivel(t) / 1.6 * (1 - .985 * A.suave(A.faixa(t, 2.30, 3.25))) if t < CORTE else .30 * A.suave(A.faixa(t, 6.7, 7.8)) * (1 - A.suave(A.faixa(t, 8.9, 10.2))))      # recolhem: a assinatura fica no preto
         fx.parent = pivo
         ft = feixes(c, nome_ + " (verso)", [(k, f) for k, f in fu], ESPES + .01, -5.0, (.8, ESPES - 9.5, -1.4), cor, .20, queda=7.5)
-        c.forca_painel(ft, lambda t: 0.0 if t < CORTE else .55 * renasce(t) * (1 - A.suave(A.faixa(t, 4.75, 5.35))))
+        c.forca_painel(ft, lambda t: 0.0 if t < CORTE else .9 * A.suave(A.faixa(t, ACENDE + .06, ACENDE + .42)) * (1 - A.suave(A.faixa(t, 4.75, 5.35))))
         ft.parent = pivo
     # frente: penumbra; no segundo ato um refletor rasante modela a pedra e os cheios
     fr = c.area("Penumbra", (5, -14, 6), (0, 0, 0), (9, 7), 700, (.30, .55, 1))
