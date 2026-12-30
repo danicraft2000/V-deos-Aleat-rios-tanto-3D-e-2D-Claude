@@ -112,14 +112,16 @@ def monta():
         o = tubos.neon(c, f"Onda{j}", Ncx, plasma[(1, 2, 3, 0)[j % 4]], bulbo, raio=.013, seg=10)
         ini = mundo @ Vector((base.x, base.y - .22, base.z))
 
-        def anda(t, t0=t0):
-            return A.faixa(t, t0, t0 + .80)
+        vida = min(.80, 5.62 - t0)                             # a última onda se apaga no toque final, e a assinatura fica limpa
+
+        def anda(t, t0=t0, vida=vida):
+            return A.faixa(t, t0, t0 + vida)
         A.anima(o, "location", lambda t, a=anda, ini=ini: tuple(ini.lerp(Vector((kf.x, kf.y - .4, kf.z)), a(t) ** 1.55)), DUR)
         A.anima(o, "scale", lambda t, a=anda: (1 + 2.4 * a(t) ** 1.15,) * 3, DUR)
         A.anima(o, "rotation_euler", lambda t, a=anda, s=(1 if j < 4 else -1): (0, mundo.to_euler().y + s * math.radians(16) * a(t) ** 1.3, 0), DUR)
-        A.anima(o, '["liga"]', lambda t, a=anda: .60 * (1 - .45 * a(t)), DUR)
+        A.anima(o, '["liga"]', lambda t, a=anda: .60 * (1 - .45 * a(t)) * (1 - A.suave(A.faixa(a(t), .50, .82))), DUR)      # apaga antes de chegar à lente
         for q in (o, *o.children):
-            A.visivel(q, [(0, False), (t0, True), (t0 + .80, False)])
+            A.visivel(q, [(0, False), (t0, True), (t0 + (.84 if q is o else .58) * vida, False)])      # o vidro sai antes: apagado, viraria fumaça na frente do nome
 
     # a luz que o neon joga no metal
     def em(k, d):
