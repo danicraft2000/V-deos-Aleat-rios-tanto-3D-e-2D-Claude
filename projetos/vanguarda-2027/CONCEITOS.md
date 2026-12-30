@@ -103,7 +103,7 @@ Macrofotografia de laboratório: a geada cresce em frentes dendríticas sobre o 
 
 ![Storyboard da vinheta 12](storyboards/12_espaco.jpg)
 
-Arquitetura de luz: um monolito preto, invisível contra o preto, com o logotipo recortado de lado a lado. Primeiro existe só o VAZIO, buracos em forma de letra por onde vaza luz sólida, ciano e anil como em 2004; a câmera mergulha na luz por dentro do próprio A. No clarão, a parede vira uma porta giratória: começa de costas, com o logotipo espelhado, e completa meia-volta enquanto os CHEIOS deslizam para fora dos seus negativos. Ritmo de 1,25 s.
+Arquitetura de luz: um monolito preto, invisível contra o preto, com o logotipo recortado de lado a lado. Primeiro existe só o VAZIO, buracos em forma de letra por onde vaza luz sólida, ciano e anil como em 2004; a câmera mergulha na luz por dentro do próprio A. No clarão, a parede vira uma porta giratória: começa de costas, com o logotipo espelhado, e completa meia-volta enquanto os CHEIOS deslizam para fora dos seus negativos, ainda acesos, e esfriam em alumínio anodizado. Ritmo de 1,25 s.
 
 ## 13 Vanguarda Agenda: O mês inteiro
 

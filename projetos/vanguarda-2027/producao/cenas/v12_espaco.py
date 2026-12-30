@@ -4,7 +4,7 @@ Arquitetura de luz: um monolito preto, invisível contra o preto, com o logotipo
 lado. Primeiro existe só o VAZIO, buracos em forma de letra por onde vaza luz sólida, ciano e anil
 como em 2004; a câmera mergulha na luz por dentro do próprio A. No clarão, a parede vira uma porta
 giratória: começa de costas, com o logotipo espelhado, e completa meia-volta enquanto os CHEIOS
-deslizam para fora dos seus negativos. Ritmo de 1,25 s.
+deslizam para fora dos seus negativos, ainda acesos, e esfriam em alumínio anodizado. Ritmo de 1,25 s.
 """
 import math
 
@@ -178,40 +178,34 @@ def monta():
     luz.acende(c, L, lambda t: 0 if t < CORTE else A.suave(A.faixa(t, 5.8, 7.6)))
     c.so_ilumina(L, list(b.todas().values()), "Letras")
 
-    # ------------------------------------------------ os cheios: acrílico ciano de quina branca + A e nome em azul profundo
-    def acrilico(nome, cor, sss=.55, rug=.16):
-        m, nt, out = M.novo(nome)
-        p = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": cor, "Roughness": rug, "Subsurface Weight": sss, "Subsurface Scale": .16, "Subsurface Radius": (.35, .8, 1.0),
-                                               "Coat Weight": .8, "Coat Roughness": .03})
-        nt.t.links.new(p.outputs[0], out.inputs[0])
-        m["bsdf"] = p.name
+    # ------------------------------------------------ os cheios: alumínio anodizado ciano + A e nome em anil, de quina polida
+    def anod(nome, cor, luz_, k, rug, escova="x", metal=.85):
+        """Cada letra sai da luz ainda acesa (atributo 'luz' do objeto) e esfria em metal."""
+        m = M.anodizado(nome, cor, rug=rug, escova=escova, filme_metal=metal)
+        nt, p = M.NT(m.node_tree), M.bsdf(m)
+        p.inputs["Emission Color"].default_value = (*luz_, 1)
+        nt.poe(p, "Emission Strength", nt.conta("MULTIPLY", nt.atrib("luz", "OBJECT").outputs["Fac"], k))
+        m.cycles.emission_sampling = "NONE"
         return m
-    ciano, branco = acrilico("acrilico_ciano", (.02, .46, .62)), acrilico("quina_branca", (.80, .95, 1.0), .3, .10)
-    azul, azul_q = acrilico("acrilico_azul", (.006, .045, .85), .25, .10), acrilico("quina_azul", (.22, .50, 1.0), .2, .08)
-    p_ = M.bsdf(azul)
-    p_.inputs["Emission Color"].default_value, p_.inputs["Emission Strength"].default_value = (.004, .035, 1.0, 1), .42      # acrílico aceso por dentro: lê no preto
-    azul.cycles.emission_sampling = "NONE"
-    # os cheios saem de dentro da luz e a trazem nas arestas: o acrílico conduz e devolve pela quina
-    for mt, cor_q, f0 in ((branco, (.42, .90, 1.0), .45), (azul_q, (.16, .42, 1.0), .60)):
-        q_ = M.bsdf(mt)
-        q_.inputs["Emission Color"].default_value = (*cor_q, 1)
-        mt.cycles.emission_sampling = "NONE"
-        A.anima(mt.node_tree, q_.inputs["Emission Strength"].path_from_id("default_value"),
-                lambda t, f0=f0: f0 * (.35 + .65 * A.suave(A.faixa(t, 5.4, 7.2)) + .8 * A.queda(t - 8.96, .5) * (t >= 8.96)), DUR)
+    ciano = (anod("ciano_face", (.030, .56, .70), (.25, .88, 1.0), 1.5, .25), anod("ciano_quina", (.62, .96, 1.0), (.70, .97, 1.0), 2.6, .09), anod("ciano_lado", (.012, .26, .34), (.12, .70, .95), .8, .20, "z"))
+    anil_ = (anod("anil_face", (.035, .17, 1.0), (.10, .20, 1.0), 1.5, .23), anod("anil_quina", (.42, .64, 1.0), (.45, .60, 1.0), 2.6, .09), anod("anil_lado", (.010, .055, .60), (.08, .12, 1.0), .8, .20, "z"))
     for k, o in b.todas().items():
-        escuro = k == "A" or k.startswith("n_")
-        M.troca(o, (azul, azul_q, azul) if escuro else (ciano, branco, ciano))
+        M.troca(o, anil_ if k == "A" or k.startswith("n_") else ciano)
     # saem dos negativos enquanto a porta ainda gira: a paralaxe mostra a extrusão nascendo
     sai = {"N": 5.45, "R": 5.62, "G": 5.80, "A3": 5.98, "V": 6.15, "U": 6.33, "D": 6.58, "A2": 7.08, "A": 7.59}
     for k, t0 in sai.items():
         o, base = b.o[k], b.base[k].copy()
         A.anima(o, "location", lambda t, base=base, t0=t0: (base.x, base.y + 2.2 + (-.21 - 1.55 - 2.2) * A.sai(A.faixa(t, t0 - .45, t0 + .45), 2.6) + .10 * A.pulso(t - t0 - .3, 2.4, .25), base.z), DUR)
         A.visivel(o, [(0, False), (t0 - .45, True)])
+        o["luz"] = 0.0
+        A.anima(o, '["luz"]', lambda t, t0=t0, k=k: (.06 if k == "A" else 0) + .85 * A.queda(t - t0 - .05, .42) if t > t0 + .05 else .85, DUR)
     for k, t0 in (("e", 8.22), ("s", 8.33), ("p", 8.52), ("c", 8.83), ("o", 8.96)):
         o, base = b.nome[k], b.base["n_" + k].copy()
         A.anima(o, "location", lambda t, base=base, t0=t0: (base.x, base.y + 1.6 * (1 - A.mola(t - t0, 2.3, .5)), base.z), DUR)
         A.anima(o, "scale", lambda t, t0=t0: (max(.001, A.lim(A.mola(t - t0, 2.3, .6), 0, 1.4)),) * 3, DUR)
         A.visivel(o, [(0, False), (t0, True)])
+        o["luz"] = 0.0
+        A.anima(o, '["luz"]', lambda t, t0=t0: .09 + .91 * A.queda(t - t0 - .05, .36) if t > t0 + .05 else 1.0, DUR)
 
     # ------------------------------------------------ câmera: atravessa a parede por dentro do A; no clarão, passa a esperar a porta girar
     c.camera(26, f=.6)

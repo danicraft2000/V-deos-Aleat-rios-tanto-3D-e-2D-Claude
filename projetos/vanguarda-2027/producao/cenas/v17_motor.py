@@ -89,12 +89,12 @@ def monta():
         return m
     azul = [tit("titanio_face", .20), tit("titanio_quina", .08), tit("titanio_lado", .22)]
     # MOTO sai incandescente do fogo e esfria até o azul de chama de maçarico
-    nome_m = [M.anodizado("moto_" + q, cor, rug=rg, escova="x", filme_metal=.6) for q, cor, rg in (("face", (.012, .085, .78), .24), ("quina", (.09, .30, .95), .10), ("lado", (.004, .022, .24), .26))]
+    nome_m = [M.anodizado("moto_" + q, cor, rug=rg, escova="x", filme_metal=.93) for q, cor, rg in (("face", (.010, .13, 1.0), .22), ("quina", (.16, .46, 1.0), .08), ("lado", (.004, .040, .40), .24))]
     for m in nome_m:
         p = M.bsdf(m)
         p.inputs["Emission Color"].default_value = (1, .20, .012, 1)
         m.cycles.emission_sampling = "NONE"
-        A.anima(m.node_tree, p.inputs["Emission Strength"].path_from_id("default_value"), lambda t: 3.0 * A.queda(t - 6.62, .42) if t >= 6.62 else 3.0, DUR)
+        A.anima(m.node_tree, p.inputs["Emission Strength"].path_from_id("default_value"), lambda t: 3.0 * A.queda(t - 6.62, .30) if t >= 6.62 else 3.0, DUR)
     b = Bloco(c, "motor", mats, prof=prof, borda="pistao", chanfro=.022, mats_semente=mats, mats_nome=nome_m, prof_nome=.26, avanco=.30 + prof / 2 - .20, borda_nome="classico")
     luz.desalinha(b, 1.2, 17)
     for k, o in b.o.items():
@@ -223,8 +223,9 @@ def monta():
     cx, cz = (b.mundo("n_m").x + Rw.x) / 2, b.mundo("n_o").z
     frente = -prof / 2 - .03
     fb = lambda t: (1.5 * A.queda(t - 6.62, .6) + 1.12 * A.suave(A.faixa(t, 6.6, 7.0))) * (t >= 6.6)
-    for i, (yy, w, h, fo, s) in enumerate(((frente, 6.2, 3.8, .80, 1.0), (frente - .10, 6.2, 3.8, .55, 4.3), (.75, 7.4, 5.2, 1.9, 7.7), (1.4, 8.4, 6.0, 1.7, 11.2))):
-        E.fogo(c, f"Fogo {i}", (cx, yy, cz + .25), (w, h), fg if i < 2 else fb, semente=s, escala=1.15 - .12 * i, larg=1.95 + .22 * i, alt=.38 + .17 * i, forca=fo, centro=(0, -.22))
+    fp = lambda t: 1.45 * A.queda(t - 6.62, .28) * (t >= 6.6)          # à frente de MOTO só no estouro; depois a chama lambe por trás e o metal fica limpo
+    for i, (yy, w, h, fo, s) in enumerate(((frente - .02, 6.2, 3.8, .80, 1.0), (frente - .12, 6.2, 3.8, .55, 4.3), (.75, 7.4, 5.2, 1.9, 7.7), (1.4, 8.4, 6.0, 1.7, 11.2))):
+        E.fogo(c, f"Fogo {i}", (cx, yy, cz + .25), (w, h), (fg, fp, fb, fb)[i], semente=s, escala=1.15 - .12 * i, larg=1.95 + .22 * i, alt=.38 + .17 * i, forca=fo, centro=(0, -.22))
         A.visivel(c.sc.objects[f"Fogo {i}"], [(0, False), (6.6, True)])
     for i, yy in enumerate((frente - .06, .7)):
         E.fogo(c, f"Bola de fogo {i}", (Rw.x, yy, Rw.z + .2), (4.4, 4.4), bo, semente=20 + i * 5, escala=1.3, larg=.95, alt=.80, forca=2.6)
