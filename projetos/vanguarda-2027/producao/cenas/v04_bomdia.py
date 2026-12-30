@@ -126,6 +126,14 @@ def monta():
     v = G.conta("SUBTRACT", G.conta("SUBTRACT", t, 1.75), G.conta("MULTIPLY", G.atr("col"), 1.1))
     volta = G.conta("MULTIPLY", G.degrau(v, 1.15), 2 * math.pi)
     rz = G.conta("ADD", rz, volta)
+    # os três toques finais atravessam os espelhos como uma onda: o reflexo treme do centro para fora e volta ao lugar
+    px, _, pz = G.sep(G.posicao())
+    onda = 0.0
+    for h, forca in ((7.53, .050), (7.75, .038), (8.10, .056)):
+        u = G.conta("MAXIMUM", G.conta("SUBTRACT", G.conta("SUBTRACT", t, h - .02), G.conta("MULTIPLY", G.atr("dist"), .13)), 0.0)
+        onda = G.conta("ADD", onda, G.conta("MULTIPLY", G.conta("MULTIPLY", G.conta("SINE", G.conta("MULTIPLY", u, 2 * math.pi * 3.6)), G.conta("EXPONENT", G.conta("MULTIPLY", u, -8.0))), forca))
+    rx = G.conta("ADD", rx, G.conta("MULTIPLY", onda, G.conta("MULTIPLY", pz, 1 / 3.0)))
+    rz = G.conta("SUBTRACT", rz, G.conta("MULTIPLY", onda, G.conta("MULTIPLY", px, 1 / 4.5)))
     y = G.conta("MULTIPLY", G.conta("MULTIPLY", G.conta("SUBTRACT", G.atr("rnd"), .5), 1.5), G.conta("MULTIPLY", solto, G.faixa(t, 1.0, 2.6)))
     ge = G.move(G.ent, desl=G.xyz(0, y, 0))
     G.fim(G.instancia(ge, G.objeto(pc), rot=G.rotor(G.xyz(rx, 0, rz))), pts)
