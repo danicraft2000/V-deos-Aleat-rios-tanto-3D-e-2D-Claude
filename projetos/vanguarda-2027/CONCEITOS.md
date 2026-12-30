@@ -79,7 +79,7 @@ Uma central de distribuição vista como máquina de precisão: setas de vidro c
 
 ![Storyboard da vinheta 08](storyboards/08_comunidade.jpg)
 
-Uma comunidade é muita gente voando junta. 2.600 letrinhas de metal se comportam como um bando de estorninhos no preto, riscados pela luz do entardecer; a câmera voa no meio delas. O bando pousa grão por grão e forma as letras grandes; na batida final o mosaico se funde em metal maciço. As douradas viram o D e o nome.
+Uma comunidade é muita gente voando junta. 2.600 letrinhas de metal se comportam como um bando de estorninhos no preto, riscadas pela luz do entardecer. O bando aparece inteiro, cresce, envolve a câmera e escapa; faz a curva lá longe, volta e pousa grão por grão, formando as letras grandes. Na batida final o mosaico se funde em metal maciço, e as douradas viram o D e o nome.
 
 ## 09 Vanguarda Especial: Totalidade
 
@@ -91,25 +91,25 @@ Um eclipse. O bloco VAN GUAR DA é o astro que cobre o sol: primeiro contato (um
 
 ![Storyboard da vinheta 10](storyboards/10_verao.jpg)
 
-Mar preto, céu preto. O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente; no golpe final o til mergulha e assenta em cima dele.
+Mar preto, céu preto. O til abre a vinheta quicando na água como pedra chata, um quique por batida; cada toque acende um anel de plâncton luminoso (a ardentia das noites de verão) e no último nasce o V. O pôr do sol de 2004 (azul, magenta, laranja) existe só como REFLEXO: ninguém vê o céu, só as letras-monólito de aço espelhado o enxergam, e a água só enxerga as letras. O oceano é simulado (espectro de Phillips, FFT) e a câmera voa rente a ele como uma lancha. O único astro visível é o sol, um disco de brasa que risca a água, passa atrás do A e o deixa incandescente; no golpe final o til volta e assenta em cima dele.
 
 ## 11 Vanguarda Inverno: Geada
 
 ![Storyboard da vinheta 11](storyboards/11_inverno.jpg)
 
-Macrofotografia de laboratório: a geada cresce em frentes dendríticas sobre o alumínio, no ritmo dos graves da trilha, em três macros de corte seco. A câmera recua por dentro do hexágono de um cristal de neve (cada cristal é gerado por regra de ramificação a 60°, nenhum igual ao outro). O V e o nome são blocos de gelo turquesa, com índice de refração do gelo (1,31) e absorção por espessura.
+Macrofotografia de laboratório: a geada cresce em frentes dendríticas sobre o alumínio, no ritmo dos graves da trilha, em três macros de corte seco. A câmera recua por dentro do hexágono de um cristal de neve (cada cristal é gerado por regra de ramificação a 60°, nenhum igual ao outro). O V e o nome são blocos de gelo turquesa, com índice de refração do gelo (1,31) e absorção por espessura. Na assinatura o gelo estala com a trilha e as trincas acendem por dentro, como no fenômeno real da fratoluminescência; a pancada final solta a geada das letras em pó que cintila.
 
 ## 12 Espaço Vanguarda: Vazio e cheio
 
 ![Storyboard da vinheta 12](storyboards/12_espaco.jpg)
 
-Arquitetura de luz: um monolito preto, invisível contra o preto, com o logotipo recortado de lado a lado. Primeiro existe só o VAZIO, buracos em forma de letra por onde vaza luz sólida, ciano e anil como em 2004; a câmera mergulha na luz por dentro do próprio A. No clarão, a parede vira uma porta giratória: começa de costas, com o logotipo espelhado, e completa meia-volta enquanto os CHEIOS deslizam para fora dos seus negativos, ainda acesos, e esfriam em alumínio anodizado. Ritmo de 1,25 s.
+Arquitetura de luz: um monolito preto, invisível contra o preto, com o logotipo recortado de lado a lado. Primeiro existe só o VAZIO, buracos em forma de letra por onde vaza luz sólida, ciano e anil como em 2004. Em três toques secos as letras se apagam enquanto a câmera mergulha por dentro do próprio A: preto total. No quarto tudo reacende do outro lado, e a parede virou uma porta giratória: começa de costas, com o logotipo espelhado, e completa meia-volta enquanto os CHEIOS deslizam para fora dos seus negativos, ainda acesos, e esfriam em alumínio anodizado. Ritmo de 1,25 s.
 
 ## 13 Vanguarda Agenda: O mês inteiro
 
 ![Storyboard da vinheta 13](storyboards/13_agenda.jpg)
 
-Uma folhinha de parede feita de 77 cubos pretos com números de prata (domingos em vermelho, como manda a tradição). Na grade de 0,25 s da trilha, linhas e colunas inteiras saem do plano, giram um quarto de volta e revelam as cores de 2004. Onde uma semana cruza com um dia da semana nasce um compromisso: a letra. No fim o mês inteiro some no preto, e A·GEN·DA se encaixa sobre o metal.
+Uma folhinha de parede feita de 77 cubos pretos com números de prata (domingos em vermelho, como manda a tradição). Na grade de 0,25 s da trilha, linhas e colunas inteiras saem do plano, giram um quarto de volta e revelam as cores de 2004 num friso em volta de cada dia, sobre o preto. Onde uma semana cruza com um dia da semana nasce um compromisso: a letra. No fim o mês inteiro some no preto, e A·GEN·DA se encaixa sobre o metal.
 
 ## 14 Vanguarda Vídeo: Varredura
 
@@ -151,4 +151,4 @@ VANGUARDA é uma cidade de torres: cada letra desce quinze alturas para dentro d
 
 ![Storyboard da vinheta 20](storyboards/20_viola.jpg)
 
-Uma viola caipira de dez cordas em laca preta de piano e, no lugar da boca, um turbofan de titânio. A câmera corre rente às cordas, do cravelhame ao tampo, atrás de cada pulso de som (as marcas de madrepérola do braço soletram V-A-N-G-U-A-R-D-A), e mergulha na turbina. Ela acelera, engole as dez cordas de uma vez e cospe as letras de VIOLA, que pousam em volta dela: o O é o anel do motor. A viola dá um tunô, deixando ondas de som no ar, e TURBINADA entra deslizando pela lateral, curva por curva. O fundo psicodélico de 2004 continua lá, mas agora só existe refletido no espelho preto da laca.
+Uma viola caipira de dez cordas em laca preta de piano e, no lugar da boca, um turbofan de titânio. A câmera corre rente às cordas, do cravelhame ao tampo, atrás de cada pulso de som (as marcas de madrepérola do braço soletram V-A-N-G-U-A-R-D-A), e mergulha na turbina. Ela acelera, engole as dez cordas de uma vez e cospe as letras de VIOLA, que pousam em volta dela: o O é o anel do motor. A viola dá um tunô, deixando ondas de som no ar, e TURBINADA entra deslizando pela lateral, curva por curva. Nas nove últimas batidas as marcas do braço giram uma a uma e soletram VANGUARDA outra vez, agora no sentido de quem lê a assinatura. O fundo psicodélico de 2004 continua lá, mas agora só existe refletido no espelho preto da laca.
