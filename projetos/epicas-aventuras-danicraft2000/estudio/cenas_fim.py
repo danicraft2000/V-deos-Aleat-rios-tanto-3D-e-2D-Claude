@@ -888,7 +888,7 @@ def creditos(f):
             x, y, rot = lugares[i % 4]
             foto(f, i, chave, cena, batida, dura, b0, x, y, rot, min(b0 + 5.0, 17.0 + 0.05 * (i % 4)))
     for i, nome in enumerate(("leo", "lcjunior2", "rafa_pro_rei", "samu_gamer", "danicraft2000")):
-        x = 92 + i * 136 + (274 + 0 * i) * fecha
+        x = 92 + i * 136 + 274 * fecha
         u = f.s * 0.92 + i * 0.17
         t.mancha(elipse(x, 676, 48, 6), (4, 6, 26), 0.5, macio=3)
         cara = ("feliz", "normal", "feliz", "determinado", "feliz")[i] if int(f.b / 3 + i) % 3 else "rindo"
