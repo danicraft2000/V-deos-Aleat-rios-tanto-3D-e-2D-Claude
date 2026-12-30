@@ -63,15 +63,23 @@ def monta():
     A.anima(nt.t, ra.outputs[0].path_from_id("default_value"), lambda t: 3.0 + 6.0 * A.suave(A.faixa(t, 2.9, 4.2)), DUR)
     cor = nt.mistura(nt.faixa(nt.conta("SUBTRACT", fundo, ra.outputs[0]), 0, 4.3, 0, .90, "SMOOTHSTEP"), cor, abismo)
     val = nt.conta("MULTIPLY", nt.faixa(v1, .30, .70, .34, 1.30), nt.faixa(v2, .25, .75, .62, 1.22))
-    base = nt.vet("SCALE", cor, esc=val)
+    # dentro do cânion a pedra perto da lente some no preto: a cor só existe lá em cima, para onde a câmera vai
+    kv = nt.no("ShaderNodeValue")
+    A.anima(nt.t, kv.outputs[0].path_from_id("default_value"), lambda t: 1 - A.suave(A.faixa(t, 3.32, 3.95)), DUR)
+    alc = nt.no("ShaderNodeValue")                         # alcance da luz: encurta conforme o topo se aproxima
+    A.anima(nt.t, alc.outputs[0].path_from_id("default_value"), lambda t: A.mix(8.5, 3.1, A.suave(A.faixa(t, 1.7, 2.7))), DUR)
+    dist = nt.conta("DIVIDE", nt.no("ShaderNodeCameraData").outputs["View Distance"], alc.outputs[0])
+    longe = nt.faixa(dist, .19, 1.0, 0, 1, "SMOOTHSTEP")
+    claro = nt.conta("SUBTRACT", 1.0, nt.conta("MULTIPLY", kv.outputs[0], nt.conta("SUBTRACT", 1.0, longe)))
+    base = nt.vet("SCALE", cor, esc=nt.conta("MULTIPLY", val, claro))
     nor = nt.no("ShaderNodeBump", {"Strength": .50, "Distance": .030, "Height": nt.conta("ADD", v1, nt.conta("MULTIPLY", v2, .35))}).outputs[0]
     # rios de luz: riscos que correm ao longo da torre
     rv = nt.no("ShaderNodeValue")
     q = nt.no("ShaderNodeTexNoise", {"Vector": nt.no("ShaderNodeCombineXYZ", {0: nt.conta("MULTIPLY", nt.conta("ADD", lx, at("cx")), 8.5), 1: nt.conta("ADD", nt.conta("MULTIPLY", ly, .30), rv.outputs[0]), 2: nt.conta("MULTIPLY", nt.conta("ADD", lz, at("cz")), 8.5)}), "Scale": 1.0, "Detail": 2, "Roughness": .5}).outputs[0]
     risco = nt.conta("POWER", nt.faixa(q, .56, .78, 0, 1), 1.6)
     fv = nt.no("ShaderNodeValue")
-    p = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": base, "Metallic": .92, "Roughness": nt.faixa(v2, .3, .7, .17, .34), "Normal": nor, "Coat Weight": .04, "Coat Roughness": .10, "Specular Tint": cor,
-                                           "Emission Color": nt.mistura(nt.conta("MULTIPLY", risco, .22), cor, (1, 1, 1, 1)), "Emission Strength": nt.conta("MULTIPLY", risco, nt.conta("MULTIPLY", fv.outputs[0], at("aceso")))})
+    p = nt.no("ShaderNodeBsdfPrincipled", {"Base Color": base, "Metallic": .92, "Roughness": nt.faixa(v2, .3, .7, .17, .34), "Normal": nor, "Coat Weight": nt.conta("MULTIPLY", claro, .04), "Coat Roughness": .10, "Specular Tint": cor,
+                                           "Emission Color": nt.mistura(nt.conta("MULTIPLY", risco, .22), cor, (1, 1, 1, 1)), "Emission Strength": nt.conta("MULTIPLY", nt.conta("MULTIPLY", risco, nt.faixa(claro, 0, .6, .22, 1)), nt.conta("MULTIPLY", fv.outputs[0], at("aceso")))})
     nt.t.links.new(p.outputs[0], out.inputs[0])
     m.cycles.emission_sampling = "NONE"
     # subindo com a câmera; depois do impacto final viram cachoeiras
