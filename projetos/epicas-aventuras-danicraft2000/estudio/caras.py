@@ -16,7 +16,7 @@ CEU_BOCA, LINGUA, DENTE, SOMBRA_DENTE = (96, 14, 34), (240, 86, 98), (255, 255, 
 VERMELHO, AZUL_GOTA = (238, 34, 40), (120, 206, 255)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Cara:
     nome: str
     boca: str = "normal"
@@ -30,7 +30,16 @@ class Cara:
     outro: dict = field(default_factory=dict)  # o que muda no olho da direita da tela
 
 
-CARAS = {
+class _Caras(dict):
+    """A lista de caras. Também aceita uma Cara montada na hora (é o que os bonecos do filme usam)."""
+
+    def __missing__(self, c):
+        if isinstance(c, Cara):
+            return c
+        raise KeyError(c)
+
+
+CARAS = _Caras({
     "normal": Cara("NORMAL"),
     "feliz": Cara("FELIZ", "aberta", baixo=(0.10, 0.20), pupila=1.08, sobr=(0.12, 0.10, 0.06), marcas=("brilhos",)),
     "rindo": Cara("RINDO", "rindo", fecha="feliz", sobr=(0.16, 0.12, 0.08), marcas=("choro_de_rir",)),
@@ -49,7 +58,7 @@ CARAS = {
     "gargalhada": Cara("GARGALHADA DO MAL", "gargalhada", cima=(0.26, 0.0), pupila=0.52, sobr=(-0.26, 0.26, 0.0), marcas=("raios",)),
     "furioso": Cara("FURIOSO", "dentes", cima=(0.44, 0.08), baixo=(0.08, 0.02), pupila=0.70, sobr=(-0.34, 0.14, 0.0), marcas=("veia", "fumaca")),
     "derrotado": Cara("DERROTADO", "tonta", fecha="tonto", sobr=(0.18, -0.10, 0.0), marcas=("estrelas",)),
-}
+})
 HEROI = ("normal", "feliz", "rindo", "triste", "bravo", "assustado", "confuso", "determinado", "grito")
 ADULTO = ("normal", "feliz", "rindo", "triste", "bravo", "assustado", "confuso", "determinado", "emocionado")
 VILAO = ("normal", "tramando", "mal", "gargalhada", "furioso", "assustado", "confuso", "triste", "derrotado")

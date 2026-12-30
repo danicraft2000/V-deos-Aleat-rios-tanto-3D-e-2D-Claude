@@ -9,6 +9,7 @@
 //   - masc_traco    : pincel redondo com espessura variável (traço de nanquim)
 //   - masc_op, masc_desloca, masc_desfoca, masc_dilata, masc_volume : sombras e luz
 //   - tela_pinta    : joga cor/degradê na tela através de uma máscara
+//   - tela_afim, tela_brilho, tela_onda, tela_fita, tela_cor : a câmera e os efeitos do filme
 //
 //  Compilar:  python3 motor/compilar.py
 // =============================================================================
@@ -58,9 +59,11 @@ Masc* nova(int x0, int y0, int x1, int y1) {
 
 inline float prende(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 
+unsigned nucleos = 0;  // 0 = usa o computador todo
+
 template <class F>
 void paralelo(int n, F f) {
-    unsigned nt = std::min<unsigned>(std::max(1u, std::thread::hardware_concurrency()), 8);
+    unsigned nt = nucleos ? nucleos : std::min<unsigned>(std::max(1u, std::thread::hardware_concurrency()), 8);
     if (n < 64 || nt == 1) {
         f(0, n);
         return;
@@ -663,6 +666,261 @@ API void tela_rgba8(const Tela* t, uint8_t* out, double ruido) {
                     o[c] = uint8_t(std::lround(std::min(255.f, std::max(0.f, v * 255.f + r))));
                 }
                 o[3] = uint8_t(std::lround(a * 255.f));
+            }
+        }
+    });
+}
+
+// ------------------------------------------------- câmera e efeitos do filme ---
+namespace {
+
+typedef float Cor4 __attribute__((vector_size(16)));  // um pixel RGBA inteiro de cada vez
+
+inline Cor4 pega(const Tela* s, int x, int y, bool preso) {
+    if (preso) {
+        x = x < 0 ? 0 : x >= s->w ? s->w - 1 : x;
+        y = y < 0 ? 0 : y >= s->h ? s->h - 1 : y;
+    } else if (x < 0 || y < 0 || x >= s->w || y >= s->h) {
+        return Cor4{0, 0, 0, 0};
+    }
+    Cor4 v;
+    std::memcpy(&v, &s->p[(size_t(y) * s->w + x) * 4], 16);
+    return v;
+}
+
+// cor no ponto (u, v), misturando os 4 pixels em volta
+inline Cor4 amostra(const Tela* s, float u, float v, bool preso) {
+    const float fu = std::floor(u), fv = std::floor(v);
+    const int x = int(fu), y = int(fv);
+    const float a = u - fu, b = v - fv;
+    return (pega(s, x, y, preso) * (1 - a) + pega(s, x + 1, y, preso) * a) * (1 - b) +
+           (pega(s, x, y + 1, preso) * (1 - a) + pega(s, x + 1, y + 1, preso) * a) * b;
+}
+
+inline void pesos(float t, float* w) {  // curva de Catmull-Rom: amplia sem embaçar
+    const float t2 = t * t, t3 = t2 * t;
+    w[0] = 0.5f * (-t3 + 2 * t2 - t);
+    w[1] = 0.5f * (3 * t3 - 5 * t2 + 2);
+    w[2] = 0.5f * (-3 * t3 + 4 * t2 + t);
+    w[3] = 0.5f * (t3 - t2);
+}
+
+// cor no ponto (u, v), misturando os 16 pixels em volta (mais nítido)
+inline Cor4 amostra_fina(const Tela* s, float u, float v, bool preso) {
+    const float fu = std::floor(u), fv = std::floor(v);
+    const int x = int(fu) - 1, y = int(fv) - 1;
+    float wx[4], wy[4];
+    pesos(u - fu, wx);
+    pesos(v - fv, wy);
+    Cor4 r = {0, 0, 0, 0};
+    if (x >= 0 && y >= 0 && x + 3 < s->w && y + 3 < s->h) {
+        for (int j = 0; j < 4; ++j) {
+            Cor4 q[4];
+            std::memcpy(q, &s->p[(size_t(y + j) * s->w + x) * 4], 64);
+            r += (q[0] * wx[0] + q[1] * wx[1] + q[2] * wx[2] + q[3] * wx[3]) * wy[j];
+        }
+    } else {
+        for (int j = 0; j < 4; ++j)
+            for (int i = 0; i < 4; ++i) r += pega(s, x + i, y + j, preso) * (wx[i] * wy[j]);
+    }
+    const float a = prende(r[3]);
+    for (int c = 0; c < 3; ++c) r[c] = r[c] < 0 ? 0 : r[c] > a ? a : r[c];
+    r[3] = a;
+    return r;
+}
+
+}  // namespace
+
+// Quantos núcleos cada desenho pode usar. Quem já grava vários quadros ao mesmo tempo pede 1.
+API void motor_nucleos(int n) { nucleos = unsigned(std::max(0, n)); }
+
+API void tela_limpa(Tela* t) { std::fill(t->p.begin(), t->p.end(), 0.f); }
+API Tela* tela_copia(const Tela* t) { return new Tela(*t); }
+
+// Cola uma tela sobre a outra em qualquer posição, tamanho e giro.
+//  m: matriz 2x3 que leva um ponto da tela colada (em pixels) para a tela de destino
+//  jeito: 1 = a beirada da imagem continua para fora (para fundos); 2 = conta rápida, para o que já é borrado
+API void tela_afim(Tela* d, const Tela* s, const double* m, double opac, int modo, int jeito, const Masc* rec) {
+    const bool preso = jeito & 1, rapido = jeito & 2;
+    const double det = m[0] * m[4] - m[1] * m[3];
+    if (std::fabs(det) < 1e-12 || opac <= 0 || s->w == 0 || s->h == 0) return;
+    const double ia = m[4] / det, ib = -m[1] / det, ic = -m[3] / det, id = m[0] / det;
+    double x0 = 0, y0 = 0, x1 = d->w, y1 = d->h;
+    if (!preso) {
+        double ax = 1e18, ay = 1e18, bx = -1e18, by = -1e18;
+        for (int i = 0; i < 4; ++i) {
+            const double u = (i & 1) ? s->w : 0, v = (i & 2) ? s->h : 0;
+            const double x = m[0] * u + m[1] * v + m[2], y = m[3] * u + m[4] * v + m[5];
+            ax = std::min(ax, x);
+            bx = std::max(bx, x);
+            ay = std::min(ay, y);
+            by = std::max(by, y);
+        }
+        x0 = std::max(x0, std::floor(ax) - 1);
+        y0 = std::max(y0, std::floor(ay) - 1);
+        x1 = std::min(x1, std::ceil(bx) + 1);
+        y1 = std::min(y1, std::ceil(by) + 1);
+    }
+    if (rec) {
+        x0 = std::max<double>(x0, rec->x0);
+        y0 = std::max<double>(y0, rec->y0);
+        x1 = std::min<double>(x1, rec->x0 + rec->w);
+        y1 = std::min<double>(y1, rec->y0 + rec->h);
+    }
+    const int X0 = int(x0), Y0 = int(y0), X1 = int(x1), Y1 = int(y1);
+    if (X1 <= X0 || Y1 <= Y0) return;
+    const double passo = std::max(std::hypot(ia, ic), std::hypot(ib, id));  // pixels da fonte por pixel do destino
+    const int n = passo <= 1.08 || rapido ? 1 : std::min(6, int(std::ceil(passo)));
+    const float inv = 1.f / float(n * n);
+    paralelo(Y1 - Y0, [&](int ya, int yb) {
+        for (int y = Y0 + ya; y < Y0 + yb; ++y) {
+            float* p = &d->p[(size_t(y) * d->w + X0) * 4];
+            for (int x = X0; x < X1; ++x, p += 4) {
+                float op = float(opac);
+                if (rec) {
+                    op *= rec->a[size_t(y - rec->y0) * rec->w + (x - rec->x0)];
+                    if (op <= 0.f) continue;
+                }
+                Cor4 q;
+                if (n == 1) {
+                    const double dx = x + 0.5 - m[2], dy = y + 0.5 - m[5];
+                    const float u = float(ia * dx + ib * dy - 0.5), v = float(ic * dx + id * dy - 0.5);
+                    q = rapido ? amostra(s, u, v, preso) : amostra_fina(s, u, v, preso);
+                } else {
+                    q = Cor4{0, 0, 0, 0};
+                    for (int j = 0; j < n; ++j)
+                        for (int i = 0; i < n; ++i) {
+                            const double dx = x + (i + 0.5) / n - m[2], dy = y + (j + 0.5) / n - m[5];
+                            q += amostra(s, float(ia * dx + ib * dy - 0.5), float(ic * dx + id * dy - 0.5), preso);
+                        }
+                    q *= inv;
+                }
+                const float as = q[3] * op;
+                if (as <= 0.f) continue;
+                if (modo == 0) {
+                    for (int c = 0; c < 4; ++c) p[c] = p[c] * (1 - as) + q[c] * op;
+                    continue;
+                }
+                const float ab = p[3];
+                for (int c = 0; c < 3; ++c) {
+                    const float cs = q[c] / q[3], cb = ab > 1e-6f ? p[c] / ab : 0.f;
+                    p[c] = p[c] * (1 - as) + as * ((1 - ab) * cs + ab * mistura(modo, cb, cs));
+                }
+                p[3] = ab + as * (1 - ab);
+            }
+        }
+    });
+}
+
+// Muda todas as cores de uma vez. m: 3 linhas de (r, g, b, soma).
+API void tela_cor(Tela* t, const double* m) {
+    float k[12];
+    for (int i = 0; i < 12; ++i) k[i] = float(m[i]);
+    paralelo(t->h, [&](int ya, int yb) {
+        for (int y = ya; y < yb; ++y) {
+            float* p = &t->p[size_t(y) * t->w * 4];
+            for (int x = 0; x < t->w; ++x, p += 4) {
+                const float r = p[0], g = p[1], b = p[2], a = p[3];
+                for (int c = 0; c < 3; ++c) {
+                    const float v = k[4 * c] * r + k[4 * c + 1] * g + k[4 * c + 2] * b + k[4 * c + 3] * a;
+                    p[c] = v < 0 ? 0 : v > a ? a : v;
+                }
+            }
+        }
+    });
+}
+
+// Brilho de cinema: o que passa do limiar de claridade espalha luz em volta.
+API void tela_brilho(Tela* t, double limiar, double sigma, double forca) {
+    const int f = 4, w = (t->w + f - 1) / f, h = (t->h + f - 1) / f;
+    std::vector<float> c[3];
+    for (auto& v : c) v.assign(size_t(w) * h, 0.f);
+    const float lim = float(limiar), k = 1.f / float(std::max(1e-3, 1 - limiar)) / float(f * f);
+    paralelo(h, [&](int ya, int yb) {
+        for (int y = ya; y < yb; ++y)
+            for (int j = y * f; j < std::min(t->h, y * f + f); ++j) {
+                const float* p = &t->p[size_t(j) * t->w * 4];
+                for (int x = 0; x < t->w; ++x, p += 4) {
+                    const float l = std::max(p[0], std::max(p[1], p[2])) - lim;
+                    if (l <= 0) continue;
+                    for (int i = 0; i < 3; ++i) c[i][size_t(y) * w + x / f] += p[i] * l * k;
+                }
+            }
+    });
+    for (auto& v : c) desfoca(v, w, h, sigma / f);
+    paralelo(t->h, [&](int ya, int yb) {
+        for (int y = ya; y < yb; ++y) {
+            const float v = std::max(0.f, (y + 0.5f) / f - 0.5f);
+            const int b0 = std::min(h - 1, int(v)), b1 = std::min(h - 1, b0 + 1);
+            const float fv = v - b0;
+            float* p = &t->p[size_t(y) * t->w * 4];
+            for (int x = 0; x < t->w; ++x, p += 4) {
+                const float u = std::max(0.f, (x + 0.5f) / f - 0.5f);
+                const int a0 = std::min(w - 1, int(u)), a1 = std::min(w - 1, a0 + 1);
+                const float fu = u - a0;
+                for (int i = 0; i < 3; ++i) {
+                    const float* q = c[i].data();
+                    float g = (q[size_t(b0) * w + a0] * (1 - fu) + q[size_t(b0) * w + a1] * fu) * (1 - fv) +
+                              (q[size_t(b1) * w + a0] * (1 - fu) + q[size_t(b1) * w + a1] * fu) * fv;
+                    g = std::min(1.f, g * float(forca));
+                    p[i] = p[i] + g * (p[3] - p[i]);
+                }
+            }
+        }
+    });
+}
+
+// Escurece os cantos, como a lente de uma câmera.
+API void tela_vinheta(Tela* t, double forca) {
+    paralelo(t->h, [&](int ya, int yb) {
+        for (int y = ya; y < yb; ++y) {
+            const float v = 2.f * (y + 0.5f) / t->h - 1.f;
+            float* p = &t->p[size_t(y) * t->w * 4];
+            for (int x = 0; x < t->w; ++x, p += 4) {
+                const float u = 2.f * (x + 0.5f) / t->w - 1.f, d = std::max(0.f, (u * u + v * v) * 0.5f - 0.22f);
+                const float k = 1.f - float(forca) * std::min(1.f, d * 1.5f);
+                p[0] *= k;
+                p[1] *= k;
+                p[2] *= k;
+            }
+        }
+    });
+}
+
+// Onda de choque: um anel que empurra a imagem para fora. (cx, cy, r, larg e forca em pixels)
+API void tela_onda(Tela* t, double cx, double cy, double r, double larg, double forca) {
+    const Tela s = *t;
+    paralelo(t->h, [&](int ya, int yb) {
+        for (int y = ya; y < yb; ++y)
+            for (int x = 0; x < t->w; ++x) {
+                const float dx = float(x - cx), dy = float(y - cy), d = std::sqrt(dx * dx + dy * dy) + 1e-3f;
+                const float g = (d - float(r)) / float(larg);
+                if (g < -3 || g > 3) continue;
+                const float e = float(forca) * std::exp(-g * g) / d;
+                const Cor4 q = amostra(&s, x - dx * e, y - dy * e, true);
+                std::memcpy(&t->p[(size_t(y) * t->w + x) * 4], &q, 16);
+            }
+    });
+}
+
+// Fita de vídeo velha: linhas tremendo, cores fora do lugar e listras.
+API void tela_fita(Tela* t, int semente, double treme, double cores, double listras) {
+    const Tela s = *t;
+    paralelo(t->h, [&](int ya, int yb) {
+        for (int y = ya; y < yb; ++y) {
+            uint32_t z = uint32_t(y / 3 + semente * 977) * 2654435761u;
+            z ^= z >> 15;
+            z *= 2246822519u;
+            z ^= z >> 13;
+            const float dx = (float(z & 0xffff) / 65535.f - 0.5f) * 2 * float(treme);
+            const float esc = (y / 3) % 2 ? 1.f - float(listras) : 1.f;
+            for (int x = 0; x < t->w; ++x) {
+                const Cor4 a = amostra(&s, x + dx - float(cores), float(y), true), b = amostra(&s, x + dx, float(y), true),
+                           c = amostra(&s, x + dx + float(cores), float(y), true);
+                float* p = &t->p[(size_t(y) * t->w + x) * 4];
+                p[0] = a[0] * esc;
+                p[1] = b[1] * esc;
+                p[2] = c[2] * esc;
             }
         }
     });

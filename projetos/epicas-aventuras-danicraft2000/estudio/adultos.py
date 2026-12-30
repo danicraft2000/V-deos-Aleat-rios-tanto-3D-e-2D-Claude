@@ -27,15 +27,16 @@ def _fios(t, lista, w=2.6, afina=(0.1, 0.5)):
 
 
 def _pai_corpo(t, costas=False):
-    sapato(t, 336, 676, -1, SAPATO, esc=1.0, linha=W)
-    sapato(t, 402, 676, +1, SAPATO, esc=1.0, linha=W)
-    with t.peca("308,540* 434,540* 434,600 432,680~4 375,682~4 370,590* 364,682~4 308,680~4 308,600", MUSGO, linha=W, sombra=9):
-        t.traco("369.6,556 370,572 370,590", 2.8, MUSGO_L, afina=(1, 1))
-        dobrinhas(t, ["308,612 320,620 336,620", "434,608 421,617 405,617", "365,644 353,650 339,648", "374,648 387,654 402,651",
-                      "370,590 357,582 343,580.6", "370,590 383,582 397,580.6"], MUSGO_L, 3.0)
-        t.traco("308,669 336,672 364,670.6", 2.2, MUSGO_L, afina=(1, 1))
-        t.traco("374,670.6 404,672 432,669", 2.2, MUSGO_L, afina=(1, 1))
-        t.sombra_projetada("290,530* 450,530* 450,556* 370,562 290,556*", 0, 6)
+    with junta(t, "pernas"):
+        sapato(t, 336, 676, -1, SAPATO, esc=1.0, linha=W)
+        sapato(t, 402, 676, +1, SAPATO, esc=1.0, linha=W)
+        with t.peca("308,540* 434,540* 434,600 432,680~4 375,682~4 370,590* 364,682~4 308,680~4 308,600", MUSGO, linha=W, sombra=9):
+            t.traco("369.6,556 370,572 370,590", 2.8, MUSGO_L, afina=(1, 1))
+            dobrinhas(t, ["308,612 320,620 336,620", "434,608 421,617 405,617", "365,644 353,650 339,648", "374,648 387,654 402,651",
+                          "370,590 357,582 343,580.6", "370,590 383,582 397,580.6"], MUSGO_L, 3.0)
+            t.traco("308,669 336,672 364,670.6", 2.2, MUSGO_L, afina=(1, 1))
+            t.traco("374,670.6 404,672 432,669", 2.2, MUSGO_L, afina=(1, 1))
+            t.sombra_projetada("290,530* 450,530* 450,556* 370,562 290,556*", 0, 6)
     with t.peca("304,340* 446,340* 440,440 438,553~6 371,558 303,553~6 306,440", LIMA, linha=W, sombra=11, tom=TOM_LIMA):
         t.traco("303,539 371,544 438,539", 2.6, LIMA_L, afina=(1, 1))
         for x in range(311, 438, 9):
@@ -45,10 +46,12 @@ def _pai_corpo(t, costas=False):
         # gola redonda
         t.traco("330,346 350,362 374,367 398,362 418,346", 9.5, LINHA, afina=(1, 1))
         t.traco("330,346 350,362 374,367 398,362 418,346", 4.4, clarear(LIMA, 0.15), afina=(1, 1))
-    mao_bloco(t, 283, 514, +1, rot=4, esc=1.36, linha=3.0)
-    mao_bloco(t, 461, 511, -1, rot=-4, esc=1.36, linha=3.0)
+    with junta(t, "braco_e"):
+        mao_bloco(t, 283, 514, +1, rot=4, esc=1.36, linha=3.0)
+    with junta(t, "braco_d"):
+        mao_bloco(t, 461, 511, -1, rot=-4, esc=1.36, linha=3.0)
     for lado in (-1, 1):
-        with t.em(0, -3 if lado > 0 else 0, centro=(371.6, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(0, -3 if lado > 0 else 0, centro=(371.6, 0), espelha=lado > 0):
             with t.peca("312,348* 290,346 277,366 268,420 260.6,498~4 260,512~5 305,520~5 308,490 313,440 316,390", LIMA, linha=W, sombra=8, tom=TOM_LIMA):
                 t.traco("260.6,496 283,502.6 308,502", 2.6, LIMA_L, afina=(1, 1))
                 for x in range(268, 309, 7):
@@ -169,17 +172,19 @@ def _sapatilha(t, x, lado, c=SAPATO, pele=PELE):
 
 def _mae_corpo(t, costas=False):
     if not costas:
-        _mae_cabelo(t)
+        with junta(t, "cabeca"):
+            _mae_cabelo(t)
     # --- pernas e sapatilhas
-    for x, lado in ((911, -1), (967, 1)):
-        _sapatilha(t, x, lado)
-    with t.peca("882,520* 996,520* 994,600 996,684~4 944,688~4 937,590* 933,688~4 884,686~4 886,600", LILAS, linha=W, sombra=9):
-        t.traco("936,540 936.6,566 937,590", 2.8, LILAS_L, afina=(1, 1))
-        dobrinhas(t, ["885,614 897,622 911,622", "994,610 982,619 968,619", "934,650 923,656 911,654", "943,652 955,658 969,655",
-                      "937,590 925,582 911,580.6", "937,590 949,582 964,580.6"], LILAS_L, 3.0)
-        t.traco("884,675 909,678 933,676.6", 2.2, LILAS_L, afina=(1, 1))
-        t.traco("943,676.6 970,677.6 996,674", 2.2, LILAS_L, afina=(1, 1))
-        t.sombra_projetada("860,510* 1010,510* 1010,540* 938,546 860,540*", 0, 6)
+    with junta(t, "pernas"):
+        for x, lado in ((911, -1), (967, 1)):
+            _sapatilha(t, x, lado)
+        with t.peca("882,520* 996,520* 994,600 996,684~4 944,688~4 937,590* 933,688~4 884,686~4 886,600", LILAS, linha=W, sombra=9):
+            t.traco("936,540 936.6,566 937,590", 2.8, LILAS_L, afina=(1, 1))
+            dobrinhas(t, ["885,614 897,622 911,622", "994,610 982,619 968,619", "934,650 923,656 911,654", "943,652 955,658 969,655",
+                          "937,590 925,582 911,580.6", "937,590 949,582 964,580.6"], LILAS_L, 3.0)
+            t.traco("884,675 909,678 933,676.6", 2.2, LILAS_L, afina=(1, 1))
+            t.traco("943,676.6 970,677.6 996,674", 2.2, LILAS_L, afina=(1, 1))
+            t.sombra_projetada("860,510* 1010,510* 1010,540* 938,546 860,540*", 0, 6)
     # --- blusa
     with t.peca("862,330* 988,330* 982,430 992,532~6 937,540 879,538~6 873,430", ROSA, linha=W, sombra=11):
         t.traco("878,526 937,528 991,521", 2.6, ROSA_L, afina=(1, 1))
@@ -187,16 +192,19 @@ def _mae_corpo(t, costas=False):
         t.sombra_projetada("760,320* 1090,320* 1090,344* 930,352 760,344*", 0, 12, opac=0.55)
         t.traco("890,334 906,350 930,356 954,350 970,334", 9.0, LINHA, afina=(1, 1))
         t.traco("890,334 906,350 930,356 954,350 970,334", 4.0, clarear(ROSA, 0.25), afina=(1, 1))
-    mao_bloco(t, 850, 498, +1, rot=4, esc=1.24, linha=3.0)
-    mao_bloco(t, 1012, 492, -1, rot=-4, esc=1.24, linha=3.0)
+    with junta(t, "braco_e"):
+        mao_bloco(t, 850, 498, +1, rot=4, esc=1.24, linha=3.0)
+    with junta(t, "braco_d"):
+        mao_bloco(t, 1012, 492, -1, rot=-4, esc=1.24, linha=3.0)
     for lado in (-1, 1):
-        with t.em(0, -5 if lado > 0 else 0, centro=(931, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(0, -5 if lado > 0 else 0, centro=(931, 0), espelha=lado > 0):
             with t.peca("872,336* 850,336 840,356 834,410 829.6,482~4 829,496~5 872,502~5 874,470 877,424 878,376", ROSA, linha=W, sombra=8):
                 t.traco("830,483 850,488 874,487.4", 2.6, ROSA_L, afina=(1, 1))
                 dobrinhas(t, ["877,410 865,420 850,420", "876,424 867,433 856,436"], ROSA_L, 3.0)
                 t.sombra_projetada("810,320* 900,320* 900,344* 810,344*", 0, 8, opac=0.55)
     if costas:
-        _mae_cabelo(t)
+        with junta(t, "cabeca"):
+            _mae_cabelo(t)
 
 
 def _mae_sorriso(t):
@@ -319,14 +327,15 @@ def _chave(t):
 
 
 def _chalao_corpo(t, costas=False):
-    sapato(t, 132, 410, -1, COURO, linha=3.0)
-    sapato(t, 212, 410, +1, COURO, linha=3.0)
-    with t.peca("96,290* 248,290* 252,340 246,414~4 178,416~4 173,344* 166,416~4 98,414~4 92,340", AZ, linha=3.0, sombra=8):
-        dobrinhas(t, ["173,344 160,336 146,335", "173,344 186,336 200,335", "93,356 106,364 121,364", "251,354 238,362 223,362",
-                      "98,398 112,403 126,401", "246,398 232,403 218,401"], AZ_L, 2.6)
-        t.traco("132,350 131,376 131,412", 1.8, AZ_L, afina=(0.2, 1), opac=0.8)
-        t.traco("212,350 213,376 213,412", 1.8, AZ_L, afina=(0.2, 1), opac=0.8)
-        t.sombra_projetada("70,280* 270,280* 262,324 190,334 172,314 154,334 82,324 70,300*", 0, 7)
+    with junta(t, "pernas"):
+        sapato(t, 132, 410, -1, COURO, linha=3.0)
+        sapato(t, 212, 410, +1, COURO, linha=3.0)
+        with t.peca("96,290* 248,290* 252,340 246,414~4 178,416~4 173,344* 166,416~4 98,414~4 92,340", AZ, linha=3.0, sombra=8):
+            dobrinhas(t, ["173,344 160,336 146,335", "173,344 186,336 200,335", "93,356 106,364 121,364", "251,354 238,362 223,362",
+                          "98,398 112,403 126,401", "246,398 232,403 218,401"], AZ_L, 2.6)
+            t.traco("132,350 131,376 131,412", 1.8, AZ_L, afina=(0.2, 1), opac=0.8)
+            t.traco("212,350 213,376 213,412", 1.8, AZ_L, afina=(0.2, 1), opac=0.8)
+            t.sombra_projetada("70,280* 270,280* 262,324 190,334 172,314 154,334 82,324 70,300*", 0, 7)
 
     # --- camisa branca
     if not costas:
@@ -367,7 +376,7 @@ def _chalao_corpo(t, costas=False):
 
     # --- braços
     for lado in (-1, 1):
-        with t.em(centro=(173, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(centro=(173, 0), espelha=lado > 0):
             mao_redonda(t, 58.6, 321, +1, PE, esc=1.10, rot=9)
             t.forma("40,306* 80,314* 79,325~2 39,317~2", BR, linha=2.4, sombra=3)
             with t.peca("106,177* 84,180 66,202 52,240 42,280 36.6,304~4 82,314.6~4 90,284 98,250 106,218", VD, linha=3.0, sombra=8):

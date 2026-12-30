@@ -48,15 +48,17 @@ def _calca_noite(t, linha_calca, fundo_=" 570,640* 110,640*"):
 
 def _prefeito_corpo(t, costas=False):
     # braço de trás
-    with t.peca("256,206* 214,226 168,264 128,314 104,366 97,404 104,426 124,434 146,424 156,392 190,330 236,270", PELE, linha=WP, sombra=8):
-        t.traco("112,430 116,416 114,404", 2.6, PELE_LINHA, afina=(1, 0.2))
-        t.traco("126,434 131,420 129,408", 2.6, PELE_LINHA, afina=(1, 0.2))
+    with junta(t, "braco_e"):
+        with t.peca("256,206* 214,226 168,264 128,314 104,366 97,404 104,426 124,434 146,424 156,392 190,330 236,270", PELE, linha=WP, sombra=8):
+            t.traco("112,430 116,416 114,404", 2.6, PELE_LINHA, afina=(1, 0.2))
+            t.traco("126,434 131,420 129,408", 2.6, PELE_LINHA, afina=(1, 0.2))
     # pernas e sapatões
-    sapato(t, 204, 660, -1, COURO, esc=1.44, linha=WP / 1.44)
-    sapato(t, 434, 652, +1, COURO, esc=1.88, linha=WP / 1.88)
-    t.forma("176,530* 268,560* 256,610 246,656~4 152,654~4 160,600", NOITE, linha=WP, sombra=9)
-    with t.peca("352,580* 486,540* 498,590 494,656~4 364,660~4 364,626", NOITE, linha=WP, sombra=9):
-        dobrinhas(t, ["496,612 478,622 456,622", "364,630 382,640 404,639"], NOITE_L, 3.2)
+    with junta(t, "pernas"):
+        sapato(t, 204, 660, -1, COURO, esc=1.44, linha=WP / 1.44)
+        sapato(t, 434, 652, +1, COURO, esc=1.88, linha=WP / 1.88)
+        t.forma("176,530* 268,560* 256,610 246,656~4 152,654~4 160,600", NOITE, linha=WP, sombra=9)
+        with t.peca("352,580* 486,540* 498,590 494,656~4 364,660~4 364,626", NOITE, linha=WP, sombra=9):
+            dobrinhas(t, ["496,612 478,622 456,622", "364,630 382,640 404,639"], NOITE_L, 3.2)
 
     # barrigão: camiseta e calça na mesma peça
     corpo = "343,214 424,226 494,280 538,352 548,420 532,494 486,560 420,602 343,614 266,602 196,556 152,492 138,420 148,346 194,274 262,226"
@@ -83,19 +85,20 @@ def _prefeito_corpo(t, costas=False):
         t.traco("444,282 470,304 490,336 502,366 520,378 538,368 543,342 532,304 508,266 476,238 452,232", WP, afina=(0.15, 1))
         return
     t.forma(elipse(343, 511, 6.4), (240, 196, 60), linha=2.4, sombra=1.6)
-    with t.em(342, 400, rot=27):
-        _martelo(t)
+    with junta(t, "braco_d"):
+        with t.em(342, 400, rot=27):
+            _martelo(t)
 
-    # braço da frente segurando o martelo
-    braco = "440,244* 452,232 474,238 506,268 527,306 522,344 500,392 470,436 456,462 438,482 404,493 368,484 346,460 342,428 356,404 382,394 398,399* 424,366 446,326 452,284"
-    with t.peca(braco, PELE, linha=WP, sombra=10):
-        t.sombra_projetada(BOLA_PREF, 6, 14, opac=0.8, tom=TOM_CABELO)
-        for a in ("345,424 362,426 374,421", "343,447 361,449 374,444", "356,472 370,470 380,464"):
-            t.traco(a, 2.8, PELE_LINHA, afina=(1, 0.2))
-        t.traco("398,399 390,409 390,422", 3.0, PELE_LINHA, afina=(1, 0.15))
-        t.traco("505,330 494,350 480,366", 2.6, PELE_LINHA, afina=(0.1, 0.2), opac=0.7)
-    # alça da regata por cima do ombro
-    t.forma("352,392 372,384 392,392 398,408 388,422 370,424 354,414", PELE, linha=3.0, sombra=4)
+        # braço da frente segurando o martelo
+        braco = "440,244* 452,232 474,238 506,268 527,306 522,344 500,392 470,436 456,462 438,482 404,493 368,484 346,460 342,428 356,404 382,394 398,399* 424,366 446,326 452,284"
+        with t.peca(braco, PELE, linha=WP, sombra=10):
+            t.sombra_projetada(BOLA_PREF, 6, 14, opac=0.8, tom=TOM_CABELO)
+            for a in ("345,424 362,426 374,421", "343,447 361,449 374,444", "356,472 370,470 380,464"):
+                t.traco(a, 2.8, PELE_LINHA, afina=(1, 0.2))
+            t.traco("398,399 390,409 390,422", 3.0, PELE_LINHA, afina=(1, 0.15))
+            t.traco("505,330 494,350 480,366", 2.6, PELE_LINHA, afina=(0.1, 0.2), opac=0.7)
+        # alça da regata por cima do ombro
+        t.forma("352,392 372,384 392,392 398,408 388,422 370,424 354,414", PELE, linha=3.0, sombra=4)
 
 
 def _prefeito_boca(t):
@@ -199,20 +202,22 @@ BOLA_XER = elipse(772, 297, 124)
 
 
 def _xerife_corpo(t, costas=False):
-    sapato(t, 734, 682, -1, CINZA_SAPATO, esc=1.08, linha=WX)
-    sapato(t, 786, 682, +1, CINZA_SAPATO, esc=1.08, linha=WX)
-    with t.peca("710,560* 810,560* 810,620 809,686~3 764,688~3 760,604* 756,688~3 711,686~3 710,620", MAR, linha=WX, sombra=7):
-        dobrinhas(t, ["760,604 750,596 738,595", "760,604 770,596 783,595", "711,634 721,641 733,641", "810,630 799,638 787,638"], MAR_L, 2.6)
-        t.sombra_projetada("690,550* 840,550* 840,572* 766,588 690,572*", 0, 6)
+    with junta(t, "pernas"):
+        sapato(t, 734, 682, -1, CINZA_SAPATO, esc=1.08, linha=WX)
+        sapato(t, 786, 682, +1, CINZA_SAPATO, esc=1.08, linha=WX)
+        with t.peca("710,560* 810,560* 810,620 809,686~3 764,688~3 760,604* 756,688~3 711,686~3 710,620", MAR, linha=WX, sombra=7):
+            dobrinhas(t, ["760,604 750,596 738,595", "760,604 770,596 783,595", "711,634 721,641 733,641", "810,630 799,638 787,638"], MAR_L, 2.6)
+            t.sombra_projetada("690,550* 840,550* 840,572* 766,588 690,572*", 0, 6)
 
     # braço na cintura (atrás do tronco)
-    with t.peca("838,500* 852,512 850,530 836,542 818,544 806,534 808,514 822,502", PELE, linha=2.8, sombra=4):
-        for a in ("810,520 818,522 824,528", "808,530 816,532 820,538"):
-            t.traco(a, 2.0, PELE_LINHA, afina=(1, 0.2))
-    with t.peca("800,400* 838,398 872,414 889,446 880,488 852,526~3 823,502~3 840,480 844,462 834,449 806,450*", MAR, linha=WX, sombra=8):
-        dobrinhas(t, ["844,462 857,456 868,456", "842,472 853,472 863,476"], MAR_L, 2.6)
-        t.traco("824,496 838,506 855,521", 2.2, MAR_L, afina=(1, 1))
-        t.sombra_projetada(BOLA_XER, 6, 10, opac=0.6)
+    with junta(t, "braco_d"):
+        with t.peca("838,500* 852,512 850,530 836,542 818,544 806,534 808,514 822,502", PELE, linha=2.8, sombra=4):
+            for a in ("810,520 818,522 824,528", "808,530 816,532 820,538"):
+                t.traco(a, 2.0, PELE_LINHA, afina=(1, 0.2))
+        with t.peca("800,400* 838,398 872,414 889,446 880,488 852,526~3 823,502~3 840,480 844,462 834,449 806,450*", MAR, linha=WX, sombra=8):
+            dobrinhas(t, ["844,462 857,456 868,456", "842,472 853,472 863,476"], MAR_L, 2.6)
+            t.traco("824,496 838,506 855,521", 2.2, MAR_L, afina=(1, 1))
+            t.sombra_projetada(BOLA_XER, 6, 10, opac=0.6)
     # paletó
     with t.peca("712,392* 812,392* 820,440 826,510 818,570~7 768,583 710,574~7 712,500 708,440", MAR, linha=WX, sombra=9):
         dobrinhas(t, ["710,520 722,528 736,529", "825,530 812,539 797,541"], MAR_L, 2.6)
@@ -235,11 +240,12 @@ def _xerife_corpo(t, costas=False):
         t.forma("757,414~3 781,414~3 778,429~3 760,429~3", clarear(VM, 0.08), linha=2.6, sombra=3)
         _estrela_xerife(t, 748, 506)
     # braço solto
-    mao_redonda(t, 705, 552, +1, esc=1.12, rot=3)
-    with t.peca("722,402* 706,410 694,440 687,490 682,541~3 681.6,552~4 727,549~4 730,500 734,450", MAR, linha=WX, sombra=7):
-        t.traco("682.6,540 704,544.6 728,538.6", 2.2, MAR_L, afina=(1, 1))
-        dobrinhas(t, ["731,470 719,478 706,478", "730,480 721,488 711,490"], MAR_L, 2.6)
-        t.sombra_projetada(BOLA_XER, 0, 10, opac=0.6)
+    with junta(t, "braco_e"):
+        mao_redonda(t, 705, 552, +1, esc=1.12, rot=3)
+        with t.peca("722,402* 706,410 694,440 687,490 682,541~3 681.6,552~4 727,549~4 730,500 734,450", MAR, linha=WX, sombra=7):
+            t.traco("682.6,540 704,544.6 728,538.6", 2.2, MAR_L, afina=(1, 1))
+            dobrinhas(t, ["731,470 719,478 706,478", "730,480 721,488 711,490"], MAR_L, 2.6)
+            t.sombra_projetada(BOLA_XER, 0, 10, opac=0.6)
 
 
 def _estrela_xerife(t, x, y, larg=1.0):
@@ -417,14 +423,15 @@ BOLA_AG = elipse(382, 147, 132.5)
 
 
 def _agente_corpo(t, gravata, costas=False):
-    sapato(t, 322, 574, -1, SAPATO_AG, esc=0.98, linha=WA)
-    sapato(t, 382, 574, +1, SAPATO_AG, esc=0.98, linha=WA)
-    with t.peca("296,446* 408,446* 407,510 406,578~3 357,580~3 352,492* 347,580~3 298,578~3 297,510", PRETO, linha=WA, sombra=7):
-        t.traco("351.6,466 352,480 352,492", 2.4, PRETO_L, afina=(1, 1))
-        dobrinhas(t, ["298,522 309,529 322,529", "407,518 395,526 382,526", "352,492 341,485 329,484", "352,492 363,485 375,484"], PRETO_L, 2.6)
-        for a in ("322,500 321,540 321,576", "382,500 383,540 383,576"):
-            t.traco(a, 1.8, BRILHO_TERNO, afina=(0.1, 0.8), opac=0.55)
-        t.sombra_projetada("280,440* 420,440* 420,464* 352,472 280,464*", 0, 5)
+    with junta(t, "pernas"):
+        sapato(t, 322, 574, -1, SAPATO_AG, esc=0.98, linha=WA)
+        sapato(t, 382, 574, +1, SAPATO_AG, esc=0.98, linha=WA)
+        with t.peca("296,446* 408,446* 407,510 406,578~3 357,580~3 352,492* 347,580~3 298,578~3 297,510", PRETO, linha=WA, sombra=7):
+            t.traco("351.6,466 352,480 352,492", 2.4, PRETO_L, afina=(1, 1))
+            dobrinhas(t, ["298,522 309,529 322,529", "407,518 395,526 382,526", "352,492 341,485 329,484", "352,492 363,485 375,484"], PRETO_L, 2.6)
+            for a in ("322,500 321,540 321,576", "382,500 383,540 383,576"):
+                t.traco(a, 1.8, BRILHO_TERNO, afina=(0.1, 0.8), opac=0.55)
+            t.sombra_projetada("280,440* 420,440* 420,464* 352,472 280,464*", 0, 5)
 
     if costas:
         with t.peca("322,262* 306,266 296,290 292,350 292,440 293,461~5 336,468 352,467 368,468 411,461~5 412,440 412,350 408,290 398,266 382,262*", PRETO, linha=WA, sombra=8):
@@ -457,7 +464,7 @@ def _agente_corpo(t, gravata, costas=False):
             t.mancha(elipse(355.8, y - 1.2, 1.2), (255, 255, 255), 0.8)
     # braços
     for lado in (-1, 1):
-        with t.em(centro=(352, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(centro=(352, 0), espelha=lado > 0):
             _braco_agente(t)
 
 
@@ -752,11 +759,24 @@ def _punho_amongo(t):
         t.traco("311,500 320,490 334,485", 3.6, LARANJA_C, afina=(0.2, 0.2), opac=0.9)
 
 
+PES_AMONGO = (("362,604", "348,620", "324,617", "303,598"), ("462,613", "438,622", "412,616", "398,594"))
+
+
+def sobe_pes(corpo, pes, quanto):
+    """Levanta os pezinhos de um corpo que é uma peça só. quanto: quantas unidades sobe cada pé."""
+    for pontos, dy in zip(pes, quanto):
+        for p in pontos if dy else ():
+            x, y = p.split(",")
+            corpo = corpo.replace(p, f"{x},{float(y) - dy:.2f}")
+    return corpo
+
+
 def _amongo_corpo(t, costas=False):
-    _chapeuzinho(t)
+    with junta(t, "cabeca"):
+        _chapeuzinho(t)
     if not costas:
         _mochila(t)
-    with t.peca(CORPO_AMONGO, LARANJA, linha=WM, sombra=15):
+    with t.peca(sobe_pes(CORPO_AMONGO, PES_AMONGO, (t.pose or {}).get("pes", (0, 0))), LARANJA, linha=WM, sombra=15):
         t.traco("312,344 328,322 354,308", 5.0, LARANJA_C, afina=(0.2, 0.2), opac=0.9)
         t.traco("297,560 322,568 368,562", 2.6, LARANJA_L, afina=(1, 0.8))
         t.traco("393,564 430,571 478,560", 2.6, LARANJA_L, afina=(0.8, 1))
@@ -774,7 +794,8 @@ def amongo_cabeca(t, cara="normal", costas=False):
     with t.em(centro=(322, 390), esc=(0.955, 0.975)):
         _visor_amongo(t, cara)
         simbolos(t, ROSTO_AMONGO, cara)
-    _punho_amongo(t)
+    with junta(t, "punho"):
+        _punho_amongo(t)
 
 
 def amongo_busto(t, cara="normal"):
@@ -1201,16 +1222,36 @@ def _garra(t, x, y, rot, esc=1.0):
             t.mancha(elipse(-3, -3.4, 2.4, 1.8), (255, 255, 255), 0.95)
 
 
+BRACOS_IG = (("700,330 640,296 560,284 490,300 432,336", 414, 350, 146), ("700,352 640,374 570,398 500,440 456,480", 438, 498, 132),
+             ("716,330 776,296 856,278 930,288 990,320", 1008, 332, 28), ("716,352 780,366 850,396 924,430 984,472", 1002, 486, 40))
+
+
+def balanca(cam, fase, forca):
+    """Faz um braço mecânico ondular: a raiz fica parada e a ponta é o que mais mexe."""
+    pts = [tuple(map(float, p.split(","))) for p in cam.split()]
+    n = len(pts) - 1
+    return [(x + forca * 0.5 * (i / n) ** 1.6 * math.cos(fase - i * 0.55), y + forca * (i / n) ** 1.4 * math.sin(fase - i * 0.55)) for i, (x, y) in enumerate(pts)]
+
+
 def _bracos_mecanicos(t):
     """Os quatro braços que saem das costas dela."""
-    _tentaculo(t, "700,330 640,296 560,284 490,300 432,336", 33, 22)
-    _tentaculo(t, "700,352 640,374 570,398 500,440 456,480", 33, 22)
-    _tentaculo(t, "716,330 776,296 856,278 930,288 990,320", 33, 22)
-    _tentaculo(t, "716,352 780,366 850,396 924,430 984,472", 33, 22)
-    _garra(t, 414, 350, 146)
-    _garra(t, 438, 498, 132)
-    _garra(t, 1008, 332, 28)
-    _garra(t, 1002, 486, 40)
+    fase, forca = (t.pose or {}).get("onda", (0, 0))
+    garras = []
+    for i, (cam, x, y, rot) in enumerate(BRACOS_IG):
+        if forca:
+            p = balanca(cam, fase + i * 1.7, forca)
+            (xa, ya), (xd, yd) = (tuple(map(float, q.split(","))) for q in cam.split()[-2:])
+            (xb, yb), (xc, yc) = p[-2:]
+            gira = math.degrees(math.atan2(yc - yb, xc - xb) - math.atan2(yd - ya, xd - xa))
+            c, s = math.cos(math.radians(gira)), math.sin(math.radians(gira))
+            dx, dy = x - xd, y - yd
+            garras.append((xc + dx * c - dy * s, yc + dx * s + dy * c, rot + gira))
+            cam = " ".join(f"{a:.2f},{b:.2f}" for a, b in p)
+        else:
+            garras.append((x, y, rot))
+        _tentaculo(t, cam, 33, 22)
+    for x, y, rot in garras:
+        _garra(t, x, y, rot)
 
 
 def _placa_costas(t):

@@ -1,4 +1,8 @@
 """Peças que se repetem em vários personagens: mãos, sapatos, olhos, sorrisos."""
+from contextlib import contextmanager
+
+import numpy as np
+
 from .curvas import arco, elipse, estrela, ler, ret  # noqa: F401
 from .motor import LINHA, alfa, clarear, escurecer, misturar, tom_sombra  # noqa: F401
 
@@ -18,6 +22,47 @@ def degrade(cam, c):
 
 def bochecha(t, x, y, rx=11, ry=7, c=(255, 110, 100), opac=0.30):
     t.mancha(elipse(x, y, rx, ry), c, opac, macio=min(rx, ry) * 0.42)
+
+
+def mexe_pontos(cam, fn):
+    """O mesmo desenho com cada ponto mudado de lugar: fn(x, y) devolve o lugar novo."""
+    novo = []
+    for p in cam.split():
+        n = len(p.rstrip("*").split("~")[0])
+        x, y = fn(*map(float, p[:n].split(",")))
+        novo.append(f"{x:.2f},{y:.2f}{p[n:]}")
+    return " ".join(novo)
+
+
+# ----------------------------------------------------------------------- juntas
+SOME = "some"  # numa pose: este pedaço não aparece
+BRACO = {-1: "braco_e", 1: "braco_d"}  # o da esquerda e o da direita da tela
+PERNA = {-1: "perna_e", 1: "perna_d"}
+
+
+@contextmanager
+def junta(t, nome):
+    """Um pedaço do boneco que pode se mexer sozinho.
+
+    Na folha parada (sem t.pose), o desenho sai do jeito de sempre. No filme, t.pose diz o que
+    fazer com cada pedaço: uma matriz que move e gira, ou SOME para ele não aparecer."""
+    m = t.pose.get(nome) if t.pose else None
+    if m is None:
+        yield
+    elif isinstance(m, str):
+        velho, t.mudo = t.mudo, True
+        try:
+            yield
+        finally:
+            t.mudo = velho
+    else:  # a matriz vale nas medidas da folha do boneco, mesmo se o pedaço já está deslocado
+        M, raiz = t.M, t.raiz
+        novo = raiz @ m
+        t.raiz, t.M = novo, (novo @ np.linalg.inv(raiz) @ np.vstack([M, (0, 0, 1)]))[:2]
+        try:
+            yield
+        finally:
+            t.M, t.raiz = M, raiz
 
 
 # ------------------------------------------------------------------------- mãos
@@ -211,5 +256,6 @@ def boneco(corpo, cabeca, lado, eixo):
         costas = vista == "costas"
         with t.em(centro=(eixo, 0), espelha=costas):
             corpo(t, costas)
-            cabeca(t, cara, costas)
+            with junta(t, "cabeca"):
+                cabeca(t, cara, costas)
     return desenha

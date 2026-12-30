@@ -39,15 +39,16 @@ def _dani_manga(t):
 
 def _dani_corpo(t, costas=False):
     # --- tênis e calça
-    tenis(t, 321, 674, -1)
-    tenis(t, 378, 674, +1)
-    with t.peca("298,560* 401,560* 402,620 403,676~3 355,678~3 350,608* 345,678~3 296,676~3 297,620", JEANS, sombra=6):
-        t.traco("349.6,574 349.8,592 350,610", 2.0, JEANS_L, afina=(1, 1))
-        dobrinhas(t, ["296,622 305,628 317,628", "403,618 393,625 381,625", "347,646 338,650 327,648", "353,650 363,654 374,652",
-                      "350,606 341,600 329,599", "350,606 360,600 371,600"], JEANS_L)
-        t.traco("296,667 322,669.6 346,668", 1.6, JEANS_L, afina=(1, 1))
-        t.traco("354,668 378,669.8 404,667", 1.6, JEANS_L, afina=(1, 1))
-        t.sombra_projetada("290,560* 410,560* 410,574* 350,578 290,574*", 0, 4)
+    with junta(t, "pernas"):
+        tenis(t, 321, 674, -1)
+        tenis(t, 378, 674, +1)
+        with t.peca("298,560* 401,560* 402,620 403,676~3 355,678~3 350,608* 345,678~3 296,676~3 297,620", JEANS, sombra=6):
+            t.traco("349.6,574 349.8,592 350,610", 2.0, JEANS_L, afina=(1, 1))
+            dobrinhas(t, ["296,622 305,628 317,628", "403,618 393,625 381,625", "347,646 338,650 327,648", "353,650 363,654 374,652",
+                          "350,606 341,600 329,599", "350,606 360,600 371,600"], JEANS_L)
+            t.traco("296,667 322,669.6 346,668", 1.6, JEANS_L, afina=(1, 1))
+            t.traco("354,668 378,669.8 404,667", 1.6, JEANS_L, afina=(1, 1))
+            t.sombra_projetada("290,560* 410,560* 410,574* 350,578 290,574*", 0, 4)
 
     # --- blusa
     with t.peca("294,414* 406,414* 404,470 402.5,574~5 350,577 296.5,574~5 295,470", ROXO, sombra=7):
@@ -56,10 +57,12 @@ def _dani_corpo(t, costas=False):
         dobrinhas(t, ["295,528 306,535 321,536", "403,520 392,528 376,530", "403,546 394,551 382,551"], ROXO_L)
         t.sombra_projetada("280,404* 434,404* 434,422* 350,428 280,422*", 0, 8, opac=0.6)
 
-    mao_bloco(t, 277.5, 534, +1, rot=5)
-    mao_bloco(t, 421.5, 534, -1, rot=-5)
+    with junta(t, "braco_e"):
+        mao_bloco(t, 277.5, 534, +1, rot=5)
+    with junta(t, "braco_d"):
+        mao_bloco(t, 421.5, 534, -1, rot=-5)
     for lado in (-1, 1):
-        with t.em(centro=(349.5, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(centro=(349.5, 0), espelha=lado > 0):
             _dani_manga(t)
 
     # --- cachecol arco-íris
@@ -248,17 +251,19 @@ def _faixa_x(t, cam, brilho, dobra=None):
 
 def _samu_corpo(t, costas=False):
     if not costas:
-        _samu_pontas(t)
+        with junta(t, "cabeca"), junta(t, "pontas"):
+            _samu_pontas(t)
     # --- pernas e pés descalços (uma peça só)
-    for x, lado in ((126, -1), (176.5, 1)):
-        _samu_perna(t, x, lado)
-    # --- bermuda
-    with t.peca("104,574* 197,574* 199.6,634~3 154,637~3 150.6,612* 148,637~3 102,634~3", VERM, sombra=6):
-        t.traco("150.6,590 150.8,602 150.6,612", 2.0, VERM_L, afina=(1, 1))
-        t.traco("103,627.6 126,630 148,629.4", 1.5, VERM_L, afina=(1, 1))
-        t.traco("154,629.4 176,630 199,627.6", 1.5, VERM_L, afina=(1, 1))
-        dobrinhas(t, ["151,612 143,606.6 133,606", "151,612 159,606.6 169,606", "103,604 111,609 119,609"], VERM_L)
-        t.sombra_projetada("90,570* 210,570* 210,588* 150,591 90,588*", 0, 4)
+    with junta(t, "pernas"):
+        for x, lado in ((126, -1), (176.5, 1)):
+            _samu_perna(t, x, lado)
+        # --- bermuda
+        with t.peca("104,574* 197,574* 199.6,634~3 154,637~3 150.6,612* 148,637~3 102,634~3", VERM, sombra=6):
+            t.traco("150.6,590 150.8,602 150.6,612", 2.0, VERM_L, afina=(1, 1))
+            t.traco("103,627.6 126,630 148,629.4", 1.5, VERM_L, afina=(1, 1))
+            t.traco("154,629.4 176,630 199,627.6", 1.5, VERM_L, afina=(1, 1))
+            dobrinhas(t, ["151,612 143,606.6 133,606", "151,612 159,606.6 169,606", "103,604 111,609 119,609"], VERM_L)
+            t.sombra_projetada("90,570* 210,570* 210,588* 150,591 90,588*", 0, 4)
 
     # --- camiseta branca com o X vermelho
     with t.peca("103,440* 200,440* 197,500 198,586~4 150,589 104,586~4 105,500", BR, sombra=7):
@@ -269,16 +274,19 @@ def _samu_corpo(t, costas=False):
         _faixa_x(t, "116,436* 97,445* 128,474 150,503 170,538 178,567~3 198,563~3 189,534 169,498 146,465", "108,447 134,470 158,502 181,552",
                  "137,477 146,470.6 155,468")
         t.sombra_projetada("80,430* 235,430* 235,450* 150,455 80,450*", 0, 7, opac=0.55)
-    mao_bloco(t, 85.5, 552, +1, rot=5, esc=0.96)
-    mao_bloco(t, 216.5, 552, -1, rot=-5, esc=0.96)
+    with junta(t, "braco_e"):
+        mao_bloco(t, 85.5, 552, +1, rot=5, esc=0.96)
+    with junta(t, "braco_d"):
+        mao_bloco(t, 216.5, 552, -1, rot=-5, esc=0.96)
     for lado in (-1, 1):
-        with t.em(centro=(151, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(centro=(151, 0), espelha=lado > 0):
             with t.peca("108,443* 93,443 85,460 77,500 69.6,549~3 101,556~3 105,528 109,490 111,460", BR, sombra=6):
                 t.traco("70.6,542.6 86,547.4 102,548.6", 1.6, BR_L, afina=(1, 1))
                 dobrinhas(t, ["110,498 101,504 91,504", "109,508 102,513 95,514"], BR_L)
                 t.sombra_projetada("60,430* 130,430* 130,448* 60,448*", 0, 5, opac=0.55)
     if costas:
-        _samu_pontas(t)
+        with junta(t, "cabeca"), junta(t, "pontas"):
+            _samu_pontas(t)
 
 
 def _costura(t, y, x0=110):
@@ -425,15 +433,16 @@ def _rafa_manga(t):
 
 
 def _rafa_corpo(t, costas=False):
-    tenis(t, 542, 658, -1)
-    tenis(t, 595, 658, +1)
-    with t.peca("518,548* 621,548* 621,606 622,661~3 573,663~3 569.6,596* 564,663~3 515,661~3 517,606", MARINHO, sombra=6):
-        t.traco("569.4,564 569.6,580 569.6,597", 2.0, MARINHO_L, afina=(1, 1))
-        dobrinhas(t, ["516,608 525,614 537,614", "621,604 611,611 599,611", "566,632 557,636 546,634", "572,636 582,640 593,638",
-                      "569.6,596 560,590 549,589", "569.6,596 579,590 590,590"], MARINHO_L)
-        t.traco("515,652 540,654.6 565,653", 1.6, MARINHO_L, afina=(1, 1))
-        t.traco("572,653 596,654.6 622,652", 1.6, MARINHO_L, afina=(1, 1))
-        t.sombra_projetada("500,540* 640,540* 640,562* 568,566 500,562*", 0, 4)
+    with junta(t, "pernas"):
+        tenis(t, 542, 658, -1)
+        tenis(t, 595, 658, +1)
+        with t.peca("518,548* 621,548* 621,606 622,661~3 573,663~3 569.6,596* 564,663~3 515,661~3 517,606", MARINHO, sombra=6):
+            t.traco("569.4,564 569.6,580 569.6,597", 2.0, MARINHO_L, afina=(1, 1))
+            dobrinhas(t, ["516,608 525,614 537,614", "621,604 611,611 599,611", "566,632 557,636 546,634", "572,636 582,640 593,638",
+                          "569.6,596 560,590 549,589", "569.6,596 579,590 590,590"], MARINHO_L)
+            t.traco("515,652 540,654.6 565,653", 1.6, MARINHO_L, afina=(1, 1))
+            t.traco("572,653 596,654.6 622,652", 1.6, MARINHO_L, afina=(1, 1))
+            t.sombra_projetada("500,540* 640,540* 640,562* 568,566 500,562*", 0, 4)
 
     # --- camiseta ciano
     if not costas:
@@ -444,8 +453,10 @@ def _rafa_corpo(t, costas=False):
             t.sombra_projetada("480,396* 645,396* 645,408* 562,414 480,408*", 0, 8, tom=(140, 150, 210), opac=0.8)
 
     # --- jaqueta aberta
-    mao_bloco(t, 498, 526, +1, rot=5)
-    mao_bloco(t, 641, 526, -1, rot=-5)
+    with junta(t, "braco_e"):
+        mao_bloco(t, 498, 526, +1, rot=5)
+    with junta(t, "braco_d"):
+        mao_bloco(t, 641, 526, -1, rot=-5)
     if costas:
         with t.peca("512,398* 626,398* 622,480 622.6,563~4 569,567.6 515.6,563~4 516,480", MAG, sombra=7):
             t.traco("515,556 569,560.6 623,556", 1.6, MAG_L, afina=(1, 1))
@@ -456,7 +467,7 @@ def _rafa_corpo(t, costas=False):
     else:
         _rafa_jaqueta(t)
     for lado in (-1, 1):
-        with t.em(centro=(569.5, 0), espelha=lado > 0):
+        with junta(t, BRACO[lado]), t.em(centro=(569.5, 0), espelha=lado > 0):
             _rafa_manga(t)
 
 
@@ -621,7 +632,7 @@ def _lc_cabelo(t, forma=CABELO_LC):
 
 def _bola_calca(t, dx=0.0, dy=0.0):
     """Pernas da família 'cabeça de bola' (LC e Léo usam a mesma calça e o mesmo tênis)."""
-    with t.em(dx, dy):
+    with junta(t, "pernas"), t.em(dx, dy):
         tenis(t, 797, 666, -1, CINZA_TENIS, esc=0.80, linha=2.6)
         tenis(t, 843, 666, +1, CINZA_TENIS, esc=0.80, linha=2.6)
         with t.peca("773,570* 862,570* 862,600 864,668~3 825,670~3 821,626* 815,670~3 776,668~3 775,600", TEAL, linha=2.8, sombra=5):
@@ -641,10 +652,12 @@ def _bola_blusa(t, c, cl, dx=0.0, dy=0.0, pele=PELE, dobra=None):
                 t.traco(f"{x},575.6 {x},583.6", 1.4, cl, afina=(0.6, 0.6), opac=0.8)
             dobrinhas(t, ["862,548 851,555 838,556", "774,552 784,558 797,558.6"], cl)
             t.sombra_projetada("760,480* 880,480* 868,504 846,517 814,522.6 786,517 766,504", 0, 8, opac=0.6)
-        mao_redonda(t, 759.5, 600, +1, pele, rot=5, esc=0.92, dobra=dobra)
-        mao_redonda(t, 877, 600, -1, pele, rot=-5, esc=0.92, dobra=dobra)
+        with junta(t, "braco_e"):
+            mao_redonda(t, 759.5, 600, +1, pele, rot=5, esc=0.92, dobra=dobra)
+        with junta(t, "braco_d"):
+            mao_redonda(t, 877, 600, -1, pele, rot=-5, esc=0.92, dobra=dobra)
         for lado in (-1, 1):
-            with t.em(centro=(818, 0), espelha=lado > 0):
+            with junta(t, BRACO[lado]), t.em(centro=(818, 0), espelha=lado > 0):
                 with t.peca("781,498* 766,506 756,526 748,560 744.6,592~3 744.4,601~4 773,605~4 776,588 781,556 784,528", c, linha=2.8, sombra=5):
                     t.traco("745,592.6 758,597 775,597", 1.7, cl, afina=(1, 1))
                     for x in range(750, 776, 5):
@@ -740,11 +753,13 @@ def lc_cabeca(t, cara="normal", costas=False, cabelo=True):
 
 def _lc_corpo(t, costas=False):
     if not costas:
-        _lc_cabelo(t)
+        with junta(t, "cabeca"):
+            _lc_cabelo(t)
     _bola_calca(t)
     _bola_blusa(t, VERDE, VERDE_L)
     if costas:
-        _lc_cabelo(t)
+        with junta(t, "cabeca"):
+            _lc_cabelo(t)
 
 
 def _lc_lado(t):

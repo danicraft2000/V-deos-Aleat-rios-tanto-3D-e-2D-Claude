@@ -62,8 +62,9 @@ def feixe(t, x, y0, y1, w0, w1, c=CIANO):
     t.pintar(t.m_forma(cam(0.52)).desfoca(larg * 0.13 * k), (255, 255, 255), 0.96)
 
 
-def tempestade(t, cx=640, cy=60, semente=3, escuro=0.0, cores=((14, 18, 66), (30, 66, 168), (112, 214, 255))):
-    """O céu da tempestade azul: nuvens girando em volta de um buraco de luz em (cx, cy)."""
+def tempestade(t, cx=640, cy=60, semente=3, escuro=0.0, cores=((14, 18, 66), (30, 66, 168), (112, 214, 255)), gira=0.0):
+    """O céu da tempestade azul: nuvens girando em volta de um buraco de luz em (cx, cy).
+    gira: quantos segundos as nuvens já rodaram (as de dentro vão mais depressa)."""
     noite_, meio, claro = (misturar(c, (8, 8, 30), escuro) for c in cores)
     t.mancha(TUDO, noite_, grad=("reto", 0, 0, 0, 600, [(0, noite_), (0.5, meio), (1, claro)]))
     luz(t, cx, cy, 420, claro, 0.9)
@@ -75,7 +76,7 @@ def tempestade(t, cx=640, cy=60, semente=3, escuro=0.0, cores=((14, 18, 66), (30
         voltas = round(13 + 15 * u)
         bolas, miolo = Cam([]), Cam([])
         for j in range(voltas):
-            a = 2 * math.pi * (j + r.uniform(-0.25, 0.25)) / voltas
+            a = 2 * math.pi * (j + r.uniform(-0.25, 0.25)) / voltas + gira * (0.95 - 0.70 * u)
             tam = (54 + 74 * u) * r.uniform(0.80, 1.25)
             q = r.uniform(0.97, 1.06)
             x, y = cx + rx * q * math.cos(a), cy + ry * q * math.sin(a)

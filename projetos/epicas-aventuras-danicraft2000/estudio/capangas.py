@@ -3,7 +3,7 @@
 Os dois são desenhados com os pés em (0, 0). O mini tem 134 de altura e o robô, 372.
 """
 from .comum import *  # noqa: F401,F403
-from .viloes import ACO, ACO_L, _garra, _rebites, _tentaculo
+from .viloes import ACO, ACO_L, _garra, _rebites, _tentaculo, sobe_pes
 
 CORES_MINI = {"vermelho": (232, 44, 48), "verde": (46, 178, 74), "roxo": (138, 66, 226), "rosa": (246, 92, 176),
               "amarelo": (250, 204, 40), "branco": (236, 238, 248), "azul": (44, 96, 232), "limão": (140, 226, 62)}
@@ -11,6 +11,7 @@ ACO_E = (84, 88, 112)
 VERDE_LAB = (70, 236, 130)
 CORPO_MINI = ("-44,-58 -41,-86 -24,-106 4,-112 32,-105 48,-84 50,-56 49,-30 46,-10 38,0 22,2 12,-4 9,-15~3 -1,-15~3"
               " -4,-4 -14,2 -30,0 -39,-10 -43,-30")
+PES_MINI = (("-4,-4", "-14,2", "-30,0", "-39,-10"), ("46,-10", "38,0", "22,2", "12,-4"))
 
 
 def _olhinho(t, x, y, lado):
@@ -33,16 +34,18 @@ def mini(t, cor=CORES_MINI["vermelho"], garras=True):
     with t.peca("-60,-76~8 -34,-78 -34,-24 -58,-26~8 -61,-50", cor, linha=3.0, sombra=5):
         t.traco("-60,-58 -46,-57 -34,-57", 2.2, l_, afina=(1, 1))
     if garras:  # bracinho de trás, levantado
-        t.forma("40,-66 50,-78 62,-84 70,-78 68,-66 58,-56 46,-50", escurecer(cor, 0.10), linha=3.0, sombra=4)
-    with t.peca(CORPO_MINI, cor, linha=3.0, sombra=9):
+        with junta(t, "braco_d"):
+            t.forma("40,-66 50,-78 62,-84 70,-78 68,-66 58,-56 46,-50", escurecer(cor, 0.10), linha=3.0, sombra=4)
+    with t.peca(sobe_pes(CORPO_MINI, PES_MINI, (t.pose or {}).get("pes", (0, 0))), cor, linha=3.0, sombra=9):
         t.traco("-35,-84 -26,-97 -10,-105", 4.0, clarear(cor, 0.55), afina=(0.2, 0.2), opac=0.9)
         t.traco("-42,-20 -20,-16 -2,-19", 2.0, l_, afina=(1, 0.8))
         t.traco("9,-18 28,-16 48,-20", 2.0, l_, afina=(0.8, 1))
         t.sombra_projetada(elipse(10, -72, 38, 27), 0, 6, opac=0.5)
     if garras:  # bracinho da frente
-        with t.peca("-30,-46 -38,-34 -36,-22 -26,-17 -15,-20 -10,-31 -14,-43", cor, linha=2.8, sombra=4):
-            t.traco("-22,-19 -22,-25 -19,-29", 2.0, l_, afina=(1, 0.2))
-            t.traco("-13,-24 -18,-26 -20,-29", 2.0, l_, afina=(1, 0.2))
+        with junta(t, "braco_e"):
+            with t.peca("-30,-46 -38,-34 -36,-22 -26,-17 -15,-20 -10,-31 -14,-43", cor, linha=2.8, sombra=4):
+                t.traco("-22,-19 -22,-25 -19,-29", 2.0, l_, afina=(1, 0.2))
+                t.traco("-13,-24 -18,-26 -20,-29", 2.0, l_, afina=(1, 0.2))
     # visor
     visor = elipse(11, -73, 34, 24, 3)
     m = t.m_forma(visor).engorda(4 * t.k)
@@ -64,11 +67,13 @@ def robo(t, dy=0.0):
             t.forma("52,-286~4 78,-290~4 82,-214* 54,-214*", ACO_E, linha=3.2, sombra=6)
             t.forma("48,-296~4 82,-300~4 83,-284~4 49,-281~4", (236, 66, 60), linha=3.2, sombra=4)
     # braços de mangueira
-    _tentaculo(t, "-84,-214 -128,-222 -160,-196 -164,-150", 30, 23)
-    _tentaculo(t, "84,-214 128,-226 164,-254 174,-304", 30, 23)
+    with junta(t, "braco_e"):
+        _tentaculo(t, "-84,-214 -128,-222 -160,-196 -164,-150", 30, 23)
+    with junta(t, "braco_d"):
+        _tentaculo(t, "84,-214 128,-226 164,-254 174,-304", 30, 23)
     # pernas: pistão, joelho e bota
     for s in (-1, 1):
-        with t.em(espelha=s < 0):
+        with junta(t, PERNA[s]), t.em(espelha=s < 0):
             t.forma(ret(27, -104, 51, -28, 4), ACO_E, linha=3.2, sombra=5)
             t.traco("33,-92 33,-66", 3.0, (214, 220, 236), afina=(0.4, 0.4), opac=0.7)
             t.forma(elipse(40, -66, 18), ACO, linha=3.2, sombra=6)
@@ -113,29 +118,32 @@ def robo(t, dy=0.0):
                 t.traco("80,-246 92,-257 106,-258", 3.6, (232, 236, 246), afina=(0.2, 0.2), opac=0.85)
                 _rebites(t, ((82, -224), (100, -219), (117, -219)))
     # garras
-    _garra(t, -164, -132, 96, 0.92)
-    _garra(t, 176, -322, -80, 0.92)
+    with junta(t, "braco_e"):
+        _garra(t, -164, -132, 96, 0.92)
+    with junta(t, "braco_d"):
+        _garra(t, 176, -322, -80, 0.92)
     # pescoço
     t.forma(ret(-24, -268, 24, -238, 5), ACO_E, linha=3.2, sombra=4)
     # cabeça: a cúpula do laboratório, com cara de poucos amigos
-    t.traco("0,-352 0,-372", 6.4, afina=(1, 1))
-    t.traco("0,-352 0,-372", 2.8, (190, 196, 214), afina=(1, 1))
-    t.forma(elipse(0, -378, 8.4), (255, 58, 50), linha=3.0, sombra=3, grad=False)
-    t.mancha(elipse(-2.6, -381, 2.4), (255, 255, 255), 0.95)
-    cabeca = "-66,-262~10 -72,-296 -62,-332 -34,-354 0,-360 34,-354 62,-332 72,-296 66,-262~10 40,-252 0,-249 -40,-252"
-    with t.peca(cabeca, ACO, linha=3.8, sombra=13):
-        t.traco("-56,-318 -44,-338 -20,-349", 5.0, (232, 236, 246), afina=(0.2, 0.2), opac=0.9)
-        t.traco("0,-366 0,-340 0,-326", 2.4, ACO_L, afina=(1, 1))
-        _rebites(t, [(s * x, y) for s in (-1, 1) for x, y in ((60, -272), (52, -334))])
-        visor = "-60,-320~6 -30,-322 0,-306* 30,-322 60,-320~6 58,-290~8 30,-285 0,-287 -30,-285 -58,-290~8"
-        with t.peca(visor, (36, 24, 44), linha=3.0, sombra=0):
-            for s in (-1, 1):
-                with t.em(espelha=s < 0):
-                    olho = "10,-300* 46,-315* 47,-298 38,-291 20,-291"
-                    m = t.m_forma(olho)
-                    t.pintar(m.engorda(4 * t.k).desfoca(5 * t.k), (255, 40, 30), 0.9, "tela")
-                    t.pintar(m, (255, 52, 44), grad=("reto", 0, -314, 0, -290, [(0, (255, 40, 40)), (1, (255, 170, 90))]))
-                    t.mancha(elipse(34, -304, 4.6, 3.4), (255, 246, 220), 0.95)
-        # boca de grade, em zigue-zague
-        with t.peca("-40,-279~4 40,-279~4 34,-258~5 -34,-258~5", (236, 240, 250), linha=2.8, sombra=0, grad=False):
-            t.traco("-42,-272* -32,-262* -22,-275* -11,-261* 0,-275* 11,-261* 22,-275* 32,-262* 42,-272*", 2.6, afina=(1, 1))
+    with junta(t, "cabeca"):
+        t.traco("0,-352 0,-372", 6.4, afina=(1, 1))
+        t.traco("0,-352 0,-372", 2.8, (190, 196, 214), afina=(1, 1))
+        t.forma(elipse(0, -378, 8.4), (255, 58, 50), linha=3.0, sombra=3, grad=False)
+        t.mancha(elipse(-2.6, -381, 2.4), (255, 255, 255), 0.95)
+        cabeca = "-66,-262~10 -72,-296 -62,-332 -34,-354 0,-360 34,-354 62,-332 72,-296 66,-262~10 40,-252 0,-249 -40,-252"
+        with t.peca(cabeca, ACO, linha=3.8, sombra=13):
+            t.traco("-56,-318 -44,-338 -20,-349", 5.0, (232, 236, 246), afina=(0.2, 0.2), opac=0.9)
+            t.traco("0,-366 0,-340 0,-326", 2.4, ACO_L, afina=(1, 1))
+            _rebites(t, [(s * x, y) for s in (-1, 1) for x, y in ((60, -272), (52, -334))])
+            visor = "-60,-320~6 -30,-322 0,-306* 30,-322 60,-320~6 58,-290~8 30,-285 0,-287 -30,-285 -58,-290~8"
+            with t.peca(visor, (36, 24, 44), linha=3.0, sombra=0):
+                for s in (-1, 1):
+                    with t.em(espelha=s < 0):
+                        olho = "10,-300* 46,-315* 47,-298 38,-291 20,-291"
+                        m = t.m_forma(olho)
+                        t.pintar(m.engorda(4 * t.k).desfoca(5 * t.k), (255, 40, 30), 0.9, "tela")
+                        t.pintar(m, (255, 52, 44), grad=("reto", 0, -314, 0, -290, [(0, (255, 40, 40)), (1, (255, 170, 90))]))
+                        t.mancha(elipse(34, -304, 4.6, 3.4), (255, 246, 220), 0.95)
+            # boca de grade, em zigue-zague
+            with t.peca("-40,-279~4 40,-279~4 34,-258~5 -34,-258~5", (236, 240, 250), linha=2.8, sombra=0, grad=False):
+                t.traco("-42,-272* -32,-262* -22,-275* -11,-261* 0,-275* 11,-261* 22,-275* 32,-262* 42,-272*", 2.6, afina=(1, 1))

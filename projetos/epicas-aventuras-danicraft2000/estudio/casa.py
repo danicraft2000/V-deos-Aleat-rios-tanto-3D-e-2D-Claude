@@ -1,4 +1,6 @@
 """A casa da família em 1995: a sala com TV de tubo, videogame, calendário e o laboratório lá longe na janela."""
+import math
+
 import numpy as np
 
 from . import herois
@@ -14,24 +16,32 @@ MADEIRA, MADEIRA_L = (170, 104, 62), (98, 52, 32)
 def dani_crianca(t, vista="frente", cara="normal"):
     """O DANICRAFT2000 criança: a mesma roupa, sem barba e com a cabeça maior."""
     herois._dani_corpo(t, False)
-    with t.em(centro=(357, 424), esc=1.24):
+    with junta(t, "cabeca"), t.em(centro=(357, 424), esc=1.24):
         herois.dani_cabeca(t, cara, barba=False)
 
 
-def _janela(t, tempo):
-    """A janela mostra o laboratório bem longe. tempo: 'tarde' ou 'tempestade'."""
+def _ceu_da_janela(t, noite_):
+    cores = [(18, 26, 84), (40, 92, 200), (130, 224, 255)] if noite_ else [(96, 92, 190), (244, 130, 120), (255, 214, 130)]
+    fundo(t, "60,90* 372,90* 372,384* 60,384*", cores, 100, 330)
+    if noite_:
+        luz(t, 232, 120, 150, CIANO, 0.9)
+    nuvens = ((104, 150, 60, 15), (150, 138, 54, 16), (304, 160, 64, 15), (338, 146, 40, 14), (214, 128, 50, 12)) if noite_ else ((120, 168, 46, 9), (158, 162, 34, 9), (300, 146, 50, 9), (332, 152, 30, 7))
+    cam = Cam([])
+    for x, y, rx, ry in nuvens:
+        cam = cam + elipse(x, y, rx, ry)
+    t.mancha(cam, (28, 40, 110) if noite_ else (255, 190, 170), 0.95 if noite_ else 0.75)
+
+
+def _janela(t, tempo, ceu=None, vento=None):
+    """A janela mostra o laboratório bem longe. tempo: 'tarde' ou 'tempestade'.
+    No filme, ceu(t) pinta o céu se mexendo, e vento diz quanto cada altura da cortina voa."""
     noite_ = tempo == "tempestade"
     t.forma(ret(66, 92, 366, 384, 6), (232, 226, 214), linha=3.2, sombra=5)
     with t.peca(ret(80, 106, 352, 370, 3), (250, 170, 110), linha=2.8, sombra=0, grad=False):
-        cores = [(18, 26, 84), (40, 92, 200), (130, 224, 255)] if noite_ else [(96, 92, 190), (244, 130, 120), (255, 214, 130)]
-        fundo(t, "60,90* 372,90* 372,384* 60,384*", cores, 100, 330)
-        if noite_:
-            luz(t, 232, 120, 150, CIANO, 0.9)
-        nuvens = ((104, 150, 60, 15), (150, 138, 54, 16), (304, 160, 64, 15), (338, 146, 40, 14), (214, 128, 50, 12)) if noite_ else ((120, 168, 46, 9), (158, 162, 34, 9), (300, 146, 50, 9), (332, 152, 30, 7))
-        cam = Cam([])
-        for x, y, rx, ry in nuvens:
-            cam = cam + elipse(x, y, rx, ry)
-        t.mancha(cam, (28, 40, 110) if noite_ else (255, 190, 170), 0.95 if noite_ else 0.75)
+        if ceu:
+            ceu(t)
+        else:
+            _ceu_da_janela(t, noite_)
         # o laboratório, só a silhueta
         lab = (14, 18, 52) if noite_ else (92, 48, 104)
         t.mancha("204,290* 206,226* 212,214 232,206 252,214 258,226* 260,290*", lab)
@@ -43,7 +53,7 @@ def _janela(t, tempo):
         t.mancha(elipse(232, 192, 3), (255, 70, 60))
         serra = "60,300* 100,276 140,292 176,262 232,250 288,262 320,288 352,274 372,284* 372,384* 60,384*"
         t.mancha(serra, (26, 36, 88) if noite_ else (150, 84, 134))
-        if noite_:
+        if noite_ and not ceu:
             m = t.m_forma("230,192* 234,192* 239,90* 225,90*")
             t.pintar(m.engorda(4 * t.k).desfoca(7 * t.k), CIANO, 0.9, "tela")
             t.pintar(m, (240, 254, 255))
@@ -61,25 +71,40 @@ def _janela(t, tempo):
     t.traco("34,84 398,84", 9.4, afina=(1, 1))
     t.traco("34,84 398,84", 4.6, (214, 170, 90), afina=(1, 1))
     for s in (1, -1):
+        def voa(cam):
+            return mexe_pontos(cam, lambda x, y: (x + s * vento(y, s), y)) if vento else cam
         with t.em(216, 0, espelha=s < 0):
-            with t.peca("-174,86* -100,86* -104,150 -116,210 -140,262~4 -152,330 -140,420* -186,424* -182,300 -184,180", (70, 146, 122), linha=3.0, sombra=9):
+            with t.peca(voa("-174,86* -100,86* -104,150 -116,210 -140,262~4 -152,330 -140,420* -186,424* -182,300 -184,180"), (70, 146, 122), linha=3.0, sombra=9):
                 for a in ("-156,92 -160,170 -162,256", "-134,92 -138,160 -148,246", "-114,92 -120,150 -134,226", "-172,284 -170,340 -172,412", "-160,284 -158,340 -156,412"):
-                    t.traco(a, 2.2, (32, 86, 74), afina=(0.6, 0.2))
-            t.forma("-188,254~5 -138,250~5 -136,268~5 -188,272~5", (255, 206, 92), linha=2.6, sombra=3)
+                    t.traco(voa(a), 2.2, (32, 86, 74), afina=(0.6, 0.2))
+            t.forma(voa("-188,254~5 -138,250~5 -136,268~5 -188,272~5"), (255, 206, 92), linha=2.6, sombra=3)
     for x in (30, 402):
         t.forma(elipse(x, 84, 9), (255, 206, 92), linha=2.8, sombra=3)
 
 
-def _calendario(t):
+def _folhinha(t, ano):
+    """Uma folha do calendário."""
+    t.forma(ret(-54, -70, 54, 72, 4), (255, 252, 242), linha=2.8, sombra=5)
+    t.forma(ret(-54, -70, 54, -8, 4), (226, 44, 52), linha=2.8, sombra=4)
+    t.pintar(t.m_texto(ano, 0, -38, 45), (255, 255, 255))
+    for j in range(4):
+        for i in range(7):
+            t.mancha(ret(-45 + i * 13.4, 2 + j * 16, -36 + i * 13.4, 12 + j * 16, 1.5), (226, 44, 52) if i == 0 else (120, 112, 140), 0.85)
+
+
+def _calendario(t, ano="1995", virando=()):
+    """virando: folhas que estão subindo, (ano, quanto já virou de 0 a 1), da mais nova para a mais velha."""
     with t.em(462, 176, rot=-2.5):
         t.traco("-22,-70 0,-88 22,-70", 2.4, afina=(1, 1))
         t.forma(elipse(0, -88, 3.6), (255, 206, 92), linha=2.0, sombra=0)
-        t.forma(ret(-54, -70, 54, 72, 4), (255, 252, 242), linha=2.8, sombra=5)
-        t.forma(ret(-54, -70, 54, -8, 4), (226, 44, 52), linha=2.8, sombra=4)
-        t.pintar(t.m_texto("1995", 0, -38, 45), (255, 255, 255))
-        for j in range(4):
-            for i in range(7):
-                t.mancha(ret(-45 + i * 13.4, 2 + j * 16, -36 + i * 13.4, 12 + j * 16, 1.5), (226, 44, 52) if i == 0 else (120, 112, 140), 0.85)
+        _folhinha(t, ano)
+        for velho, u in virando:
+            alto = math.cos(math.pi * u)
+            with t.em(rot=-7 * math.sin(math.pi * u), esc=(1 + 0.10 * math.sin(math.pi * u), alto), centro=(0, -70)):
+                if alto > 0.04:
+                    _folhinha(t, velho)
+                elif alto < -0.04:  # o verso da folha, já do lado de lá
+                    t.forma(ret(-54, -70, 54, 72, 4), (232, 226, 222), linha=2.8, sombra=5)
 
 
 def _sofa(t):
@@ -96,6 +121,62 @@ def _sofa(t):
             t.forma("-288,446 -276,428 -250,424 -232,440 -228,470 -230,590~6 -282,590~6 -286,500", c, linha=3.4, sombra=9)
             t.traco("-272,450 -262,440 -248,440", 4.0, (255, 190, 150), afina=(0.2, 0.2), opac=0.8)
             t.forma(ret(-274, 588, -250, 604, 3), MADEIRA, linha=2.8, sombra=3)
+
+
+TELA_TV = "950,306~22 1034,298 1118,303~22 1124,376 1120,448~22 1034,455 948,450~22 943,378"
+
+
+def _chuvisco(t, semente=5):
+    """A TV fora do ar."""
+    t.mancha("920,280* 1150,280* 1150,480* 920,480*", (150, 226, 255))
+    r = np.random.default_rng(semente)
+    for y in range(296, 460, 5):
+        x = 940.0
+        while x < 1128:
+            w = r.uniform(3, 13)
+            t.mancha(ret(x, y, x + w, y + 4), ((236, 252, 255), (40, 70, 130), (96, 170, 230))[r.integers(3)], 0.85)
+            x += w
+
+
+def _joguinho(t, s=0.0):
+    """Um joguinho de pular plataforma. s: segundos de jogo. Tudo anda de pixel em pixel, como nos videogames antigos."""
+    andou = 4.0 * int(s * 17)
+    a = andou % 240
+    fundo(t, "920,280* 1150,280* 1150,480* 920,480*", [(36, 70, 190), (96, 190, 255)], 296, 440)
+    for x, y in ((962, 326), (1066, 318)):
+        x = 930 + (x - 930 - 2.0 * int(andou / 8)) % 230
+        for dx, dy, w in ((0, 0, 30), (8, -7, 16)):
+            t.mancha(ret(x + dx, y + dy, x + dx + w, y + dy + 8), (255, 255, 255))
+    for x in range(940, 1130 + (16 if s else 0), 16):
+        x -= andou % 16
+        t.mancha(ret(x, 428, x + 15, 443), (196, 98, 50))
+        t.mancha(ret(x, 428, x + 15, 433), (76, 206, 82))
+        t.mancha(ret(x, 444, x + 15, 460), (150, 68, 40))
+    for v in (0, 240) if s else (0,):  # a plataforma vem vindo, e as moedas somem quando ele passa
+        for x in (1056, 1072, 1088):
+            t.mancha(ret(x - a + v, 380, x - a + v + 15, 393), (255, 190, 50))
+        for x in (1060, 1076, 1092):
+            if x - a + v > 1016:
+                t.mancha(elipse(x - a + v + 3, 368, 4.6 * (1 if int(s * 8) % 2 == 0 else 0.45), 6), (255, 236, 90))
+    # o herói do joguinho: um bonequinho de chapéu, em quadradinhos
+    if 8 <= a < 44:
+        u = (a - 8) / 36
+        y = -46 * u - 130 * u * (1 - u)
+    else:
+        y = -46.0 if 44 <= a < 104 else -46 * (1 - ((a - 104) / 28) ** 2) if 104 <= a < 132 else 0.0
+    y = 388 + 4 * round(y / 4)
+    passo = 0 if s == 0 or y != 388 and not 44 <= a < 104 else (0, 3)[int(s * 9) % 2]
+    for dx, dy, w, h, c in ((4, 0, 16, 5, (110, 110, 124)), (0, 5, 24, 4, (110, 110, 124)), (4, 9, 16, 11, (255, 206, 160)), (2, 20, 20, 12, (122, 44, 224)),
+                            (3 + passo, 32, 7, 6 - passo, (40, 80, 220)), (14 - passo, 32, 7, 6, (40, 80, 220))):
+        t.mancha(ret(1000 + dx, y + dy, 1000 + dx + w, y + dy + h), c)
+
+
+def _vidro_tv(t, m):
+    """O reflexo e a beirada do vidro da TV."""
+    with t.recorte(m):
+        t.mancha("948,306* 1010,298* 966,452* 940,452*", (255, 255, 255), 0.20)
+        t.mancha("1026,298* 1044,298* 1000,456* 982,456*", (255, 255, 255), 0.16)
+    t.traco(TELA_TV, 3.0, afina=None, fechado=True)
 
 
 def _tv(t, tempo):
@@ -131,39 +212,13 @@ def _tv(t, tempo):
     with t.peca("922,274~10 1204,268~10 1210,478~10 918,480~10", MADEIRA, linha=3.6, sombra=10):
         t.traco("930,284 1040,281 1190,278", 3.0, (232, 176, 126), afina=(0.2, 0.2), opac=0.8)
     t.forma("936,290~14 1132,286~14 1136,464~14 934,466~14", (54, 46, 60), linha=3.0, sombra=5)
-    tela = "950,306~22 1034,298 1118,303~22 1124,376 1120,448~22 1034,455 948,450~22 943,378"
-    m = t.m_forma(tela)
-    if noite_:
-        with t.recorte(m):
-            t.mancha("920,280* 1150,280* 1150,480* 920,480*", (150, 226, 255))
-            r = np.random.default_rng(5)  # chuvisco
-            for y in range(296, 460, 5):
-                x = 940.0
-                while x < 1128:
-                    w = r.uniform(3, 13)
-                    t.mancha(ret(x, y, x + w, y + 4), ((236, 252, 255), (40, 70, 130), (96, 170, 230))[r.integers(3)], 0.85)
-                    x += w
-    else:
-        with t.recorte(m):  # um joguinho de pular plataforma
-            fundo(t, "920,280* 1150,280* 1150,480* 920,480*", [(36, 70, 190), (96, 190, 255)], 296, 440)
-            for x, y in ((962, 326), (1066, 318)):
-                for dx, dy, w in ((0, 0, 30), (8, -7, 16)):
-                    t.mancha(ret(x + dx, y + dy, x + dx + w, y + dy + 8), (255, 255, 255))
-            for x in range(940, 1130, 16):
-                t.mancha(ret(x, 428, x + 15, 443), (196, 98, 50))
-                t.mancha(ret(x, 428, x + 15, 433), (76, 206, 82))
-                t.mancha(ret(x, 444, x + 15, 460), (150, 68, 40))
-            for x in (1056, 1072, 1088):
-                t.mancha(ret(x, 380, x + 15, 393), (255, 190, 50))
-            for x in (1060, 1076, 1092):
-                t.mancha(elipse(x + 3, 368, 4.6, 6), (255, 236, 90))
-            # o herói do joguinho: um bonequinho de chapéu, em quadradinhos
-            for dx, dy, w, h, c in ((4, 0, 16, 5, (110, 110, 124)), (0, 5, 24, 4, (110, 110, 124)), (4, 9, 16, 11, (255, 206, 160)), (2, 20, 20, 12, (122, 44, 224)), (3, 32, 7, 6, (40, 80, 220)), (14, 32, 7, 6, (40, 80, 220))):
-                t.mancha(ret(1000 + dx, 388 + dy, 1000 + dx + w, 388 + dy + h), c)
+    m = t.m_forma(TELA_TV)
     with t.recorte(m):
-        t.mancha("948,306* 1010,298* 966,452* 940,452*", (255, 255, 255), 0.20)
-        t.mancha("1026,298* 1044,298* 1000,456* 982,456*", (255, 255, 255), 0.16)
-    t.traco(tela, 3.0, afina=None, fechado=True)
+        if noite_:
+            _chuvisco(t)
+        else:
+            _joguinho(t)
+    _vidro_tv(t, m)
     for y in (312, 352):
         with t.em(1170, y):
             t.forma(elipse(0, 0, 14), (232, 226, 214), linha=2.6, sombra=4)
@@ -219,26 +274,39 @@ def sala(t, tempo="tarde"):
     t.cor_linha = LINHA
 
 
+TUDO_FITA = "-60,-60* 1340,-60* 1340,780* -60,780*"
+
+
 def fita_de_video(t, texto="1995", tinta=(255, 226, 186)):
     """Cara de fita de vídeo antiga: tom quente, linhas da TV, cantos escuros e os letreiros."""
+    t.mancha(TUDO_FITA, tinta, 0.55, modo="mult")
+    fita_linhas(t)
+    fita_letreiro(t, "PLAY", 78, 62, 38, "lm")
+    fita_letreiro(t, texto, 1210, 660, 58, "rm")
+    t.mancha("52,46* 68,62* 52,78*", (255, 255, 255))
+
+
+def fita_linhas(t, semente=3):
+    """As linhas da TV, os cantos escuros e os riscos da fita gasta."""
     k = t.k
-    tudo = "-60,-60* 1340,-60* 1340,780* -60,780*"
-    t.mancha(tudo, tinta, 0.55, modo="mult")
     for y in range(-2, 724, 6):
         t.mancha(ret(-60, y, 1340, y + 2), (40, 20, 50), 0.10)
-    fora = t.m_forma(tudo).menos(t.m_forma(elipse(640, 360, 800, 480)).desfoca(110 * k))
+    fora = t.m_forma(TUDO_FITA).menos(t.m_forma(elipse(640, 360, 800, 480)).desfoca(110 * k))
     t.pintar(fora, (30, 12, 34), 0.75)
-    r = np.random.default_rng(3)  # riscos da fita gasta
+    r = np.random.default_rng(semente)
     for y in (96, 100, 655, 660, 664):
         x = r.uniform(-20, 200)
         while x < 1290:
             w = r.uniform(20, 170)
             t.mancha(ret(x, y, x + w, y + 1.8), (255, 255, 255), r.uniform(0.12, 0.42))
             x += w + r.uniform(10, 190)
-    for txt, x, y, tam, anc in (("PLAY", 78, 62, 38, "lm"), (texto, 1210, 660, 58, "rm")):
-        m = t.m_texto(txt, x, y, tam, ancora=anc, espaco=3)
-        t.pintar(m.desloca(3 * k, 3 * k), (30, 10, 40), 0.8)
-        t.pintar(m.desloca(-1.6 * k, 0), (255, 60, 90), 0.7)
-        t.pintar(m.desloca(1.6 * k, 0), (60, 220, 255), 0.7)
-        t.pintar(m, (255, 255, 255))
-    t.mancha("52,46* 68,62* 52,78*", (255, 255, 255))
+
+
+def fita_letreiro(t, txt, x, y, tam, ancora):
+    """Letra de videocassete, com as cores um pouco fora do lugar."""
+    k = t.k
+    m = t.m_texto(txt, x, y, tam, ancora=ancora, espaco=3)
+    t.pintar(m.desloca(3 * k, 3 * k), (30, 10, 40), 0.8)
+    t.pintar(m.desloca(-1.6 * k, 0), (255, 60, 90), 0.7)
+    t.pintar(m.desloca(1.6 * k, 0), (60, 220, 255), 0.7)
+    t.pintar(m, (255, 255, 255))

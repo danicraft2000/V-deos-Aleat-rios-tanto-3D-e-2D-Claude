@@ -46,10 +46,20 @@ for _nome, _ret, _args in [
     ("tela_reduz", _P, [_P, _I]),
     ("tela_rgba8", None, [_P, _P, _D]),
     ("rotular", _I, [_P, _I, _I, _P]),
+    ("motor_nucleos", None, [_I]),
+    ("tela_limpa", None, [_P]),
+    ("tela_copia", _P, [_P]),
+    ("tela_afim", None, [_P, _P, _P, _D, _I, _I, _P]),
+    ("tela_cor", None, [_P, _P]),
+    ("tela_brilho", None, [_P, _D, _D, _D]),
+    ("tela_vinheta", None, [_P, _D]),
+    ("tela_onda", None, [_P, _D, _D, _D, _D, _D]),
+    ("tela_fita", None, [_P, _I, _D, _D, _D]),
 ]:
     _f = getattr(_lib, _nome)
     _f.restype, _f.argtypes = _ret, _args
 
+usar_nucleos = _lib.motor_nucleos  # 0 = todos os núcleos do computador
 MODOS = {"normal": 0, "mult": 1, "tela": 2, "soma": 3, "sobrepor": 4}
 ALVOS = {"normal": 0, "dentro": 1, "atras": 2, "apagar": 3}
 
@@ -87,6 +97,21 @@ def tom_sombra(c):
     if r > g > b and r - b > 40 and r > 95 and g > 0.45 * r and b > 0.18 * r:
         return (226, 170, 158)
     return (178, 160, 205)
+
+
+_VAZIO = np.zeros(1, np.float32)
+
+
+def matriz(dx=0.0, dy=0.0, rot=0.0, esc=1.0, centro=(0.0, 0.0), espelha=False):
+    """Matriz 3x3 que estica e gira em volta do centro e depois move."""
+    ex, ey = (esc, esc) if np.isscalar(esc) else esc
+    c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    cx, cy = centro
+    sx = -ex if espelha else ex
+    A = np.array([[c * sx, -s * ey, 0], [s * sx, c * ey, 0], [0, 0, 1]], float)
+    T1 = np.array([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]], float)
+    T2 = np.array([[1, 0, cx + dx], [0, 1, cy + dy], [0, 0, 1]], float)
+    return T2 @ A @ T1
 
 
 class Mascara:
@@ -153,6 +178,8 @@ class Tela:
         self.recortes = []
         self.linha = linha
         self.cor_linha = LINHA
+        self.pose = self.raiz = None  # a pose do boneco que está sendo desenhado e onde ele está (veja junta, em comum.py)
+        self.mudo = False  # True: o que for desenhado não aparece
 
     def __del__(self):
         if getattr(self, "t", None) and _lib is not None:
@@ -169,14 +196,7 @@ class Tela:
     def em(self, dx=0.0, dy=0.0, rot=0.0, esc=1.0, centro=(0.0, 0.0), espelha=False):
         """Desenha o que vier dentro movido, girado, ampliado ou espelhado."""
         velho = self.M
-        ex, ey = (esc, esc) if np.isscalar(esc) else esc
-        c, s = math.cos(math.radians(rot)), math.sin(math.radians(rot))
-        cx, cy = centro
-        sx = -ex if espelha else ex
-        A = np.array([[c * sx, -s * ey, 0], [s * sx, c * ey, 0], [0, 0, 1]], float)
-        T1 = np.array([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]], float)
-        T2 = np.array([[1, 0, cx + dx], [0, 1, cy + dy], [0, 0, 1]], float)
-        self.M = velho @ (T2 @ A @ T1)
+        self.M = velho @ matriz(dx, dy, rot, esc, centro, espelha)
         try:
             yield self
         finally:
@@ -194,6 +214,8 @@ class Tela:
 
     # --------------------------------------------------------------- máscaras
     def m_forma(self, cam, regra=0):
+        if self.mudo:
+            return Mascara(_lib.masc_de_dados(_VAZIO.ctypes.data, 0, 0, 0, 0))
         ls = [achatar(s, True) for s in self._px(cam)]
         tam = (C.c_int * len(ls))(*[len(p) for p in ls])
         xy = np.ascontiguousarray(np.concatenate(ls), np.float64)
@@ -204,6 +226,8 @@ class Tela:
         ponta: comprimento da parte afinada (sem isso, é um terço da linha de cada lado).
         vivo > 0 engrossa o lado da sombra e afina o lado da luz.
         perfil=(w0, w1): espessura que vai mudando de uma ponta até a outra."""
+        if self.mudo:
+            return self.m_forma(None)
         k = self.k
         tot = None
         for s in self._px(cam):
@@ -268,6 +292,16 @@ class Tela:
         ga = (C.c_double * 4)(*g)
         ca = (C.c_double * len(cs))(*cs)
         _lib.tela_pinta(self.t, m.p, ti, ga, ca, len(cs) // 5, MODOS[modo], ALVOS[alvo], opac)
+
+    @contextmanager
+    def posando(self, pose):
+        """O boneco desenhado aqui dentro usa esta pose: {junta: matriz}. O lugar dele é a posição de agora."""
+        velho = self.pose, self.raiz
+        self.pose, self.raiz = pose, np.vstack([self.M, (0, 0, 1)])
+        try:
+            yield
+        finally:
+            self.pose, self.raiz = velho
 
     @contextmanager
     def recorte(self, cam_ou_masc, regra=0):
@@ -358,6 +392,41 @@ class Tela:
     def carimbar(self, outra, px, py, opac=1.0):
         """Cola outra Tela (na mesma escala) com o canto no pixel (px, py)."""
         _lib.tela_compoe(self.t, outra.t, round(px), round(py), opac, 0)
+
+    def decalque(self, outra, opac=1.0, modo="normal", preso=False, rapido=False):
+        """Cola outra Tela no lugar onde ela foi desenhada, seguindo a posição, o giro e o tamanho de agora.
+        preso: a beirada da imagem continua para fora (para fundos). rapido: para o que já é borrado."""
+        x0, y0 = outra.caixa[:2]
+        q = np.array([[1 / outra.esc, 0, x0], [0, 1 / outra.esc, y0], [0, 0, 1]], float)
+        m = np.ascontiguousarray(self.M @ q, np.float64)
+        rec = self.recortes[-1].p if self.recortes else None
+        _lib.tela_afim(self.t, outra.t, m.ctypes.data, opac, MODOS[modo], int(preso) + 2 * int(rapido), rec)
+
+    # ------------------------------------------------------- efeitos na tela toda
+    def limpar(self):
+        _lib.tela_limpa(self.t)
+
+    def cores(self, m, soma=(0, 0, 0)):
+        """Muda todas as cores: m é uma matriz 3x3 e soma é o quanto juntar em cada cor (de 0 a 1)."""
+        v = np.ascontiguousarray(np.column_stack([np.array(m, float), soma]), np.float64)
+        _lib.tela_cor(self.t, v.ctypes.data)
+
+    def bloom(self, limiar=0.8, raio=26.0, forca=0.5):
+        """Brilho de cinema em volta do que está muito claro. raio em unidades do desenho."""
+        _lib.tela_brilho(self.t, limiar, raio * self.esc, forca)
+
+    def vinheta(self, forca=0.35):
+        """Escurece os cantos."""
+        _lib.tela_vinheta(self.t, forca)
+
+    def onda(self, x, y, r, larg, forca):
+        """Onda de choque passando pela imagem (tudo em unidades do desenho)."""
+        k = self.k
+        _lib.tela_onda(self.t, *self._pt(x, y), r * k, larg * k, forca * k)
+
+    def fita(self, semente, treme=1.0, cores=1.5, listras=0.06):
+        """Cara de fita de vídeo dos anos 90."""
+        _lib.tela_fita(self.t, semente, treme * self.esc, cores * self.esc, listras)
 
     # ------------------------------------------------------------------- texto
     def m_texto(self, txt, x, y, tam, fonte=None, ancora="mm", espaco=0.0):
