@@ -471,7 +471,7 @@ def configura_dispositivo(s, disp="CPU"):
     for tipo in (["OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"] if disp == "AUTO" else [disp]):
         try:
             pref.compute_device_type = tipo
-            pref.get_devices()
+            (getattr(pref, "refresh_devices", None) or pref.get_devices)()
         except Exception:
             continue
         gpus = [d for d in pref.devices if d.type == tipo]
@@ -484,6 +484,8 @@ def configura_dispositivo(s, disp="CPU"):
             except Exception:
                 pass
             print(f"Placa: {', '.join(d.name for d in gpus)} ({tipo})", flush=True)
+            if not all(getattr(d, "meets_driver_requirement", True) for d in gpus):
+                print("ATENÇÃO: o driver da placa é antigo para este Blender. Atualize no site da NVIDIA se o render parar.", flush=True)
             return tipo
     print("ATENÇÃO: nenhuma placa de vídeo compatível respondeu; o render vai no processador e demora muito mais. "
           "Se você tem uma NVIDIA, atualize o driver e tente de novo.", flush=True)
