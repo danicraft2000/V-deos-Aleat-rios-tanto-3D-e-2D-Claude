@@ -7,8 +7,8 @@ Os personagens e os cenários da série, desenhados em alta qualidade com um pro
 | Personagens e cenários redesenhados | Pronto |
 | Model sheets com expressões dos 20 personagens | Pronto |
 | Efeito de escurecer (2 cenários e 7 vilões) | Pronto |
-| Plano da abertura e o Relógio de Poder | **Esperando aprovação** |
-| Abertura e encerramento animados | Só depois do plano aprovado |
+| Plano da abertura e o Relógio de Poder | Aprovado |
+| Abertura e encerramento animados (2:19, Full HD) | Pronto |
 
 ![Heróis normais](imagens/fichas/herois-normais.png)
 
@@ -48,11 +48,23 @@ Os vídeos precisam também do [ffmpeg](https://ffmpeg.org):
 ```
 python3 efeito_escurecer.py                      # os 9 vídeos do efeito, e um com todos em sequência
 python3 previa_abertura.py --musica trilha.mp4   # o plano em movimento, no ritmo da trilha
+python3 abertura_animada.py --musica trilha.mp4  # a abertura animada, em Full HD
+python3 abertura_animada.py --rascunho           # a mesma coisa, pequena e rápida, para conferir
 ```
 
-A prévia com música não fica guardada aqui, porque as músicas da trilha têm dono.
+A gravação mostra a porcentagem e quanto tempo falta. Se parar no meio, é só rodar de novo: ela continua de onde estava. Quando mudar um desenho, use `--recomecar`.
+
+Se a trilha for uma gravação de tela com silêncio no começo, use `--pular` com os segundos até a música tocar (por exemplo, `--pular 7.4`).
+
+Os vídeos com música não ficam guardados aqui, porque as músicas da trilha têm dono.
 
 O programa em C++ é compilado sozinho na primeira vez. Testei no Linux. No Windows deve funcionar com o g++ do [MSYS2](https://www.msys2.org), mas isso eu ainda não testei.
+
+## Como mudar a abertura
+
+- **Trocar o tempo de uma cena:** em `estudio/animacao.py`, cada linha da lista diz em qual batida a tomada começa. Uma batida dura 0,71 segundo.
+- **Mudar os créditos:** no fim de `estudio/cenas_fim.py`, na função `creditos`.
+- **Ver só um pedaço:** `python3 abertura_animada.py --rascunho --de 85 --ate 100` grava do segundo 85 ao 100.
 
 ## Como mudar um desenho
 
@@ -73,6 +85,12 @@ Cada personagem é uma função em `estudio/`. As cores ficam no começo dela, e
 | `estudio/efeitos.py`, `estudio/escurecer.py` | Raios, tempestade, fita antiga e o efeito de escurecer |
 | `estudio/modelos.py`, `estudio/fichas.py` | Model sheets, cartazes e cenas de teste |
 | `estudio/abertura.py`, `estudio/plano.py`, `estudio/previa.py` | Os 15 quadros da abertura, as folhas do plano e a prévia em vídeo |
+| `estudio/animacao.py` | A lista das 61 tomadas do filme, com a batida em que cada uma começa, e a gravação |
+| `estudio/cenas_inicio.py` | Cenas 1 a 6: família em 1995, tempestade azul, relógio e transformação |
+| `estudio/cenas_meio.py` | Cenas 7 a 11: logo, equipe, minis, robôs do mal, os 5 relógios e o efeito de escurecer |
+| `estudio/cenas_fim.py` | Cenas 12 a 15: batalha, golpe final, pôr do sol e créditos |
+| `estudio/filme.py` | A câmera, as luzes, os raios, as explosões e a fumaça do filme |
+| `estudio/atores.py`, `estudio/esqueleto.py` | Os bonecos com juntas, as poses e os jeitos de andar e correr |
 | `estudio/comum.py` | Mãos, sapatos e olhos usados por todos |
 | `estudio/curvas.py`, `estudio/motor.py` | Transformam os pontos em curvas e mandam pintar |
 | `motor/desenho.cpp` | O motor em C++ que pinta cada pixel |
