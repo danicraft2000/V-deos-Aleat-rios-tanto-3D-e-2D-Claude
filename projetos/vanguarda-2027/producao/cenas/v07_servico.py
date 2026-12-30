@@ -21,6 +21,7 @@ DUR = 7.9
 AUDIO = (46.31, 7.91)
 STORY = [.30, .95, 1.60, 2.30, 2.95, 3.60, 4.60, 5.5, 7.0]
 CARIMBO = (4.19, 4.38)                                  # "entregue": tranco em VANGUARDA, depois em SERVIÇO
+FECHO = [(6.82, "V", 0, 0), (7.11, "D", 270, 0), (7.38, "A3", 180, 0), (7.67, "V", 0, 1)]     # as quatro batidas finais: (t, letra, direção, vermelho)
 B = .375
 
 
@@ -92,6 +93,21 @@ def monta():
             A.anima(o, '["brilho"]', lambda t: 1 - .75 * A.faixa(t, t0 - .2, t0 + .9), DUR)
             A.visivel(o, [(0, t0 < 1.0), (max(.01, t0 - 1.05), True), (t0 + 1.5, False)])
 
+    def relance(n, h, k, graus, verm):
+        """Batida final: um par de riscos cruza o quadro por trás do nome; a ponta passa pela letra exatamente na batida."""
+        for lado in (-1, 1):
+            q = .012
+            z = lado * .30
+            o = c.malha(f"Relance {n}{lado}", [(-14, 0, z - q), (14, 0, z - q), (14, 0, z + q), (-14, 0, z + q)], [(0, 1, 2, 3)], tr, suave=False, col="Trilhos")
+            v = b.base[k]
+            o.parent, o.location, o.rotation_euler = b.raiz, (v.x, .70, v.z), (0, -math.radians(graus), 0)
+            o["cor"], o["ponta"], o["brilho"] = ((1.0, .14, .04) if verm else (.25, .72, 1.0)), 0.0, 1.5
+            o.visible_shadow = False
+            A.anima(o, '["ponta"]', lambda t: -9.0 + 20 * A.faixa(t, h - .18, h + .22), DUR)
+            A.visivel(o, [(0, False), (h - .18, True), (h + .60, False)])
+    for n, (h, k, graus, verm) in enumerate(FECHO):
+        relance(n, h, k, graus, verm)
+
     # ------------------------------------------------ entregas: (letra, batida, direção de chegada)
     dirs = {"E": (1, 0), "O": (-1, 0), "S": (0, 1), "N": (0, -1)}         # sentido do movimento em (u, w)
     ent = [("G", .07, "E"), ("N", .45, "O"), ("D", .82, "S"), ("A", 1.19, "N"), ("A3", 1.38, "O"), ("R", 1.76, "O"), ("U", 1.95, "S"),
@@ -159,10 +175,10 @@ def monta():
 
     # luz vermelha que acompanha o V chegando
     lv = c.area("Entrega especial", (0, -2.4, 1.4), tuple(b.mundo("V")), (.6, .6), 80, (1, .3, .12))
-    A.anima(lv.data, "energy", lambda t: 80 * sum(A.queda(t - h, .5 if h < 4 else .25) for h in (3.07, *CARIMBO) if t >= h) + 30 * A.suave(A.faixa(t, 3.0, 3.3)), DUR)
+    A.anima(lv.data, "energy", lambda t: 80 * sum(k * A.queda(t - h, .5 if h < 4 else .25) for k, h in ((1, 3.07), (1, CARIMBO[0]), (1, CARIMBO[1]), (.28, FECHO[-1][0])) if t >= h) + 30 * A.suave(A.faixa(t, 3.0, 3.3)), DUR)
     L[1].data.energy *= .45
     va = luz.varre(c, 6.45, 7.45, de=(-6, -4.4, 1.4), ate=(6, -4.4, -.4), forca=95, cor=(.85, .95, 1))      # última passada de luz
-    luz.acende(c, L, lambda t: 1 + sum(k * A.queda(t - h, .16) for k, h in zip((.9, 1.3), CARIMBO) if t >= h))
+    luz.acende(c, L, lambda t: 1 + sum(k * A.queda(t - h, .16) for k, h in zip((.9, 1.3, .6, .6, .6, .8), (*CARIMBO, *(q[0] for q in FECHO))) if t >= h))
     c.so_ilumina([*L, va], list(b.todas().values()), "Letras")
     c.so_ilumina([lv], [b.o["V"]], "SoV")
 

@@ -8,7 +8,8 @@ Opções principais
   --cena    número (05), começo do nome do arquivo em cenas/, vários (05 06) ou "todas"
   --perfil  rascunho | quadro | previa | previa_hd | final | final4k
   --disp    CPU | OPTIX | CUDA | HIP | METAL | AUTO
-  --quadros 1-150     intervalo            --passo 2   pula quadros
+  --quadros 1-150     trecho, ou vários juntos: 5,9,20-30 (com --refaz, renderiza de novo por cima)
+  --passo   2         pula quadros
   --tempos  0.5,1.2   quadros soltos (storyboard), em segundos
   --blend   arquivo   grava o .blend editável (com --so-blend não renderiza)
 Quadros já existentes são pulados: se a energia cair, é só rodar de novo.
@@ -65,6 +66,15 @@ def conta_colecao(raiz, ext):
         if os.path.isdir(d):
             pr += sum(1 for f in os.listdir(d) if f.endswith(ext) and f[:4].isdigit() and len(f) == 4 + len(ext))
     return pr, tot
+
+
+def lista_quadros(txt, fim, passo=1):
+    """Trecho ("1-150"), quadro solto ("7") ou vários juntos ("5,9,20-30")."""
+    r = set()
+    for p in txt.split(","):
+        i, f = (p.split("-") + [p])[:2]
+        r.update(range(int(i), min(int(f), fim) + 1, passo))
+    return sorted(r)
 
 
 def acordado():
@@ -132,8 +142,7 @@ def main():
             ts = mod.STORY if g.story else [float(x) for x in g.tempos.split(",")]
             fr = [max(1, min(s.frame_end, int(round(1 + t * fps)))) for t in ts]
         elif g.quadros:
-            i, f = (g.quadros.split("-") + [g.quadros])[:2]
-            fr = list(range(int(i), min(int(f), s.frame_end) + 1, g.passo))
+            fr = lista_quadros(g.quadros, s.frame_end, g.passo)
         else:
             fr = list(range(1, s.frame_end + 1, g.passo))
         base = g.saida or os.path.join(RAIZ, "build", g.perfil, nome[1:])
