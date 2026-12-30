@@ -226,7 +226,12 @@ def monta():
     c.so_ilumina(list(P.values()), list(b.todas().values()), "Estudio")
     r1 = c.area("Rasante", (-6.5, -1.6, 5.0), (0, 1.2, -.4), (3.4, .7), 900, (1, .94, .86))
     r2 = c.area("Rasante fria", (7.5, -2.6, -3.6), (0, 1.2, 0), (2.4, 1.2), 230, (.62, .80, 1))
-    luz.acende(c, [r1, r2], lambda t: A.mix(1.0, .0, A.suave(A.faixa(t, 2.6, 3.7))) * (.25 + .75 * A.suave(A.faixa(t, 0, .22))))
+    # a fria acende os números; nos cubos ela vem bem mais de lado, para o reflexo cair fora do quadro e a face continuar preta
+    r3 = c.area("Rasante dos cubos", (13.5, -.8, -4.6), (0, .7, 0), (2.4, 1.0), 150, (.62, .80, 1))
+    dias = [o for o in c.colecao("Calendario").objects if o.name.startswith("dia_")]
+    c.so_ilumina([r3], dias, "Cubos")
+    c.so_ilumina([r2], [o for o in c.colecao("Calendario").objects if o not in dias] + list(b.todas().values()), "Numeros")
+    luz.acende(c, [r1, r2, r3], lambda t: A.mix(1.0, .0, A.suave(A.faixa(t, 2.6, 3.7))) * (.25 + .75 * A.suave(A.faixa(t, 0, .22))))
 
     # ------------------------------------------------ câmera: tele oblíqua que se endireita junto com os giros
     c.camera(58, f=.35)

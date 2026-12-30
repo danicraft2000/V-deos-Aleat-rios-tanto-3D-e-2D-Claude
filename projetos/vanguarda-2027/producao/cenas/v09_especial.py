@@ -36,7 +36,7 @@ def coroa(c, nome, r0, tam, cor_in, cor_out, forca):
     q2 = nt.conta("MULTIPLY", q, nt.faixa(fio, .28, .72, .10, 1.35))
     aro = nt.conta("EXPONENT", nt.conta("MULTIPLY", x, -14.0))
     f = nt.conta("ADD", q2, nt.conta("MULTIPLY", aro, 2.6))
-    f = nt.conta("MULTIPLY", f, nt.faixa(r, tam * .5, tam * .36, 0, 1, "SMOOTHSTEP"))
+    f = nt.conta("MULTIPLY", f, nt.faixa(r, tam * .27, tam * .08, 0, 1, "SMOOTHSTEP"))      # some cedo: longe do sol é preto
     cor = nt.rampa(nt.faixa(x, 0, 2.6), [(0, cor_in), (.30, (1, .60, .22)), (.55, (.75, .16, .10)), (.78, (.25, .05, .22)), (1, cor_out)])
     e = nt.no("ShaderNodeEmission", {"Color": cor, "Strength": nt.conta("MULTIPLY", f, forca)})
     tr = nt.no("ShaderNodeBsdfTransparent")
@@ -54,7 +54,7 @@ def coroa(c, nome, r0, tam, cor_in, cor_out, forca):
 
 def monta():
     c = Cena("09_especial", "Vanguarda Especial", DUR)
-    c.pos.update(bloom=.25, limiar=1.5, tam=.55, teto=9.0, vinheta=.26, dispersao=.012, raios=dict(limiar=4.0, forca=.12, tam=.40))
+    c.pos.update(bloom=.25, limiar=1.5, tam=.55, teto=9.0, vinheta=.26, dispersao=.012, raios=dict(limiar=4.0, forca=.12, tam=.40, teto=14.0))
     P = luz.estudio(c, frente=.30, lateral=5, topo=4, amb=.20, cor_e=(1, .82, .60), cor_d=(.62, .78, 1))
     face = M.aluminio("face", rug=.23, aniso=.6, escova="x", riscos=.24)
     mats = [face, M.cromo("bisel", rug=.045), M.aluminio("lado", rug=.17, aniso=0, escova=None)]
@@ -76,7 +76,7 @@ def monta():
                         + .35 * A.suave(A.faixa(t, 6.2, 7.5)) + .8 * A.queda(t - 8.25, .5) * (t >= 8.25)) * (1 - .72 * A.suave(A.faixa(t, 8.5, 10.4)))
     c.forca_painel(disco, brilho)
     cor = coroa(c, "Coroa", .60, 17.0, (1, .84, .64), (.05, .04, .22), 2.3)
-    c.forca_painel(cor, lambda t: .10 + .9 * min(1.15, brilho(t)))          # no anel de diamante quem cresce é o disco, não a névoa
+    c.forca_painel(cor, lambda t: .10 + .9 * min(.66, brilho(t)))           # no anel de diamante quem cresce é o disco, não a névoa: em volta dele continua preto
     for o, dy in ((disco, 0), (cor, .15)):
         A.anima(o, "location", lambda t, dy=dy: tuple(ps(t) + Vector((0, dy, 0))), DUR)
     # a mesma luz, agora iluminando de verdade as laterais (contraluz real)
@@ -128,5 +128,5 @@ def monta():
     c.anima_camera(lambda t: A.spline(t, kp), lambda t: A.spline(t, ka), lambda t: A.trilha(t, [(0, 18), (2.6, 3), (4.5, -4), (6.6, 4), (8.4, 0)]),
                    foco=lambda t: (0, -.05, 0), lente=lambda t: A.trilha(t, [(0, 95), (1.6, 88), (3.05, 48), (4.55, 52), (8.2, 47), (11.95, 47)]),
                    fstop=lambda t: A.trilha(t, [(0, .55), (3, .6)]), treme=.008)
-    c.raios_de(ps, lambda t: .13 * min(1.3, brilho(t)) + .01)
+    c.raios_de(ps, lambda t: .13 * min(.66, brilho(t)) + .01)
     return c

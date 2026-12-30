@@ -368,6 +368,8 @@ class Cena:
         if P.get("raios"):
             g = nt.no("CompositorNodeGlare", {"Image": img, "Type": "Sun Beams", "Threshold": P["raios"].get("limiar", 1.5),
                                               "Strength": P["raios"].get("forca", .5), "Size": P["raios"].get("tam", .3)})
+            if "teto" in P["raios"]:                          # sem teto, o disco da fonte sozinho enevoa o quadro inteiro
+                g.inputs["Clamp"].default_value, g.inputs["Maximum"].default_value = True, P["raios"]["teto"]
             self.no_raios = g
             g.inputs["Sun Position"].default_value = P["raios"].get("pos", (.5, .5))
             img = g.outputs["Image"]
