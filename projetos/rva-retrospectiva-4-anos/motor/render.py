@@ -81,6 +81,8 @@ def trabalhador(perfil, fila):
             os.close(os.open(trava, os.O_CREAT | os.O_EXCL))    # outro processo já pegou este lote?
         except FileExistsError:
             continue
+        if alvo.exists():                                       # outro processo terminou este lote enquanto este trabalhava
+            trava.unlink(missing_ok=True); continue
         tmp = d / f"{f0:06d}.tmp.mp4"
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{p['W']}x{p['H']}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv",
                                "-c:v", "libx264", "-preset", p["preset"], "-crf", str(p["crf"]), "-pix_fmt", "yuv420p", "-g", "30", "-threads", "1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", str(tmp)], stdin=subprocess.PIPE)
