@@ -17,7 +17,7 @@ from vg.cena import Cena
 
 DUR = 5.0
 AUDIO = (0.60, 5.0)
-STORY = [0.06, 0.62, 1.18, 1.75, 2.70, 3.65, 4.40, 4.80]
+STORY = [.06, .62, 1.18, 1.75, 2.70, 3.20, 3.65, 4.40, 4.80]
 OBTURADOR = .55
 
 DIG = {
@@ -39,7 +39,7 @@ def monta():
     c.pos.update(bloom=.30, limiar=1.6, tam=.6, dispersao=.010, vinheta=.38)
 
     # ------------------------------------------------ luz: quatro lados, quatro intensidades
-    c.mundo("studio_small_09", .30, rot=.8)
+    c.mundo("studio_small_01", .30, rot=.8)
     c.painel("Topo", (0, -13, 17), (0, 0, 0), (34, 9), 9, (1, .97, .92))
     c.painel("Esq", (-24, -12, 0), (0, 0, 0), (9, 26), 7, (.80, .90, 1))
     c.painel("Dir", (24, -14, 2), (0, 0, 0), (7, 24), 3.2, (1, .86, .92))

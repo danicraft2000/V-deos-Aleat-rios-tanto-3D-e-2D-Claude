@@ -1,9 +1,10 @@
 """03 · INTERPROGRAMA LONGO — "O prisma"
 
 Começa onde a contagem termina: dentro da parede de titânio, que agora se fecha num tambor.
-Uma onda de óxido pinta 1.700 pirâmides enquanto a câmera desce em hélice por dentro do
-cilindro, atravessa a fenda em V entre duas barras de cristal com o espectro aceso no núcleo
-e recua até revelar a assinatura: tambor de alumínio escovado + VANGUARDA emergindo do vidro negro.
+Lá dentro é tudo preto. Três fitas de luz sobem em espiral pela parede, dando um bote a cada
+acento da trilha, e só por onde passam as 1.700 pirâmides viram titânio colorido. A câmera sobe em
+hélice, cruza a fenda em V rente a uma barra de cristal com o espectro aceso no núcleo e recua até
+revelar a assinatura: tambor de alumínio escovado + VANGUARDA emergindo do vidro negro.
 """
 import math
 
@@ -106,8 +107,8 @@ def barra(c, nome, lado, r0, r1, folga, mat, z0=0.0, z1=H, nz=40, chanfro=.05):
 
 def monta():
     c = Cena("03_longo", "Interprograma Longo", DUR)
-    c.pos.update(bloom=.42, limiar=1.25, tam=.65, vinheta=.30, dispersao=.008)
-    P = luz.estudio(c, dist=26, frente=.34, lateral=3.0, topo=0, amb=.26)
+    c.pos.update(bloom=.26, limiar=1.7, tam=.55, vinheta=.30, dispersao=.008)
+    P = luz.estudio(c, dist=26, frente=.34, lateral=2.1, topo=0, amb=.085)
     teto = c.painel("Teto", (0, 0, 15), (0, 0, 0), (13, 13), 5.0, (1, .97, .94), modo="disco")
     c.forca_painel(teto, lambda t: 1 - .82 * A.suave(A.faixa(t, 5.6, 7.2)))
     raiz = c.vazio("LOGO")
@@ -116,8 +117,11 @@ def monta():
     alu = M.aluminio("alu_escovado", rug=.25, aniso=.72, escova="u", riscos=.30)
     inter = M.metal("alu_interno", "aluminio", rug=.32, marcas=.05)
     aro = M.cromo("aro_polido", rug=.07)
+    M.apaga(inter, "liso", tipo="OBJECT", rug=.5, spec=.0)          # a parede só vira metal quando as pirâmides recolhem
     tb = tambor(c, [alu, inter, aro])
     tb.parent = raiz
+    tb["liso"] = 0.0
+    A.anima(tb, '["liso"]', lambda t: A.suave(A.faixa(t, 6.35, 7.3)), DUR)
 
     # ------------------------------------------------ barras de cristal com o espectro no núcleo
     cristal = M.vidro("cristal", ior=1.52, abbe=22, dispersao=1.0, sombra=1.0)
@@ -153,6 +157,7 @@ def monta():
     pts.parent = raiz
     filme = lambda nt: nt.atrib("filme", "INSTANCER").outputs["Fac"]
     ti = M.metal("titanio_interno", "cromo", rug=.16, marcas=.08, filme=filme, filme_ior=2.36)
+    M.apaga(ti, "aceso", cor=(.0010, .0010, .0012), rug=.40, spec=.012)
     w = d * .49
     h = H / nl * .49
     pir = geo.peca(c, "Piramide", [(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h), (0, -w * 1.15, 0)],
@@ -167,8 +172,16 @@ def monta():
     # recolhem quando a câmera sai: o interior vira metal liso, como na marca
     rec = g.degrau(g.conta("SUBTRACT", g.conta("SUBTRACT", t, 6.5), g.conta("MULTIPLY", zz, .5)), .9)
     pulsa = g.conta("ADD", 1.0, g.conta("MULTIPLY", g.conta("SINE", g.conta("SUBTRACT", g.conta("MULTIPLY", th, 5), g.conta("MULTIPLY", t, 6.28))), .28))
-    esc_y = g.conta("MULTIPLY", g.conta("SUBTRACT", 1.0, g.conta("MULTIPLY", rec, .985)), pulsa)
-    ge = g.guarda(g.ent, "filme", g.mistura(rec, fil, 70.0, tipo="FLOAT"))
+    # três fitas de luz em espiral correm pela parede; fora delas tudo é preto. Elas dão um bote a cada acento da trilha
+    av = g.valor(0.0, "avanco")
+    A.anima(g.t, av.node.outputs[0].path_from_id("default_value"), lambda t: .13 * t + sum(q * A.sai(A.faixa(t, h_ - .04, h_ + .55), 3) for h_, q in
+            ((.19, .14), (.67, .16), (1.22, .10), (1.60, .10), (2.20, .18), (3.19, .18), (3.66, .14), (4.61, .20), (5.29, .20))), DUR)
+    fase = g.conta("FRACT", g.conta("SUBTRACT", g.conta("ADD", g.conta("MULTIPLY", th, 3 / (2 * math.pi)), g.conta("MULTIPLY", zz, 1.05)), av))
+    perto = g.conta("ADD", g.conta("MULTIPLY", g.conta("ABSOLUTE", g.conta("SUBTRACT", fase, .5)), 2.0), g.conta("MULTIPLY", g.conta("SUBTRACT", rnd, .5), .16))
+    fita = g.faixa(perto, .30, .47, 1.0, 0.0, "SMOOTHSTEP")
+    aceso = g.conta("MAXIMUM", fita, rec)
+    esc_y = g.conta("MULTIPLY", g.conta("MULTIPLY", g.conta("SUBTRACT", 1.0, g.conta("MULTIPLY", rec, .985)), pulsa), g.conta("ADD", .40, g.conta("MULTIPLY", aceso, .85)))
+    ge = g.guarda(g.guarda(g.ent, "aceso", aceso), "filme", g.mistura(rec, fil, 70.0, tipo="FLOAT"))
     inst = g.instancia(ge, g.objeto(pir), escala=g.xyz(1, esc_y, 1),
                        rot=g.rotor(g.xyz(0, 0, g.conta("ADD", th, math.pi))))
     g.fim(inst, pts)
@@ -194,8 +207,10 @@ def monta():
         A.anima(o, "location", lambda t, x=x, t0=t0: (x, -R + .2, -1.42 - 2.2 * (1 - A.sai(A.faixa(t, t0 - .30, t0 + .30), 4)) + .05 * A.pulso(t - t0 - .1, 3, .3)), DUR)
         A.anima(o, "rotation_euler", lambda t, t0=t0: (math.radians(-68) * (1 - A.sai(A.faixa(t, t0 - .25, t0 + .5), 4)), 0, 0), DUR)
         A.visivel(o, [(0, False), (t0 - .35, True)])
-    dg = luz.degrade(c, 1.4, centro=(0, -R - .5, 1.6), esc=2.4)
-    luz.acende(c, dg, lambda t: A.suave(A.faixa(t, 6.6, 8.2)))
+    dg = luz.degrade(c, .48, centro=(0, -R - .5, 1.6), esc=2.4)
+    dt = luz.degrade(c, 1.9, centro=(0, -R - .5, -1.2), esc=2.4)           # só para a palavra
+    luz.acende(c, [*dg, *dt], lambda t: A.suave(A.faixa(t, 6.6, 8.2)))
+    c.so_ilumina(dt, L, "Palavra")
     luz.acende(c, P, lambda t: .15 + .85 * A.suave(A.faixa(t, 6.4, 7.8)))
     luz.varre(c, 8.9, 10.4, de=(-11, -13, -.8), ate=(11, -13, -1.6), forca=1500, tam=(.8, 6))
     for i, a in enumerate((-34, -14, 8, 27)):          # raios rasantes sob a palavra
@@ -212,11 +227,11 @@ def monta():
     PC = [(0.0, (3.3, 205, 1.0)), (1.2, (3.0, 188, 1.5)), (2.4, (2.6, 160, 2.5)), (3.6, (2.4, 122, 3.6)), (4.6, (2.2, 88, 3.5)), (5.3, (1.7, 50, 3.3))]
     OL = [(0.0, (4.9, 238, 1.8)), (1.2, (4.9, 236, 2.0)), (2.4, (4.9, 222, 2.7)), (3.6, (4.9, 196, 3.2)), (4.6, (4.9, 140, 3.1)), (5.3, (4.6, 62, 3.0))]
     cil = lambda p: np.array(pt(p[0], math.radians(p[1]), p[2]))
-    kp = [(t, cil(p)) for t, p in PC] + [(5.9, np.array((.35, -2.2, 3.35))), (6.35, np.array((-.3, -5.6, 3.3))), (6.85, np.array((-1.6, -11.5, 2.6))),
+    kp = [(t, cil(p)) for t, p in PC] + [(5.85, np.array((1.70, -3.05, 3.35))), (6.10, np.array((2.02, -4.30, 3.33))), (6.38, np.array((1.90, -6.3, 3.22))), (6.90, np.array((0, -11.8, 2.6))),
                                          (7.6, np.array((-1.4, -18.5, 1.9))), (8.6, np.array((-.3, -24.2, 1.45))), (12.4, np.array((0, -22.8, 1.20)))]
-    ka = [(t, cil(p)) for t, p in OL] + [(5.9, np.array((1.4, -6.4, 3.0))), (6.35, np.array((.9, -7.0, 2.9))), (6.62, np.array((1.6, -4.5, 2.7))),
+    ka = [(t, cil(p)) for t, p in OL] + [(5.85, np.array((3.70, -2.80, 3.05))), (6.10, np.array((3.52, -2.85, 3.0))), (6.38, np.array((2.9, -2.7, 2.9))),
                                          (6.95, np.array((.3, 0, 2.3))), (7.6, np.array((0, 0, 1.75))), (8.6, np.array((0, 0, 1.12))), (12.4, np.array((0, 0, 1.08)))]
-    # ao cruzar a fenda a câmera vira de costas: olha para o cristal, depois para o tambor
+    # ao cruzar a fenda a câmera vira sem tirar o olho do cristal da direita, que passa a dois palmos da lente
     pos = lambda t: A.spline(t, kp)
     alvo = lambda t: A.spline(t, ka)
     rol = lambda t: A.trilha(t, [(0, -14), (2.4, 6), (4.6, 12), (5.9, -8), (7.4, 0)])
@@ -225,6 +240,6 @@ def monta():
     def foco(t):
         if t < 6.0:
             return A.spline(t, ka)
-        return A.mix((1.4, -4.8, 2.9), (0, -R, 1.0), A.suave(A.faixa(t, 6.4, 7.4)))
+        return A.mix((3.2, -3.0, 2.9), (0, -R, 1.0), A.suave(A.faixa(t, 6.4, 7.4)))
     c.anima_camera(pos, alvo, rol, foco=foco, lente=lente, fstop=lambda t: A.trilha(t, [(0, .16), (6.2, .14), (8, .6), (12.4, .6)]))
     return c

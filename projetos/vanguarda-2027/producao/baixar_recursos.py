@@ -20,7 +20,7 @@ PASTA = os.environ.get("VG_RECURSOS", os.path.join(RAIZ, "material", "recursos")
 UA = {"User-Agent": "Mozilla/5.0 (vinhetas; baixador de texturas CC0)"}
 # HDRI -> onde aparece
 HDRI = {
-    "studio_small_09": "estúdio padrão dos metais (Contagem, News, Esporte, Serviço, Papo, Motor, Mix, Viola...)",
+    "studio_small_01": "estúdio padrão dos metais (Contagem, News, Esporte, Serviço, Papo, Motor, Mix, Viola...)",
     "spruit_sunrise": "Bom Dia: amanhecer refletido no espelho preto",
     "venice_sunset": "Comunidade: crepúsculo refletido nas peças",
 }

@@ -38,8 +38,12 @@ def constantes(nome):
 
 
 def cenas(filtro):
-    todas = sorted(f[:-3] for f in os.listdir(os.path.join(AQUI, "cenas")) if f[0] == "v" and f.endswith(".py"))
-    return [c for c in todas if filtro == "todas" or c[1:].startswith(filtro.lstrip("v"))]
+    todas, r = sorted(f[:-3] for f in os.listdir(os.path.join(AQUI, "cenas")) if f[0] == "v" and f.endswith(".py")), []
+    for n in ([filtro] if isinstance(filtro, str) else filtro):
+        n = n.strip(",").lstrip("v")
+        n = n.zfill(2) if n.isdigit() else n
+        r += [c for c in todas if (n == "todas" or c[1:].startswith(n)) and c not in r]
+    return r
 
 
 def som(nome, modo):
@@ -154,7 +158,7 @@ def com_blender(blocos, saida, crf):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [a for a in sys.argv[1:]]
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--cena", default="todas")
+    a.add_argument("--cena", nargs="+", default="todas")
     a.add_argument("--perfil", default="final")
     a.add_argument("--audio", default="auto", choices=["auto", "nova", "original", "nenhum"])
     a.add_argument("--entrada", help="pasta com uma subpasta de quadros por cena (padrão: build/<perfil>)")

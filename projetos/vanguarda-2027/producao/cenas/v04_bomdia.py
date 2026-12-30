@@ -19,7 +19,7 @@ from vg.cena import Cena
 
 DUR = 9.0
 AUDIO = (18.35, 8.98)
-STORY = [.5, 1.6, 2.7, 3.8, 4.8, 5.9, 6.7, 8.3]
+STORY = [.5, 1.6, 2.7, 3.8, 4.8, 5.9, 6.7, 7.6, 8.7]
 NX, NZ = 17, 10
 FUNDO = 15.0                              # o letreiro fica 15 unidades atrás do plano dos espelhos
 ESC = 3.35

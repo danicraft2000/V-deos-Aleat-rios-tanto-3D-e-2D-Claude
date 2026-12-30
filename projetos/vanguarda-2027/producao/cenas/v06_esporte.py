@@ -18,7 +18,7 @@ from vg.cena import Cena
 
 DUR = 12.15
 AUDIO = (34.00, 12.15)
-STORY = [.62, 1.45, 2.5, 4.2, 5.7, 7.0, 8.55, 9.3, 9.75, 11.3]
+STORY = [.62, 1.45, 2.5, 4.2, 5.7, 7.0, 8.55, 9.3, 11.3]
 
 
 def monta():
@@ -150,7 +150,7 @@ def monta():
     # a quadra não vê refletor nenhum: preto puro, só as linhas de cal e o reflexo das letras e bolas
     pecas = [*b.todas().values(), gr, b1, b2, b3, b4, *rastros]
     c.so_ilumina([*L, luz_r, g1, g2, *P.values()], pecas, "Letras e bolas")
-    c.domo(pecas, "studio_small_09", .24, rot=2.2)
+    c.domo(pecas, "studio_small_01", .24, rot=2.2)
     cal = c.spot("Luz das linhas", (2, -11, 5), (0, 0, 0), 5200, (1, .97, .92), 70, .7, .4)
     cal.visible_glossy = False
     c.so_ilumina([cal], [quadra], "Quadra so linhas")

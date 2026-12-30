@@ -171,7 +171,7 @@ class Cena:
             o.rotation_euler = d.to_track_quat(eixo, cima).to_euler()
         return o
 
-    def mundo(self, hdri="studio_small_09", forca=.5, rot=0.0, fundo=(0, 0, 0), visivel=False, tinta=None,
+    def mundo(self, hdri="studio_small_01", forca=.5, rot=0.0, fundo=(0, 0, 0), visivel=False, tinta=None,
               inclina=0.0, corte=0.0):
         """HDRI só para reflexos/iluminação; a câmera sempre vê preto absoluto (direção de arte: fundo preto em tudo).
         corte > 0 apaga do HDRI tudo que for mais escuro que isso: nos espelhos sobra só o sol, sobre preto."""
@@ -212,7 +212,7 @@ class Cena:
         self.out_mundo = out
         return w
 
-    def domo(self, objetos, hdri="studio_small_09", forca=.3, rot=0.0, tinta=(1, 1, 1), raio=80, nome="Domo"):
+    def domo(self, objetos, hdri="studio_small_01", forca=.3, rot=0.0, tinta=(1, 1, 1), raio=80, nome="Domo"):
         """O mesmo HDRI, só que ligado a uma lista de objetos: as peças ganham reflexos ricos e o piso polido
         continua refletindo preto. Substitui o mundo da cena."""
         import bmesh

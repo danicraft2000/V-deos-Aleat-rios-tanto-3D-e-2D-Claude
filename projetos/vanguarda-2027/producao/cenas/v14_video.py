@@ -139,7 +139,7 @@ def monta():
     ntv.t.links.new(pv.outputs[0], outv.inputs[0])
     fv.cycles.emission_sampling = "NONE"
     A.anima(ntv.t, tempo.outputs[0].path_from_id("default_value"), lambda t: t * 1.1667, DUR)
-    A.anima(ntv.t, acende.outputs[0].path_from_id("default_value"), lambda t: .62 + 1.6 * A.queda(t - CORTE, .35) * (t >= CORTE) + .9 * A.queda(t - 7.64, .3) * (t >= 7.64), DUR)
+    A.anima(ntv.t, acende.outputs[0].path_from_id("default_value"), lambda t: .62 + 1.6 * A.queda(t - CORTE, .35) * (t >= CORTE) + sum(q * A.queda(t - h, .28) * (t >= h) for h, q in ((7.64, .9), (8.35, .5), (8.95, 1.1), (9.16, .4))), DUR)
     verde = [fv, M.anodizado("quina_verde", (.10, .85, .40), rug=.12), M.anodizado("lado_verde", (.006, .22, .085), rug=.22, escova="z")]
     b = Bloco(c, "video", mats, prof=.40, mats_semente=verde, mats_nome=verde, prof_nome=.26, avanco=.34)
     luz.desalinha(b, 1.3, 14)
@@ -148,7 +148,9 @@ def monta():
     L = luz.degrade(c, 1.1, cores=((.92, 1, .95), (.70, 1, .86), (1, 1, 1)))
     L[1].data.energy *= .5
     luz.acende(c, L, lambda t: 0 if t < CORTE else .25 + .75 * A.suave(A.faixa(t, CORTE + .1, CORTE + 1.0)))
-    c.so_ilumina(L, list(b.todas().values()), "Letras")
+    # epílogo: o feixe volta e varre o metal de cima a baixo, dois campos como na TV (7,63-8,35 e 8,35-8,95)
+    fx = [luz.varre(c, a_, b_, de=(0, -4.4, 3.6), ate=(0, -4.4, -3.6), forca=80, cor=(.72, 1, .84), tam=(7.0, .30), giro=0, curva=lambda x: x, nome="Feixe no metal") for a_, b_ in ((7.63, 8.35), (8.35, 8.95))]
+    c.so_ilumina([*L, *fx], list(b.todas().values()), "Letras")
     br = c.area("Verde no metal", tuple(b.mundo("n_d") + Vector((.2, .30, 0))), tuple(b.mundo("n_d") + Vector((.2, 5, 0))), (2.0, .8), 26, (.05, 1, .35))
     A.anima(br.data, "energy", lambda t: 0 if t < CORTE else 26, DUR)
 
@@ -159,7 +161,7 @@ def monta():
     a1 = [(0, (-1.3, -.1, .45)), (.44, (-.6, -.2, .1)), (1.10, (-.1, -.3, .1)), (1.65, (0, -.3, .1)), (2.10, (0, -.3, 0)), (2.50, (.1, -.3, 0)), (3.30, (.1, -.3, 0)), (4.21, (0, -.3, .1)), (4.80, (-.1, -.3, 0)),
           (5.29, (0, -.2, 0)), (5.71, (0, 0, 0)), (CORTE, (0, 0, 0))]
     O_ = b.mundo("n_o")
-    k2 = [(CORTE, (O_.x, -.52, O_.z)), (6.50, (O_.x - .05, -1.55, O_.z - .02)), (7.05, (O_.x - .7, -5.4, O_.z - .30)), (7.64, (-.05, -9.2, .05)), (10.45, (0, -8.5, .05))]
+    k2 = [(CORTE, (O_.x, -.52, O_.z)), (6.50, (O_.x - .05, -1.55, O_.z - .02)), (7.05, (O_.x - .7, -5.4, O_.z - .30)), (7.64, (-.05, -9.9, .05)), (10.45, (0, -8.5, .05))]
     a2 = [(CORTE, (O_.x, 0, O_.z)), (6.50, (O_.x - .08, 0, O_.z - .03)), (7.05, (O_.x - .6, 0, O_.z - .25)), (7.64, (0, 0, 0)), (10.45, (0, 0, 0))]
     antes = lambda t: t < CORTE - 1e-4
     c.anima_camera(lambda t: A.spline(t, k1 if antes(t) else k2), lambda t: A.spline(t, a1 if antes(t) else a2),

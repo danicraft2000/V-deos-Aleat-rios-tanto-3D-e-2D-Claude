@@ -98,7 +98,7 @@ def pas(c, n, r0, r1, mat):
 def monta():
     c = Cena("20_viola", "Viola Turbinada", DUR)
     c.pos.update(bloom=.26, limiar=1.5, tam=.60, vinheta=.30, dispersao=.010)
-    c.mundo("studio_small_09", .10, rot=1.2)
+    c.mundo("studio_small_01", .10, rot=1.2)
     viola = c.vazio("Viola")
     pecas, laca_ = [], []
 

@@ -5,8 +5,8 @@ Com o módulo bpy (pip):   python render.py --cena 05_news --perfil previa
 Com o Blender instalado:  blender -b -P render.py -- --cena 05_news --perfil final --disp OPTIX
 
 Opções principais
-  --cena    nome (ou começo do nome) do arquivo em cenas/, ou "todas"
-  --perfil  rascunho | quadro | previa | final | final4k
+  --cena    número (05), começo do nome do arquivo em cenas/, vários (05 06) ou "todas"
+  --perfil  rascunho | quadro | previa | previa_hd | final | final4k
   --disp    CPU | OPTIX | CUDA | HIP | METAL | AUTO
   --quadros 1-150     intervalo            --passo 2   pula quadros
   --tempos  0.5,1.2   quadros soltos (storyboard), em segundos
@@ -29,9 +29,17 @@ def lista_cenas():
     return sorted(f[:-3] for f in os.listdir(os.path.join(AQUI, "cenas")) if f[0] == "v" and f.endswith(".py"))
 
 
-def acha(nome):
-    nome = nome.lstrip("v")
-    return [c for c in lista_cenas() if nome == "todas" or c[1:].startswith(nome)]
+def acha(nomes):
+    """Aceita "todas", número (5 ou 05), começo do nome (05_ne) ou vários de uma vez."""
+    r = []
+    for n in ([nomes] if isinstance(nomes, str) else nomes):
+        n = n.strip(",").lstrip("v")
+        n = n.zfill(2) if n.isdigit() else n
+        q = [c for c in lista_cenas() if n == "todas" or c[1:].startswith(n)]
+        if not q:
+            raise SystemExit(f"Vinheta não encontrada: {n}. Use de 01 a 20 ou todas.")
+        r += [c for c in q if c not in r]
+    return r
 
 
 def total_quadros(nome, fps=30):
@@ -57,7 +65,7 @@ def conta_colecao(raiz, ext):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--cena", required=True)
+    a.add_argument("--cena", required=True, nargs="+")
     a.add_argument("--perfil", default="previa")
     a.add_argument("--disp", default="CPU")
     a.add_argument("--quadros")

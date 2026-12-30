@@ -19,7 +19,7 @@ from vg.cena import Cena
 
 DUR = 7.25
 AUDIO = (86.55, 7.21)
-STORY = [.35, 1.2, 2.1, 2.9, 3.6, 4.5, 5.2, 6.6]
+STORY = [.35, 1.2, 2.1, 2.9, 3.6, 4.5, 5.2, 5.9, 6.6]
 
 
 def cristal(semente, esp=.022):

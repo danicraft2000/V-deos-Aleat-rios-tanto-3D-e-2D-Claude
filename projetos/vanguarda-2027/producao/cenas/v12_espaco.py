@@ -119,7 +119,7 @@ def feixes(c, nome, furos, y0, compr, foco, cor, forca):
 def monta():
     c = Cena("12_espaco", "Espaço Vanguarda", DUR, exposicao=.05)
     c.pos.update(bloom=.36, limiar=1.5, tam=.70, vinheta=.30, dispersao=.006)
-    c.mundo("studio_small_09", .05, rot=1.0)
+    c.mundo("studio_small_01", .05, rot=1.0)
     pivo = c.vazio("Pivo do monolito")
     b = Bloco(c, "espaco", None, prof=.42, mats_semente=None, mats_nome=None, prof_nome=.26, avanco=2.0, pai=pivo)
     A_, B_ = [(0, True), (CORTE, False)], [(0, False), (CORTE, True)]

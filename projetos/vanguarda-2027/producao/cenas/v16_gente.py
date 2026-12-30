@@ -203,6 +203,8 @@ def monta():
             q = A.entra(A.faixa(t, tq, tq + .26), 2.0)
             q *= 1 - (.05 * abs(A.pulso(t - tq - .26, 3.6, .22)) if t > tq + .26 else 0)
             Mz = de_pe(x, z, 0, t, n * .5, .27, anda, q, .10)
+            if t > 6.9:                                          # epílogo: a turma ainda ginga nos últimos toques
+                Mz = Mz @ Matrix.Rotation(math.radians(7) * (1 if n % 2 else -1) * sum(A.pulso(t - h - n * .045, 2.2, .20) for h in (7.01, 7.85)), 4, "Y")
             # caminha por cima do metal: sobe para a frente do bloco
             sobe = A.suave(A.faixa(t, 4.9, 5.5))
             return Matrix.Translation((0, (bs.y - (CHAO - .10)) * sobe, 0)) @ Mz
@@ -249,7 +251,7 @@ def monta():
     # o chão não vê nem o estúdio nem o sol: só devolve o reflexo das letras e a luz que cada uma projeta
     elenco = [*b.todas().values(), *c.colecao("Multidao").objects]
     c.so_ilumina([*P.values(), sol], elenco, "Elenco")
-    c.domo(elenco, "studio_small_09", .27, rot=2.2)
+    c.domo(elenco, "studio_small_01", .27, rot=2.2)
 
     # ------------------------------------------------ câmera: drone na vertical, abre com a multidão e assenta de frente
     c.camera(35, f=2.0)

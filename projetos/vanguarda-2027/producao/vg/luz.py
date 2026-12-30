@@ -13,7 +13,7 @@ from . import anim
 
 
 def estudio(c, dist=14.0, frente=.35, lateral=9.0, topo=4.0, contra=0.0, cor_e=(1, .95, .88), cor_d=(.72, .86, 1),
-            cor_f=(.93, .97, 1), hdri="studio_small_09", amb=.35, rot=2.2, fundo=(0, 0, 0), espelho=(0, 0)):
+            cor_f=(.93, .97, 1), hdri="studio_small_01", amb=.35, rot=2.2, fundo=(0, 0, 0), espelho=(0, 0)):
     """Rebatedor grande em degradê atrás da câmera + recortes laterais + faixa de topo."""
     c.mundo(hdri, amb, rot=rot, fundo=fundo)
     ex, ez = espelho
