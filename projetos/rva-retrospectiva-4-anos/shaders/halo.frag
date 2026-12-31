@@ -1,0 +1,1 @@
+in vec2 uv; in vec3 wp,nn; uniform vec3 tinta; uniform float brilho,alfa; out vec4 o; void main(){ vec2 q=abs(uv-.5)*2.; float k=pow(max(0.,1.-q.x*q.x),2.)*pow(max(0.,1.-q.y*q.y),2.); o=vec4(tinta*brilho*alfa*k,0); }
