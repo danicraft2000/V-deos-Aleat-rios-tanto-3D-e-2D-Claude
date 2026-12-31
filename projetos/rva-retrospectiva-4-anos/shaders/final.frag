@@ -1,7 +1,7 @@
 in vec2 uv; uniform sampler2D T,B,D,F; uniform vec2 res,rs; uniform float t,grao,vinheta,aberra,bloom,exposicao,satura,fade,clarao,vhs,anamorf,tremor; uniform vec3 corFade,corClarao,sombra,luz; out vec4 o;
 vec3 bic(sampler2D S,vec2 u){ vec2 p=u*rs-.5,f=fract(p); p-=f; vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2; vec2 a=(p-.5)/rs,b=(p+w2/w12+.5)/rs,c=(p+2.5)/rs;
   return max(texture(S,vec2(b.x,a.y)).rgb*w12.x*w0.y+texture(S,vec2(a.x,b.y)).rgb*w0.x*w12.y+texture(S,b).rgb*w12.x*w12.y+texture(S,vec2(c.x,b.y)).rgb*w3.x*w12.y+texture(S,vec2(b.x,c.y)).rgb*w12.x*w3.y,0.)/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y); }
-vec4 des(vec2 u){ vec2 e=3.2/rs; return (texture(D,u+e*vec2(.9,.4))+texture(D,u+e*vec2(-.4,.9))+texture(D,u-e*vec2(.9,.4))+texture(D,u-e*vec2(-.4,.9)))*.25; }   // alisa o grão da coleta
+vec4 des(vec2 u){ vec2 e=3.2/rs; vec4 s=vec4(0); float w=1e-6; for(int i=0;i<4;i++){ vec2 k=i==0?vec2(.9,.4):i==1?vec2(-.4,.9):i==2?vec2(-.9,-.4):vec2(.4,-.9); vec4 d=texture(D,u+e*k); s+=d*(d.a+1e-6); w+=d.a+1e-6; } return vec4(s.rgb/w,texture(D,u).a); }   // alisa o grão da coleta sem puxar a cor de quem está em foco
 vec3 img(vec2 u){ vec4 d=des(u); return mix(bic(T,u),d.rgb,smoothstep(.0007,.0024,d.a)); }
 vec3 curva(vec3 x){ return mix(x,.62+.38*(1.-exp(-(x-.62)/.38)),step(.62,x)); }
 void main(){ vec2 u=uv; vec2 q=u-.5;

@@ -105,7 +105,8 @@ def marco2025(q, t, D):
         q.tela(q.m.branco, T(0, .8, 0) @ R("x", 0), (k * 15, k * 15), raio=k * 7.45, alfa=.0 if k < .02 else .10 * (1 - k), tinta=lin3(ARCO[(j * 2 + 1) % 10]), borda=.05)
     q.poeira((.8, .9, 1), 1, .012, arco=.8)
     q.pos(clarao=.5 * (1 - faixa(s, 0, .15)), vhs=1.2 * (1 - faixa(s, 0, .2)), fade=1 - faixa(t, 0, .1))
-    q.titulo("MARÇO DE 2025", 960, 170, 50, .1, D - .05, "digita", "bold", OURO, esp=.2, passo=.02, sai="some")
+    veu(q, .72, 0, 330); veu(q, .55, alt=360)
+    q.titulo("MARÇO DE 2025", 960, 120, 58, .1, D - .05, "digita", "bold", OURO, esp=.2, passo=.02, sai="some")
     q.titulo("O SINAL VOLTA", 960, 985, 130, .3, D - .05, "bate", "preta", sai="zoom")
 
 
