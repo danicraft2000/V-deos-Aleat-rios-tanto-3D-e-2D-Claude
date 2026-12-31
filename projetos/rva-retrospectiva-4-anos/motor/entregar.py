@@ -1,12 +1,15 @@
 """Junta a imagem renderizada com a trilha masterizada e confere o resultado.
 
   python motor/entregar.py previa|hd|final
+  python motor/entregar.py compacto      4K em H.265 num arquivo só de menos de 400 MB, para mandar pela internet
+  python motor/entregar.py partes        divide o 4K em H.264 em partes de 350 MB; o JUNTAR-4K.bat devolve o arquivo idêntico
 """
-import json, pathlib, subprocess, sys
+import hashlib, json, pathlib, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from render import FPS, RAIZ, TOTAL, faltando, lista
 
-SAIDAS = {"previa": "previa.mp4", "hd": "rva-4-anos-1080p.mp4", "final": "rva-4-anos-4k.mp4"}
+SAIDAS = {"previa": "previa.mp4", "hd": "rva-4-anos-1080p.mp4", "final": "rva-4-anos-4k.mp4", "compacto": "rva-4-anos-4k-compacto.mp4"}
+PARTE = 350 * 2 ** 20
 
 
 def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
@@ -19,13 +22,34 @@ def confere(arq):
     assert int(v["nb_frames"]) == TOTAL and abs(float(j["format"]["duration"]) - TOTAL / FPS) < .1 and a["sample_rate"] == "48000"
 
 
+def partes():
+    """Corta o arquivo em pedaços de bytes: nada é recomprimido, e a junção é conferida aqui mesmo."""
+    d = RAIZ / "entrega/4k-em-partes"; d.mkdir(parents=True, exist_ok=True); inteiro, soma, nomes = hashlib.sha256(), hashlib.sha256(), []
+    for v in d.iterdir():
+        v.unlink()
+    with open(RAIZ / "entrega" / SAIDAS["final"], "rb") as a:
+        while b := a.read(PARTE):
+            inteiro.update(b); nomes.append(f"rva-4k-parte-{len(nomes) + 1}.bin"); (d / nomes[-1]).write_bytes(b)
+    for n in nomes:
+        soma.update((d / n).read_bytes())
+    assert soma.digest() == inteiro.digest()
+    linhas = ["@echo off", 'cd /d "%~dp0"', "echo Juntando as partes do video em 4K...", f'copy /b {"+".join(nomes)} {SAIDAS["final"]}', "echo Pronto: " + SAIDAS["final"], "pause", ""]
+    (d / "JUNTAR-4K.bat").write_bytes("\r\n".join(linhas).encode("ascii")); print(len(nomes), "partes conferidas, sha256", soma.hexdigest())
+
+
 if __name__ == "__main__":
-    p = sys.argv[1]; f = faltando(p)
+    p = sys.argv[1]
+    if p == "partes":
+        sys.exit(partes())
+    f = faltando("final" if p == "compacto" else p)
     if f:
         sys.exit(f"ainda faltam {len(f)} lotes: {f[:10]}")
-    d = RAIZ / "entrega"; d.mkdir(exist_ok=True); im, som = ["-f", "concat", "-safe", "0", "-i", lista(p)], RAIZ / "trilha/master.wav"
+    d = RAIZ / "entrega"; d.mkdir(exist_ok=True); im, som = ["-f", "concat", "-safe", "0", "-i", lista("final" if p == "compacto" else p)], RAIZ / "trilha/master.wav"
     meta = ["-metadata", "title=Rede Vanguarda Arquivos: Evolução 2023-2027", "-movflags", "+faststart"]
     som_aac = ["-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-t", TOTAL / FPS]
+    if p == "compacto":
+        ff("-progress", RAIZ / "saida/progresso.txt", *im, "-i", som, "-map", "0:v", "-map", "1:a", "-c:v", "libx265", "-preset", "fast", "-b:v", "9900k", "-tag:v", "hvc1", "-x265-params", "log-level=error:keyint=60",
+           "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", *som_aac, *meta, d / SAIDAS[p]); confere(d / SAIDAS[p]); sys.exit()
     if p != "final":
         ff(*im, "-i", som, "-map", "0:v", "-map", "1:a", "-c:v", "copy", *som_aac, *meta, d / SAIDAS[p]); confere(d / SAIDAS[p]); sys.exit()
     # master: imagem como saiu do render (cerca de 150 Mbps) e som sem compressão

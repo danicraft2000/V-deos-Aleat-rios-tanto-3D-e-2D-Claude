@@ -32,6 +32,7 @@ python motor/render.py storyboard             # 7. um quadro por cena
 python motor/render.py video --perfil previa  # 8. prévia 640×360
 python motor/render.py video --perfil final   # 9. 4K
 python motor/entregar.py final                # 10. junta imagem e som
+                                              #     entregar.py compacto = 4K em H.265 com menos de 400 MB; partes = 4K dividido em pedaços
 python motor/capa.py a                        # 11. miniatura do YouTube (PNG); b = versão com a TV, depois de capa.py tela e blender/capa_tv.py
 ```
 
