@@ -95,6 +95,24 @@ def _px(pts, cx=788.0, cy=779.0, s=2 / 830):
     return [[(p[0] - cx) * s, -(p[1] - cy) * s] + list(p[2:]) for p in pts]
 
 
+def _cantos(pts, bisel, folga=1.15):
+    """Tira os pontos da curva colados aos cantos vivos: segmento menor que o bisel faz a borda dobrar sobre si mesma."""
+    n, tira = len(pts), set()
+    lado = lambda i, j: (pts[j % n][0] - pts[i % n][0], pts[j % n][1] - pts[i % n][1])
+    def giro(i):
+        a, b = lado(i - 1, i), lado(i, i + 1)
+        return abs(math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]))
+    vivos = {i for i in range(n) if giro(i) > .4}
+    for i in vivos:
+        alcance = folga * bisel * math.tan(giro(i) / 2)      # quanto o bisel anda ao longo de cada lado do canto
+        for passo in (1, -1):
+            j = i + passo
+            while j % n not in vivos and math.hypot(*lado(i, j)) < alcance:
+                tira.add(j % n)
+                j += passo
+    return [q for i, q in enumerate(pts) if i not in tira]
+
+
 def _cortar(poly, y0, y1):
     """Fatia horizontal de um polígono côncavo (mantém y0 <= y <= y1)."""
     for lim, sinal in ((y0, 1), (y1, -1)):
@@ -140,7 +158,7 @@ def arcos(prof=.3):
         pts = [[cx + re * math.cos(a), cy + re * math.sin(a)] for a in ang]
         pts += [[cx + ri * math.cos(a), cy + ri * math.sin(a)] for a in reversed(ang)]
         m = gradiente(material(nome, c1, 0, .24, 1), [(0, c1), (1, c2)], 'X', cx - re, cx + re)
-        pecas.append(chapa(nome, [pts], prof, .07, m, p, 6))
+        pecas.append(chapa(nome, [_cantos(pts, .07)], prof, .07, m, p, 6))
     return p, pecas
 
 
@@ -211,7 +229,7 @@ def disco4(prof=.22):
         for pl in planos:
             poly = _meio_plano(poly, *pl)
         cx, cy = sum(q[0] for q in poly) / len(poly), sum(q[1] for q in poly) / len(poly)
-        o = chapa(f'disco{i}', [[[x - cx, y - cy] for x, y in poly]], prof, .035, m, p, 5)
+        o = chapa(f'disco{i}', [[[x - cx, y - cy] for x, y in _cantos(poly, .035)]], prof, .035, m, p, 5)
         o.location = (cx, 0, cy)
         pecas.append(o)
     return p, pecas
