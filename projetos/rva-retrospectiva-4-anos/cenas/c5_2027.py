@@ -144,10 +144,11 @@ def final(q, t, D):
     """De volta ao quarto do começo: a câmera se afasta, a TV agradece e se apaga sozinha."""
     fb = int(np.clip(288 - t * 30, 0, 359))
     q.pos(grao=.034, vinheta=.4, aberra=.002, bloom=.55, fade=max(1 - faixa(t, 0, .6), suave(faixa(t, D - 1.1, D - .15))))
-    Mt = quarto(q, fb)
     ap = 7.2; lg = 1 - faixa(t, ap, ap + .42)
+    v = q.m.video("rva_vinheta", 7.6 + t, laco=False)
+    Mt = quarto(q, fb, q.m.cor_media("rva_vinheta") * lg * (1 + 2.5 * math.sin(math.pi * faixa(t, ap, ap + .42))))
     if lg > 0:
-        q.tela(q.m.video("rva_vinheta", 7.6 + t, laco=False), Mt, (1.61, 1.21), modo=1, bojo=.03, raio=.10, brilho=1.12, chiado=.55 * max(1 - faixa(t, 0, .5), faixa(t, ap - .25, ap)) + .03, ligar=lg)
+        q.tela(v, Mt, (1.61, 1.21), modo=1, bojo=.03, raio=.10, brilho=1.12, chiado=.55 * max(1 - faixa(t, 0, .5), faixa(t, ap - .25, ap)) + .03, ligar=lg)
         q.halo(Mt @ T(0, -.1, 0), (4.2, 3.2), (.6, .7, 1), .05 * lg)
     veu(q, .8 * faixa(t, .5, 1.2) * (1 - faixa(t, ap - .1, ap + .5)), alt=420)
     q.titulo("OBRIGADO POR TUDO.", 960, 910, 110, .9, 6.9, "foco", "preta", sai="some")

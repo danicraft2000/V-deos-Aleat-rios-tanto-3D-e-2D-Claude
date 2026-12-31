@@ -6,9 +6,11 @@ VIDEOS = ["primeiro_a", "flip_news", "rva_vinheta", "agenda", "plantao", "previs
 
 def abertura(q, t, D):
     """Quarto escuro (Blender/Cycles). A TV acende sozinha e a câmera mergulha no vidro."""
-    M = quarto(q, min(int(round(t * 30)), 359))
-    if t > 4.68 and "placa_tela" in q.m.indice:
-        q.tela(q.m.video("placa_tela", t, laco=False), M, (1.61, 1.21), modo=0, bojo=.03, raio=.10, brilho=1.06)
+    acesa = t > 4.68 and "placa_tela" in q.m.indice
+    v = q.m.video("placa_tela", t, laco=False) if acesa else None
+    M = quarto(q, min(int(round(t * 30)), 359), q.m.cor_media("placa_tela") if acesa else (0, 0, 0))
+    if acesa:
+        q.tela(v, M, (1.61, 1.21), modo=4, bojo=.03, raio=.10, brilho=1.25)
         q.halo(M @ T(0, -.1, 0), (4.2, 3.2), (.6, .7, 1), .05)
     q.pos(grao=.034, vinheta=.35, fade=1 - suave(faixa(t, .1, 2.2)), aberra=.002, bloom=.6, vhs=1.2 * faixa(t, D - .5, D))
     q.titulo("TUDO COMEÇOU", 960, 520, 92, 1.0, 4.4, "foco", "leve", esp=.16, sai="some")

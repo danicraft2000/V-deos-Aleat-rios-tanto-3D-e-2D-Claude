@@ -23,11 +23,12 @@ void main(){
     c=lin(amostra(u));
     if(chiado>0.) c=mix(c,vec3(pow(chiadoRnd(floor(u*vec2(320,180)),floor(t*30.),semente),2.)),chiado);
     if(modo==2){ float ny=u.y*res.y*.5; c*=mix(.9+.2*step(.5,fract(ny)),1.,clamp(fwidth(ny)*1.5,0.,1.)); }          // LED
+    if(modo==4&&semente>0.){ vec2 k=(u-res)*vec2(1.7778,1.); float d=dot(k,k); c+=c*tinta*semente*smoothstep(.03,.16,d)/(.10+d); }                   // placa do quarto: a luz da TV vaza para a sala
     if(modo==3){ float g=fbm(u*res*.18)*.12+.92; c*=g; }                                                          // papel
   }
-  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,satura)*tinta*brilho;
+  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,satura)*(modo==4?vec3(1.):tinta)*brilho;
   if(borda>0.){ float b=smoothstep(borda+aa,borda,-d); c=mix(c,vec3(.9,.94,1.)*1.15,b); }
-  if(modo!=3){ vec3 R=reflect(-V,N); float s=smoothstep(.0,.35,.32-abs(R.x+.35-R.z*.4))*smoothstep(-.1,.6,R.z); c+=caixaA*s*.035+pow(max(1.-nv,0.),4.)*caixaA*.12; }
+  if(modo<3){ vec3 R=reflect(-V,N); float s=smoothstep(.0,.35,.32-abs(R.x+.35-R.z*.4))*smoothstep(-.1,.6,R.z); c+=caixaA*s*.035+pow(max(1.-nv,0.),4.)*caixaA*.12; }
   float al=alfa;
   if(dissolve>0.){ float n=fbm(uv*vec2(26,15)+semente)*1.35; float k=smoothstep(dissolve-.02,dissolve+.02,n); al*=k; c+=vec3(1.,.55,.2)*4.*(1.-smoothstep(0.,.06,n-dissolve))*k; if(al<.004) discard; }
   float f=1.-exp(-neblina*distance(olho,wp)); o=vec4(mix(c,corNeblina,f),al*m);

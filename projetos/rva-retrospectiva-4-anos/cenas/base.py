@@ -92,13 +92,15 @@ _ZC, _DC = 1.41, .63 / (18 / 42 * 9 / 16)
 QUARTO = [(0, ((2.6, -6.6, 1.15), (.5, 0, .75))), (4.6, ((1.5, -6.0, 1.5), (.05, 0, 1.05)), suave), (9.4, ((.5, -4.2, 1.52), (-.1, 0, 1.33)), suave), (12.0, ((-.16, -.43 - _DC * .80, _ZC), (-.16, 0, _ZC)), parte)]
 
 
-def quarto(q, f):
-    """Placa do quarto renderizada no Cycles (quadro f), com a câmera do motor casada com a do Blender. Devolve a matriz da tela da TV."""
+def quarto(q, f, luz=(0, 0, 0)):
+    """Placa do quarto renderizada no Cycles (quadro f), com a câmera do motor casada com a do Blender. luz: cor média da imagem na TV. Devolve a matriz da tela da TV."""
     olho, alvo = trilho(f / 30, QUARTO); fov = math.degrees(2 * math.atan(18 / 42 * 9 / 16))
     q.camera(olho, alvo, fov, mao=0, foco=float(np.linalg.norm(olho - alvo)), abertura=0); q.obt = 0
     q.fundo(0, corA=(0, 0, 0), corB=(0, 0, 0), corC=(0, 0, 0))
     if "placa_abertura" in q.m.indice:
         h = 2 * 60 * math.tan(math.radians(fov) / 2); M = np.eye(4)
         M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = q.lado, q.dir, q.cima, q.olho + q.dir * 60
-        q.tela(q.m.video("placa_abertura", f / 30, laco=False), M, (h * 16 / 9, h), raio=0, borda=0)
+        c = q.VP @ np.array([-.16, -.455, 1.41, 1]); centro = (c[0] / c[3] * .5 + .5, c[1] / c[3] * .5 + .5)
+        q.tela(q.m.video("placa_abertura", f / 30, laco=False), M, (h * 16 / 9, h), modo=4, raio=0, borda=0, brilho=2.5, tinta=tuple(np.asarray(luz) + 1e-4), semente=1.5, res=centro)
     return T(-.16, -.455, 1.41)
+
