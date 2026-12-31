@@ -114,9 +114,14 @@ def video(perfil, cena, procs):
     return not f
 
 
+def lista(perfil):
+    """Lista de lotes para o ffmpeg ler como um vídeo só, sem precisar de cópia intermediária."""
+    a = RAIZ / "saida" / perfil / "lista.txt"
+    a.write_text("".join(f"file 'lotes/{f:06d}.mp4'\n" for f in lotes())); return a
+
+
 def juntar(perfil, saida=None):
-    d = RAIZ / "saida" / perfil
-    (d / "lista.txt").write_text("".join(f"file 'lotes/{f:06d}.mp4'\n" for f in lotes()))
+    d = RAIZ / "saida" / perfil; lista(perfil)
     saida = saida or d / "imagem.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(d / "lista.txt"), "-c", "copy", str(saida)], check=True)
     print(saida, quadros_do(saida), "de", TOTAL, "quadros")
@@ -145,7 +150,7 @@ if __name__ == "__main__":
     elif o.cmd == "_trab":
         trabalhador(o.perfil, [int(x) for x in o.fila.split(",")])
     elif o.cmd == "video":
-        ok = video(o.perfil, o.cena, o.procs or hw["processos"]); ok and not o.cena and juntar(o.perfil)
+        ok = video(o.perfil, o.cena, o.procs or hw["processos"]); ok and not o.cena and o.perfil != "final" and juntar(o.perfil)
     elif o.cmd == "verificar":
         print("ausentes:", faltando(o.perfil, o.cena) or "nenhum")
     elif o.cmd == "juntar":
