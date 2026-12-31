@@ -20,8 +20,11 @@ tx = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); tx.image = bpy.data.ima
 next(n for n in nt.nodes if n.type == 'MAP_RANGE').inputs['To Min'].default_value = 16
 for n, e in (('luar', 4200), ('contra', 90), ('quente', 0)):
     bpy.data.objects[n].data.energy = e
-for pos, cor, e in (((-.9, 1.25, 1.9), (1, .12, .55), 55), ((1.0, 1.25, 1.9), (.35, .2, 1), 70), ((2.6, 1.2, 1.2), (.05, .55, 1), 45)):      # luz colorida atrás da TV
+for pos, cor, e in (((-.9, 1.25, 1.9), (1, .12, .55), 55), ((1.0, 1.25, 1.9), (.35, .2, 1), 70)):      # luz colorida atrás da TV
     l = bpy.data.lights.new('fundo', 'POINT'); l.energy, l.color, l.shadow_soft_size = e, cor, .3
-    o = bpy.data.objects.new('fundo', l); o.location = pos; o.visible_camera = False; sc.collection.objects.link(o)
+    o = bpy.data.objects.new('fundo', l); o.location = pos; sc.collection.objects.link(o)
+l = bpy.data.lights.new('parede_azul', 'SPOT'); l.energy, l.color, l.shadow_soft_size, l.spot_size, l.spot_blend = 420, (.05, .55, 1), .25, 1.5, 1      # acima do quadro: a câmera só vê o clarão
+o = bpy.data.objects.new('parede_azul', l); o.location = (2.5, .1, 3.9); sc.collection.objects.link(o)
+o.rotation_euler = (Vector((2.4, 1.6, 1.7)) - o.location).to_track_quat('-Z', 'Y').to_euler()
 r = sc.render; r.resolution_x, r.resolution_y, r.resolution_percentage = 1920, 1080, pct; sc.cycles.samples = am; r.filepath = saida
 bpy.ops.render.render(write_still=True)
